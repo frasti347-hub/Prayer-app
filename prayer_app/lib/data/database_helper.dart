@@ -1,0 +1,287 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import 'prayer_values.dart';
+
+/// Local persistence only: providers and background handlers consume this class.
+///
+/// SQLite timestamps are INTEGER UTC epoch milliseconds (decode with
+/// DateTime.fromMillisecondsSinceEpoch(value, isUtc: true)). Dates are separate
+/// YYYY-MM-DD prayer-calendar dates; do not derive them from the UTC timestamp.
+/// SQLite booleans are INTEGER 0/1. This class never schedules Android alarms or
+/// performs network requests. Callers reschedule the OS alarm after a successful
+/// schedule change, and must not issue operations during [close].
+class DatabaseHelper {
+  DatabaseHelper({DatabaseFactory? factory, this.path})
+    : _factory = factory ?? databaseFactory;
+
+  static final DatabaseHelper instance = DatabaseHelper();
+  static const databaseName = 'prayer_app.db';
+  static const schemaVersion = 1;
+  static const scheduleTable = 'prayer_schedule';
+  static const instancesTable = 'prayer_instances';
+
+  final DatabaseFactory _factory;
+
+  /// Optional explicit file path; null uses Android's application database path.
+  final String? path;
+  Future<Database>? _opening;
+
+  /// Infrastructure access; screens should use the provider, never raw SQL.
+  /// Concurrent callers share one opening operation per helper/isolate.
+  Future<Database> get database => _opening ??= _open();
+
+  Future<Database> _open() async {
+    try {
+      final resolvedPath =
+          path ?? p.join(await _factory.getDatabasesPath(), databaseName);
+      return await _factory.openDatabase(
+        resolvedPath,
+        options: OpenDatabaseOptions(
+          version: schemaVersion,
+          onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+          onCreate: (db, version) => _migrate(db, 0, version),
+          onUpgrade: _migrate,
+        ),
+      );
+    } catch (_) {
+      _opening = null;
+      rethrow;
+    }
+  }
+
+  // sqflite wraps schema callbacks in a transaction. Future versions add ordered
+  // migration steps here; never drop/recreate tables containing user history.
+  static Future<void> _migrate(Database db, int from, int to) async {
+    if (from < 1 && to >= 1) {
+      await _createVersionOne(db);
+    }
+  }
+
+  static Future<void> _createVersionOne(Database db) async {
+    final prayers = _sqlValues(PrayerName.values.map((p) => p.storedValue));
+    final statuses = _sqlValues(PrayerStatus.values.map((s) => s.name));
+    final buckets = _sqlValues(ResponseBucket.values.map((b) => b.storedValue));
+    const validDate = '''length(date) = 10
+      AND date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+      AND substr(date, 1, 4) BETWEEN '0001' AND '9999'
+      AND date(date, '+0 days') IS date''';
+
+    await db.execute('''
+      CREATE TABLE $scheduleTable (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL CHECK ($validDate),
+        prayer_name TEXT NOT NULL CHECK (prayer_name IN ($prayers)),
+        calculated_time INTEGER NOT NULL CHECK (typeof(calculated_time) = 'integer'),
+        override_time INTEGER CHECK (override_time IS NULL OR typeof(override_time) = 'integer'),
+        effective_time INTEGER NOT NULL CHECK (
+          typeof(effective_time) = 'integer'
+          AND effective_time = COALESCE(override_time, calculated_time)
+        ),
+        UNIQUE (date, prayer_name),
+        UNIQUE (id, date, prayer_name)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE $instancesTable (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        schedule_id INTEGER NOT NULL,
+        date TEXT NOT NULL CHECK ($validDate),
+        prayer_name TEXT NOT NULL CHECK (prayer_name IN ($prayers)),
+        effective_time INTEGER NOT NULL CHECK (typeof(effective_time) = 'integer'),
+        next_alarm_at INTEGER CHECK (next_alarm_at IS NULL OR typeof(next_alarm_at) = 'integer'),
+        history_upload_failed INTEGER NOT NULL DEFAULT 0 CHECK (history_upload_failed IN (0, 1)),
+        status TEXT NOT NULL DEFAULT '${PrayerStatus.pending.name}' CHECK (status IN ($statuses)),
+        fire_count INTEGER NOT NULL DEFAULT 0 CHECK (typeof(fire_count) = 'integer' AND fire_count >= 0),
+        first_fired_at INTEGER CHECK (first_fired_at IS NULL OR typeof(first_fired_at) = 'integer'),
+        confirmed_at INTEGER CHECK (confirmed_at IS NULL OR typeof(confirmed_at) = 'integer'),
+        response_bucket TEXT CHECK (response_bucket IS NULL OR response_bucket IN ($buckets)),
+        UNIQUE (date, prayer_name),
+        FOREIGN KEY (schedule_id, date, prayer_name)
+          REFERENCES $scheduleTable (id, date, prayer_name) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX idx_instances_alarm ON $instancesTable (status, next_alarm_at)
+    ''');
+  }
+
+  /// Saves calculated times while retaining an existing manual override.
+  /// Returns the stable schedule ID, including when an already-fired row is
+  /// left unchanged. This never uses REPLACE, which could delete linked history.
+  Future<int> upsertPrayerSchedule({
+    required String date,
+    required PrayerName prayer,
+    required DateTime calculatedTime,
+  }) async {
+    _validateDate(date);
+    final calculated = _timestamp(calculatedTime);
+    final db = await database;
+    return db.transaction((txn) async {
+      final schedule = await _find(txn, scheduleTable, date, prayer);
+      final instance = await _find(txn, instancesTable, date, prayer);
+      if (schedule != null && !_canReschedule(instance)) {
+        return schedule['id'] as int;
+      }
+      final override = schedule?['override_time'] as int?;
+      final effective = override ?? calculated;
+      final values = <String, Object?>{
+        'date': date,
+        'prayer_name': prayer.storedValue,
+        'calculated_time': calculated,
+        'override_time': override,
+        'effective_time': effective,
+      };
+      if (schedule == null) {
+        return txn.insert(scheduleTable, values);
+      }
+      final id = schedule['id'] as int;
+      await txn.update(scheduleTable, values, where: 'id = ?', whereArgs: [id]);
+      await _updateInstanceTime(txn, instance, effective);
+      return id;
+    });
+  }
+
+  /// Creates only missing instances; repeated app-open calls preserve all state.
+  Future<void> createPrayerInstances(String date) async {
+    _validateDate(date);
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.rawInsert(
+        '''
+        INSERT INTO $instancesTable
+          (schedule_id, date, prayer_name, effective_time, next_alarm_at)
+        SELECT s.id, s.date, s.prayer_name, s.effective_time, s.effective_time
+        FROM $scheduleTable s
+        WHERE s.date = ? AND NOT EXISTS (
+          SELECT 1 FROM $instancesTable i
+          WHERE i.date = s.date AND i.prayer_name = s.prayer_name
+        )
+      ''',
+        [date],
+      );
+    });
+  }
+
+  /// Null removes an override. False means missing schedule or already fired.
+  /// A delayed prayer is pending too, so checking status alone would lose delays.
+  Future<bool> setOverride(
+    String date,
+    PrayerName prayer,
+    DateTime? time,
+  ) async {
+    _validateDate(date);
+    final override = time == null ? null : _timestamp(time);
+    final db = await database;
+    return db.transaction((txn) async {
+      final schedule = await _find(txn, scheduleTable, date, prayer);
+      final instance = await _find(txn, instancesTable, date, prayer);
+      if (schedule == null || !_canReschedule(instance)) return false;
+      final effective = override ?? schedule['calculated_time'] as int;
+      await txn.update(
+        scheduleTable,
+        {'override_time': override, 'effective_time': effective},
+        where: 'id = ?',
+        whereArgs: [schedule['id']],
+      );
+      await _updateInstanceTime(txn, instance, effective);
+      return true;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getPrayerSchedule(String date) =>
+      _readDate(scheduleTable, date);
+
+  Future<List<Map<String, Object?>>> getPrayerInstances(String date) =>
+      _readDate(instancesTable, date);
+
+  Future<List<Map<String, Object?>>> _readDate(
+    String table,
+    String date,
+  ) async {
+    _validateDate(date);
+    final db = await database;
+    final order = PrayerName.values
+        .map((p) => "WHEN '${p.storedValue}' THEN ${p.index}")
+        .join(' ');
+    return db.query(
+      table,
+      where: 'date = ?',
+      whereArgs: [date],
+      orderBy: 'CASE prayer_name $order END',
+    );
+  }
+
+  static Future<Map<String, Object?>?> _find(
+    DatabaseExecutor db,
+    String table,
+    String date,
+    PrayerName prayer,
+  ) async {
+    final rows = await db.query(
+      table,
+      where: 'date = ? AND prayer_name = ?',
+      whereArgs: [date, prayer.storedValue],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
+  static bool _canReschedule(Map<String, Object?>? instance) =>
+      instance == null ||
+      (instance['status'] == PrayerStatus.pending.name &&
+          instance['fire_count'] == 0);
+
+  static Future<void> _updateInstanceTime(
+    Transaction txn,
+    Map<String, Object?>? instance,
+    int time,
+  ) async {
+    if (instance == null) return;
+    await txn.update(
+      instancesTable,
+      {'effective_time': time, 'next_alarm_at': time},
+      where: 'id = ? AND status = ? AND fire_count = 0',
+      whereArgs: [instance['id'], PrayerStatus.pending.name],
+    );
+  }
+
+  static void _validateDate(String value) {
+    final parsed = DateTime.tryParse(value);
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) ||
+        parsed == null ||
+        parsed.year < 1 ||
+        parsed.toIso8601String().substring(0, 10) != value) {
+      throw ArgumentError.value(
+        value,
+        'date',
+        'Expected a valid YYYY-MM-DD date',
+      );
+    }
+  }
+
+  static int _timestamp(DateTime value) {
+    if (value.year < 1 || value.year > 9999) {
+      throw ArgumentError.value(
+        value,
+        'time',
+        'Year must be between 1 and 9999',
+      );
+    }
+    return value.millisecondsSinceEpoch;
+  }
+
+  // Values come exclusively from the shared enums, never from user input.
+  static String _sqlValues(Iterable<String> values) =>
+      values.map((value) => "'${value.replaceAll("'", "''")}'").join(', ');
+
+  Future<void> close() async {
+    final opening = _opening;
+    if (opening == null) return;
+    try {
+      await (await opening).close();
+    } finally {
+      _opening = null;
+    }
+  }
+}
