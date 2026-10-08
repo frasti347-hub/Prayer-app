@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   sqflite: ^2.4.4
   path: ^1.9.1
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -48,6 +49,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   sqflite_common_ffi: ^2.4.3
+  shared_preferences_platform_interface: ^2.4.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -59,6 +61,18 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - Images/1.png
+    - Images/2.png
+    - Images/3.png
+    - Images/kaaba_palms-daytime.png
+    - Images/kaaba_palms-evening.png
+    - Images/kaaba_palms-night.png
+  fonts:
+    - family: SFRounded
+      fonts:
+        - asset: Fonts/SF-Pro-Rounded-Heavy.ttf
+          weight: 900
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -82,6 +82,18 @@ scheduleAndroidAlarms(date):
 
 Run `buildDailySchedule` → `createPrayerInstances` → `scheduleAndroidAlarms` on app open and on a midnight rollover.
 
+### 3.1 Current time source and continuous timekeeping
+
+**Release time source:** use the phone's operating-system clock through Dart's `DateTime.now()`, exposed by `AppClock.instance.now()`. No separate time API, HTTP request, API synchronisation or persisted clock reference is required. Aladhan supplies prayer times; the phone supplies the current time. Do not use a prayer's scheduled time or the prayer schedule's date as the current time. See [Dart DateTime.now](https://api.dart.dev/dart-core/DateTime/DateTime.now.html).
+
+- **One shared clock:** all release uses of `now` (home artwork, date rollover, confirmation timestamps, delays and alarm cutoff checks) read `AppClock`. It reads the OS clock afresh on each call rather than advancing a cached timestamp. Current time is available offline, including in background handlers and after app/phone restarts.
+- **OS timekeeping:** Android maintains the phone's clock and can correct it from network/telephony sources when automatic date and time is enabled. The app reads that clock; it does not set it or require automatic time to be enabled. If the user manually sets an incorrect clock, the app's current-time decisions will also be incorrect. See [Android time detection](https://source.android.com/docs/core/connect/time).
+- **UI refresh:** the home screen reads current time at startup, every minute while open and on app resume. Each check selects the appropriate sky image locally. Alarm callbacks and other time-sensitive operations read the shared clock when they execute; they must not rely on the last UI refresh.
+- **Timezone:** preserve absolute times as UTC/epoch timestamps. Derive the schedule's date, displayed clock times and the 5 pm evening threshold in the IANA timezone for the prayer location. Compare current time and saved prayer times as instants. Do not assume the phone's timezone matches the selected prayer location, or hardcode Pakistan's offset.
+- **Alarm clock consistency:** schedule saved absolute prayer/alarm timestamps with Android's wall-clock alarm type (`RTC_WAKEUP`) so app comparisons and Android alarms use the same phone clock. On OS time/timezone changes, refresh the day's state and reconcile outstanding alarms from their saved `next_alarm_at`; preserve statuses and delay choices, and apply existing guards before changing prayer times. Reapply the missed-prayer cutoff before restoring or firing a stale alarm. Boot rescheduling remains required because Android clears alarms on restart. See [Android AlarmManager](https://developer.android.com/reference/android/app/AlarmManager).
+
+**Implementation status:** `AppClock` reads the device clock, and the home screen already refreshes it every minute and on resume. Prayer-location timezone conversion and Android alarm/time-change handling remain work for the later scheduling phase. `DebugTime` permits manual home previews only in debug builds and must not influence release alarms or persisted records.
+
 ---
 
 ## 4. Alarm fire + missed-prayer check

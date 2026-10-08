@@ -1,30 +1,224 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:prayer_app/main.dart';
+import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  setUp(
+    () => SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({'onboarding_completed': true}),
+  );
+
+  Future<void> openApp(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
+    if (find.text('Next').evaluate().isNotEmpty) {
+      for (var page = 0; page < 3; page++) {
+        await tester.ensureVisible(find.text('Next'));
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+      }
+    }
+  }
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('leaving a preview form does not request credential saving', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'person@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('password-field')),
+      'example123',
+    );
+    tester.testTextInput.log.clear();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    final finishCalls = tester.testTextInput.log.where(
+      (call) => call.method == 'TextInput.finishAutofillContext',
+    );
+    expect(finishCalls, isNotEmpty);
+    expect(finishCalls.map((call) => call.arguments), everyElement(false));
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('populated login fields retain their accessible names', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await openApp(tester);
+      await tester.tap(find.text('Log in'));
+      await tester.pumpAndSettle();
+      for (final entry in {
+        'email-field': 'person@example.com',
+        'password-field': 'example123',
+      }.entries) {
+        await tester.enterText(find.byKey(Key(entry.key)), entry.value);
+      }
+      await tester.pump();
+      final fields = find.byType(EditableText);
+      expect(
+        tester.getSemantics(fields.at(0)).label,
+        contains('Email address'),
+      );
+      expect(tester.getSemantics(fields.at(1)).label, contains('Password'));
+    } finally {
+      semantics.dispose();
+    }
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('intro links to signup choices and back to intro', (
+    tester,
+  ) async {
+    await openApp(tester);
+    expect(
+      find.text('The way to your\n5 daily prayers', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Assalamu alaikum'), findsOneWidget);
+    expect(find.text('Continue with email'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign up'), findsOneWidget);
+  });
+
+  testWidgets(
+    'development login previews the next screen and can reveal the password',
+    (tester) async {
+      await openApp(tester);
+      await tester.tap(find.text('Log in'));
+      await tester.pumpAndSettle();
+      final submit = find.widgetWithText(FilledButton, 'Sign in');
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+      await tester.enterText(
+        find.byKey(const Key('email-field')),
+        'not-an-email',
+      );
+      await tester.enterText(
+        find.byKey(const Key('password-field')),
+        'example123',
+      );
+      await tester.pump();
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+      await tester.enterText(
+        find.byKey(const Key('email-field')),
+        'person@example.com',
+      );
+      await tester.pump();
+      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password-field')))
+            .obscureText,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('password-field')))
+            .obscureText,
+        isFalse,
+      );
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('development sign in works without entering credentials', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PostLoginScreen), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('email-field')), findsOneWidget);
+  });
+
+  testWidgets('email signup does not create an additional screen', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue with email'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('email-field')), findsNothing);
+    expect(find.text('Assalamu alaikum'), findsOneWidget);
+  });
+
+  testWidgets('login create-account link returns to signup options', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create an account'));
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Assalamu alaikum'), findsOneWidget);
+    expect(find.text('Continue with email'), findsOneWidget);
+  });
+
+  testWidgets('Google and recovery give honest unavailable feedback', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue with Google'));
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Google sign-in is coming soon'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Password reset is coming soon'), findsOneWidget);
+  });
+
+  testWidgets('small screen and keyboard keep the form scrollable', (
+    tester,
+  ) async {
+    await openApp(tester, size: const Size(320, 568));
+    await tester.ensureVisible(find.text('Log in'));
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('password-field')));
+    await tester.enterText(
+      find.byKey(const Key('password-field')),
+      'example123',
+    );
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign in'));
+    expect(tester.takeException(), isNull);
   });
 }
