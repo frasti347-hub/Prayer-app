@@ -1,5 +1,91 @@
 package com.example.prayer_app
 
+import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "prayer_app/device_settings")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "getStatus" -> result.success(readSettings())
+                        "openSetting" -> {
+                            openSetting(call.argument<String>("setting"))
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("settings_unavailable", "Android could not open this setting.", null)
+                }
+            }
+    }
+
+    private fun readSettings(): Map<String, Any> {
+        val notifications = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        val alarms = getSystemService(ALARM_SERVICE) as AlarmManager
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        val location = getSystemService(LOCATION_SERVICE) as LocationManager
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val notificationPermission = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val notificationsEnabled = Build.VERSION.SDK_INT < 24 || notifications.areNotificationsEnabled()
+        val locationEnabled = if (Build.VERSION.SDK_INT >= 28) location.isLocationEnabled else
+            location.isProviderEnabled(LocationManager.GPS_PROVIDER) || location.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
+        return mapOf(
+            "notifications" to (notificationPermission && notificationsEnabled),
+            "exactAlarms" to (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()),
+            "fullScreenAlarms" to (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()),
+            "batteryOptimisation" to (Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(packageName)),
+            "locationServices" to locationEnabled,
+            "alarmVolume" to (audio.getStreamVolume(AudioManager.STREAM_ALARM) * 100 / maxVolume),
+            "dateTime" to TimeZone.getDefault().id,
+            "version" to (packageManager.getPackageInfo(packageName, 0).versionName ?: "")
+        )
+    }
+
+    private fun appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+
+    private fun openSetting(setting: String?) {
+        val packageUri = Uri.parse("package:$packageName")
+        val intent = when (setting) {
+            "locationServices" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            "alarmVolume" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            "dateTime" -> Intent(Settings.ACTION_DATE_SETTINGS)
+            "notifications" -> if (Build.VERSION.SDK_INT >= 26)
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                else appDetails()
+            "exactAlarms" -> if (Build.VERSION.SDK_INT >= 31)
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri) else appDetails()
+            "fullScreenAlarms" -> if (Build.VERSION.SDK_INT >= 34)
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri) else appDetails()
+            "batteryOptimisation" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            "appPermissions" -> appDetails()
+            else -> throw IllegalArgumentException("Unknown device setting")
+        }
+        // Some manufacturers omit individual settings activities. App details
+        // still gives the user a way to manage the application's permissions.
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            startActivity(appDetails())
+        }
+    }
+}

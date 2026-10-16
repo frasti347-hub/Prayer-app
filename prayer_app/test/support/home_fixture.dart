@@ -25,7 +25,10 @@ class HomeFixture extends HomeController {
         name: PrayerName.maghrib,
         effectiveTime: DateTime(2026, 10, 8, 18, 3),
       ),
-      const HomePrayer(name: PrayerName.isha),
+      HomePrayer(
+        name: PrayerName.isha,
+        effectiveTime: DateTime(2026, 10, 8, 20),
+      ),
     ];
     nextPrayer = today[3];
   }

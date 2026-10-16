@@ -7,7 +7,11 @@ import 'package:flutter/services.dart';
 import '../config/home_artwork_settings.dart';
 import '../data/prayer_values.dart';
 import '../state/home_controller.dart';
+import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
+import '../widgets/prayer_navigation_bar.dart';
+import 'heatmap_screen.dart';
+import 'settings_screen.dart';
 
 class PostLoginScreen extends StatefulWidget {
   const PostLoginScreen({
@@ -34,6 +38,39 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     with WidgetsBindingObserver {
   late final HomeController _controller;
   Timer? _refreshTimer;
+
+  void _openGrid() {
+    final openGrid = widget.onOpenGrid;
+    if (openGrid != null) {
+      openGrid();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HeatmapScreen(onOpenSettings: widget.onOpenSettings),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    if (widget.onOpenSettings != null) {
+      widget.onOpenSettings!();
+      return;
+    }
+    final navigator = Navigator.of(context);
+    final homeRoute = ModalRoute.of(context)!;
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          onOpenHome: () => navigator.popUntil((route) => route == homeRoute),
+          onOpenGrid: () {
+            navigator.popUntil((route) => route == homeRoute);
+            _openGrid();
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -299,7 +336,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                                       highlightColor: PrayerColors.gold
                                           .withValues(alpha: .10),
                                       splashFactory: NoSplash.splashFactory,
-                                      onTap: widget.onOpenGrid ?? () {},
+                                      onTap: _openGrid,
                                       child: const SizedBox.expand(),
                                     ),
                                   ),
@@ -316,44 +353,11 @@ class _PostLoginScreenState extends State<PostLoginScreen>
             );
           },
         ),
-        bottomNavigationBar: DecoratedBox(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: PrayerColors.border)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 3),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () {},
-                    icon: const Icon(
-                      Icons.home_outlined,
-                      semanticLabel: 'Home',
-                    ),
-                    color: PrayerColors.gold,
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: widget.onOpenGrid ?? () {},
-                    icon: const Icon(
-                      Icons.grid_view_rounded,
-                      semanticLabel: 'Prayer grid',
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: widget.onOpenSettings ?? () {},
-                    icon: const Icon(
-                      Icons.settings_outlined,
-                      semanticLabel: 'Settings',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        bottomNavigationBar: PrayerNavigationBar(
+          activeTab: PrayerTab.home,
+          onHome: () {},
+          onGrid: _openGrid,
+          onSettings: _openSettings,
         ),
       ),
     ),
@@ -498,17 +502,9 @@ class _PrayerCircle extends StatelessWidget {
   final HomePrayer prayer;
   final DateTime now;
 
-  static const colors = {
-    ResponseBucket.brightGreen: PrayerColors.green,
-    ResponseBucket.greenYellow: Color(0xFF8BCF75),
-    ResponseBucket.yellowGreen: Color(0xFFBED064),
-    ResponseBucket.yellow: PrayerColors.gold,
-    ResponseBucket.red: Color(0xFFD56B6B),
-  };
-
   @override
   Widget build(BuildContext context) {
-    final color = colors[prayer.bucketAt(now)];
+    final color = PrayerResponseColors.forBucket(prayer.bucketAt(now));
     return Semantics(
       label: prayer.name.storedValue,
       child: Container(

@@ -35,12 +35,14 @@ class HomePrayer {
 /// Reads local scheduling data without creating schedules or changing outcomes.
 class HomeController extends ChangeNotifier {
   HomeController({this.database, DateTime Function()? clock})
-    : _clock = clock ?? _appTime {
+    : _clock = clock ?? _appTime,
+      _usesAppClock = clock == null {
     now = _clock();
   }
 
   final DatabaseHelper? database;
   final DateTime Function() _clock;
+  final bool _usesAppClock;
   static DateTime _appTime() => DebugTime.apply(AppClock.instance.now());
   late DateTime now;
   List<HomePrayer> today = [
@@ -53,6 +55,11 @@ class HomeController extends ChangeNotifier {
   bool _disposed = false;
 
   HomeArtwork get artwork {
+    final manualPreview =
+        _usesAppClock && kDebugMode && DebugTime.previewHour != null;
+    DateTime? previewBoundary(int hour) =>
+        manualPreview ? DateTime(now.year, now.month, now.day, hour) : null;
+
     DateTime? prayerTime(PrayerName name) {
       for (final prayer in today) {
         if (prayer.name == name) {
@@ -65,8 +72,12 @@ class HomeController extends ChangeNotifier {
     return artworkForTime(
       now: now,
       fajr: prayerTime(PrayerName.fajr),
-      maghrib: prayerTime(PrayerName.maghrib),
-      isha: prayerTime(PrayerName.isha),
+      asr:
+          prayerTime(PrayerName.asr) ??
+          previewBoundary(DebugTime.previewAsrHour),
+      isha:
+          prayerTime(PrayerName.isha) ??
+          previewBoundary(DebugTime.previewIshaHour),
     );
   }
 

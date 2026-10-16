@@ -10,18 +10,17 @@ enum HomeArtwork {
 HomeArtwork artworkForTime({
   required DateTime now,
   DateTime? fajr,
-  DateTime? maghrib,
+  DateTime? asr,
   DateTime? isha,
 }) {
   // Use the actual prayer times, not a delayed alarm or manual alarm override.
-  // Until Fajr is available, use 6 am as the morning boundary. Night starts at
-  // saved Maghrib or Isha; neither prayer time is guessed when data is missing.
+  // Until Fajr is available, use 6 am as the morning boundary. Evening spans
+  // Asr and Maghrib; Isha marks Maghrib's end and the switch to night.
   final morning = fajr ?? DateTime(now.year, now.month, now.day, 6);
-  if (now.isBefore(morning) ||
-      (maghrib != null && !now.isBefore(maghrib)) ||
-      (isha != null && !now.isBefore(isha))) {
+  if (now.isBefore(morning) || (isha != null && !now.isBefore(isha))) {
     return HomeArtwork.night;
   }
-  final evening = DateTime(now.year, now.month, now.day, 17);
-  return now.isBefore(evening) ? HomeArtwork.daytime : HomeArtwork.evening;
+  return asr != null && !now.isBefore(asr)
+      ? HomeArtwork.evening
+      : HomeArtwork.daytime;
 }

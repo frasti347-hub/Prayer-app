@@ -121,21 +121,25 @@ void main() {
   });
 
   test(
-    'artwork switches at evening, actual Maghrib and Fajr across midnight',
+    'artwork is evening from Asr through Maghrib and night from Isha to Fajr',
     () async {
       await seed();
       await database.setOverride(
         '2026-10-08',
-        PrayerName.maghrib,
-        DateTime(2026, 10, 8, 19),
+        PrayerName.asr,
+        DateTime(2026, 10, 8, 17),
       );
       for (final scenario in {
         DateTime(2026, 10, 8, 4, 59): HomeArtwork.night,
         DateTime(2026, 10, 8, 5): HomeArtwork.daytime,
-        DateTime(2026, 10, 8, 16, 59): HomeArtwork.daytime,
+        DateTime(2026, 10, 8, 15, 59): HomeArtwork.daytime,
+        DateTime(2026, 10, 8, 16): HomeArtwork.evening,
         DateTime(2026, 10, 8, 17): HomeArtwork.evening,
         DateTime(2026, 10, 8, 17, 59): HomeArtwork.evening,
-        DateTime(2026, 10, 8, 18): HomeArtwork.night,
+        DateTime(2026, 10, 8, 18): HomeArtwork.evening,
+        DateTime(2026, 10, 8, 19, 59): HomeArtwork.evening,
+        DateTime(2026, 10, 8, 20): HomeArtwork.night,
+        DateTime(2026, 10, 8, 23, 59): HomeArtwork.night,
         DateTime(2026, 10, 9, 0, 1): HomeArtwork.night,
         DateTime(2026, 10, 9, 5): HomeArtwork.daytime,
       }.entries) {
@@ -157,6 +161,11 @@ void main() {
       PrayerName.isha,
       DateTime(2026, 10, 8, 21),
     );
+    await database.upsertPrayerSchedule(
+      date: '2026-10-08',
+      prayer: PrayerName.asr,
+      calculatedTime: DateTime(2026, 10, 8, 16),
+    );
     now = DateTime(2026, 10, 8, 19, 59);
     await controller.refresh();
     expect(controller.artwork, HomeArtwork.evening);
@@ -167,22 +176,12 @@ void main() {
     }
   });
 
-  test('Maghrib before 5 pm takes priority over the evening threshold', () {
-    expect(
-      artworkForTime(
-        now: DateTime(2026, 10, 8, 17),
-        maghrib: DateTime(2026, 10, 8, 16, 45),
-      ),
-      HomeArtwork.night,
-    );
-  });
-
-  test('missing Maghrib is not replaced with an invented prayer time', () {
+  test('missing prayer boundaries are not replaced with fixed clock times', () {
     expect(
       artworkForTime(now: DateTime(2026, 10, 8, 5, 59)),
       HomeArtwork.night,
     );
     expect(artworkForTime(now: DateTime(2026, 10, 8, 6)), HomeArtwork.daytime);
-    expect(artworkForTime(now: DateTime(2026, 10, 8, 17)), HomeArtwork.evening);
+    expect(artworkForTime(now: DateTime(2026, 10, 8, 17)), HomeArtwork.daytime);
   });
 }

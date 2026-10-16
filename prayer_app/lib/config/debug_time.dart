@@ -6,6 +6,11 @@ abstract final class DebugTime {
   static int? get previewHour => 22;
   static int get previewMinute => 0;
 
+  // Only for a manual image preview with no saved prayer schedule. These are
+  // sample boundaries, not real prayer times, and are never used in release.
+  static int get previewAsrHour => 16;
+  static int get previewIshaHour => 20;
+
   static DateTime apply(DateTime actualTime) {
     final hour = previewHour;
     // Manual preview time must never affect a release build.

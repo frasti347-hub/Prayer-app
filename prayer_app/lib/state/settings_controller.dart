@@ -1,0 +1,75 @@
+import 'package:flutter/foundation.dart';
+
+import '../services/device_settings_service.dart';
+
+class SettingsController extends ChangeNotifier {
+  SettingsController({DeviceSettingsService? service, this.signOut})
+    : _service = service ?? AndroidDeviceSettingsService();
+
+  final DeviceSettingsService _service;
+  // Supply the authentication SDK's sign-out operation when accounts are wired.
+  final Future<void> Function()? signOut;
+  DeviceSettingsSnapshot snapshot = const DeviceSettingsSnapshot();
+  String? errorMessage;
+  bool isLoggingOut = false;
+  bool _refreshing = false;
+  bool _opening = false;
+  bool _disposed = false;
+
+  Future<void> refresh() async {
+    if (_refreshing || _disposed) return;
+    _refreshing = true;
+    try {
+      final result = await _service.read();
+      if (!_disposed) snapshot = result;
+    } catch (_) {
+      // Unknown permission state must not be displayed as granted or denied.
+    } finally {
+      _refreshing = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> open(DeviceSetting setting) async {
+    if (_opening || _disposed) return false;
+    _opening = true;
+    try {
+      await _service.open(setting);
+      errorMessage = null;
+      return true;
+    } catch (_) {
+      errorMessage = 'Couldn’t open this setting. Please try again.';
+      return false;
+    } finally {
+      _opening = false;
+    }
+  }
+
+  Future<bool> logOut() async {
+    if (isLoggingOut || _disposed) return false;
+    isLoggingOut = true;
+    notifyListeners();
+    try {
+      if (signOut != null) {
+        await signOut!();
+      } else if (kReleaseMode) {
+        // Never imply a real session ended without signing out of the backend.
+        throw StateError('An authentication sign-out service is required.');
+      }
+      errorMessage = null;
+      return true;
+    } catch (_) {
+      errorMessage = 'Couldn’t log out. Please try again.';
+      return false;
+    } finally {
+      isLoggingOut = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
