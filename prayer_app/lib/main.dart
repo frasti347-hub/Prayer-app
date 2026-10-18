@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/launch_screen.dart';
+import 'screens/intro_screen.dart';
+import 'screens/post_login_screen.dart';
+import 'screens/password_recovery_screen.dart';
+import 'config/supabase_config.dart';
+import 'services/auth_service.dart';
+import 'services/backend_services.dart';
 import 'theme/prayer_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(
@@ -25,19 +33,98 @@ void main() {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
+  await BackendServices.initialize(SupabaseConfig.fromEnvironment);
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class MyApp extends StatefulWidget {
+  const MyApp({this.auth, super.key});
+  final AuthService? auth;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  int _routeVersion = 0;
+  StreamSubscription<SessionEvent>? _subscription;
+  late final AuthService? _auth;
+  bool _recovering = false;
+  String? _shownUser;
+
+  @override
+  void initState() {
+    super.initState();
+    _auth = widget.auth ?? BackendServices.auth;
+    _shownUser = _auth?.userId;
+    _subscription = _auth?.sessionEvents.listen(
+      _onSession,
+      onError: (Object error) {
+        // Failed callbacks must not expose tokens through an uncaught stream error.
+        _messenger.currentState?.showSnackBar(
+          const SnackBar(
+            content: Text('Could not complete sign-in. Please try again.'),
+          ),
+        );
+      },
+    );
+  }
+
+  void _replace(Widget screen) {
+    final version = ++_routeVersion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || version != _routeVersion) return;
+      _navigator.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => screen),
+        (_) => false,
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _onSession(SessionEvent event) {
+    if (event == SessionEvent.passwordRecovery) {
+      _recovering = true;
+      _replace(
+        PasswordRecoveryScreen(
+          updatePassword: true,
+          controllerService: _auth,
+          onPasswordSaved: () {
+            _recovering = false;
+            _shownUser = _auth?.userId;
+            _replace(const PostLoginScreen());
+          },
+        ),
+      );
+    } else if (event == SessionEvent.signedOut) {
+      _recovering = false;
+      _shownUser = null;
+      _replace(const IntroScreen());
+    } else if (!_recovering && _auth?.userId != _shownUser) {
+      _shownUser = _auth?.userId;
+      _replace(const PostLoginScreen());
+    }
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       title: 'Prayer',
       debugShowCheckedModeBanner: false,
       theme: PrayerTheme.dark,
-      home: const LaunchScreen(),
+      home: _auth?.userId != null
+          ? const PostLoginScreen()
+          : const LaunchScreen(),
     );
   }
 }

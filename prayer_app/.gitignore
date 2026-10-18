@@ -1,4 +1,10 @@
 # Miscellaneous
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+supabase/tests/node_modules/
 *.class
 *.log
 *.pyc

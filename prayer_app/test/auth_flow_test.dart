@@ -1,0 +1,197 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/main.dart';
+import 'package:prayer_app/screens/email_signup_screen.dart';
+import 'package:prayer_app/screens/intro_screen.dart';
+import 'package:prayer_app/screens/login_screen.dart';
+import 'package:prayer_app/screens/password_recovery_screen.dart';
+import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/services/auth_service.dart';
+import 'package:prayer_app/services/backend_services.dart';
+import 'package:prayer_app/state/auth_controller.dart';
+import 'package:prayer_app/theme/prayer_theme.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'support/fake_auth_service.dart';
+
+void main() {
+  late FakeAuthService auth;
+  setUp(() {
+    auth = FakeAuthService();
+    BackendServices.auth = auth;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+  });
+  tearDown(() async {
+    BackendServices.auth = null;
+    await auth.events.close();
+  });
+
+  Future<void> finish(WidgetTester tester) async =>
+      tester.pumpWidget(const SizedBox.shrink());
+
+  testWidgets(
+    'configured sign-in validates input and cannot use the debug bypass',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: PrayerTheme.dark, home: const LoginScreen()),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(
+        find.byKey(const Key('email-field')),
+        'person@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('password-field')),
+        'wrong-password',
+      );
+      auth.failure = const AuthException(
+        'invalid',
+        code: 'invalid_credentials',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text('Sign in'));
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('The email or password is incorrect.'), findsOneWidget);
+      expect(find.byType(PostLoginScreen), findsNothing);
+      expect(auth.requests, 1);
+      await finish(tester);
+    },
+  );
+
+  for (final size in [const Size(390, 844), const Size(320, 568)]) {
+    testWidgets(
+      'sign-up validates matching passwords and displays confirmation at ${size.width}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.platformDispatcher.textScaleFactorTestValue = size.width == 320
+            ? 2
+            : 1;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = AuthController(service: auth);
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: PrayerTheme.dark,
+            home: EmailSignupScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('signup-email')),
+          'person@example.com',
+        );
+        await tester.enterText(
+          find.byKey(const Key('signup-password')),
+          'password123',
+        );
+        await tester.enterText(
+          find.byKey(const Key('signup-confirmation')),
+          'different',
+        );
+        await tester.ensureVisible(find.text('Create account'));
+        await tester.tap(find.text('Create account'));
+        await tester.pumpAndSettle();
+        expect(auth.requests, 0);
+        expect(find.text('The passwords do not match.'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('signup-confirmation')),
+          'password123',
+        );
+        await tester.ensureVisible(find.text('Create account'));
+        await tester.tap(find.text('Create account'));
+        await tester.pumpAndSettle();
+        expect(auth.requests, 1);
+        expect(
+          find.text('Check your email to confirm your account, then sign in.'),
+          findsOneWidget,
+        );
+        expect(auth.userId, isNull);
+        expect(tester.takeException(), isNull);
+        await finish(tester);
+      },
+    );
+  }
+
+  testWidgets(
+    'restored session opens home and sign-out removes private routes',
+    (tester) async {
+      auth.userId = 'account-a';
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsNothing);
+      expect(find.byType(IntroScreen), findsOneWidget);
+      expect(
+        Navigator.of(tester.element(find.byType(IntroScreen))).canPop(),
+        isFalse,
+      );
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'recovery callback takes precedence over a sign-in event and updates password',
+    (tester) async {
+      auth.userId = 'account-a';
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      auth.events.add(SessionEvent.passwordRecovery);
+      auth.events.add(SessionEvent.signedIn);
+      await tester.pumpAndSettle();
+      expect(find.byType(PasswordRecoveryScreen), findsOneWidget);
+      expect(find.byType(PostLoginScreen), findsNothing);
+      await tester.enterText(
+        find.byKey(const Key('recovery-password')),
+        'updated-password123',
+      );
+      await tester.enterText(
+        find.byKey(const Key('recovery-confirmation')),
+        'updated-password123',
+      );
+      await tester.ensureVisible(find.text('Save password'));
+      await tester.tap(find.text('Save password'));
+      await tester.pumpAndSettle();
+      expect(auth.password, 'updated-password123');
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      expect(find.byType(PasswordRecoveryScreen), findsNothing);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'password reset request reports success only after service completion',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PasswordRecoveryScreen(controllerService: auth),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('recovery-email')),
+        'person@example.com',
+      );
+      await tester.tap(find.text('Send reset link'));
+      await tester.pumpAndSettle();
+      expect(auth.email, 'person@example.com');
+      expect(find.textContaining('If an account exists'), findsOneWidget);
+      await finish(tester);
+    },
+  );
+}

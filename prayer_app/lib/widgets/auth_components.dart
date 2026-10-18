@@ -101,16 +101,22 @@ class _AuthHeader extends StatelessWidget {
             color: PrayerColors.gold,
             size: 25,
           ),
-        const Spacer(),
         if (showBack && showBrand)
-          const Text(
-            'P R A Y E R',
-            style: TextStyle(
-              color: PrayerColors.secondary,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+          const Expanded(
+            child: Text(
+              'P R A Y E R',
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: PrayerColors.secondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
+          )
+        else
+          const Spacer(),
       ],
     ),
   );
@@ -156,11 +162,15 @@ class PrimaryAction extends StatelessWidget {
 }
 
 class GoogleAction extends StatelessWidget {
-  const GoogleAction({super.key});
+  const GoogleAction({this.onPressed, this.enabled = true, super.key});
+  final VoidCallback? onPressed;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
-    onPressed: () => showAuthUnavailable(context, 'Google sign-in'),
+    onPressed: enabled
+        ? onPressed ?? () => showAuthUnavailable(context, 'Google sign-in')
+        : null,
     child: const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -205,16 +215,16 @@ class TermsNote extends StatelessWidget {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       Text(
-        'By continuing, you agree to our',
+        'Learn how your account data is used',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       TextButton(
         onPressed: () => showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Terms & privacy'),
+            title: const Text('Account information'),
             content: const Text(
-              'The terms and privacy policy will be available before account registration opens.',
+              'Your email is used to sign you in. Prayer history is saved to your account and is accessible after you sign in.',
             ),
             actions: [
               TextButton(
@@ -224,7 +234,10 @@ class TermsNote extends StatelessWidget {
             ],
           ),
         ),
-        child: const Text('Terms & privacy', style: TextStyle(fontSize: 12)),
+        child: const Text(
+          'Account information',
+          style: TextStyle(fontSize: 12),
+        ),
       ),
     ],
   );
@@ -249,3 +262,28 @@ Future<void> showAuthUnavailable(BuildContext context, String action) =>
         ],
       ),
     );
+
+class AuthFeedback extends StatelessWidget {
+  const AuthFeedback({this.error, this.notice, super.key});
+  final String? error;
+  final String? notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final message = error ?? notice;
+    if (message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          message,
+          key: const Key('auth-feedback'),
+          style: TextStyle(
+            color: error == null ? PrayerColors.secondary : PrayerColors.gold,
+          ),
+        ),
+      ),
+    );
+  }
+}

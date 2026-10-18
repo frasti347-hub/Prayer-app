@@ -1,0 +1,70 @@
+import 'dart:async';
+
+import 'package:prayer_app/services/auth_service.dart';
+
+class FakeAuthService implements AuthService {
+  @override
+  String? userId;
+  final events = StreamController<SessionEvent>.broadcast(sync: true);
+  Object? failure;
+  Completer<void>? pending;
+  int requests = 0;
+  bool needsConfirmation = true;
+  bool openedGoogle = true;
+  String? email;
+  String? password;
+  @override
+  Stream<SessionEvent> get sessionEvents => events.stream;
+
+  Future<void> _request() async {
+    requests++;
+    await pending?.future;
+    if (failure != null) throw failure!;
+  }
+
+  @override
+  Future<void> signIn(String email, String password) async {
+    this.email = email;
+    this.password = password;
+    await _request();
+    userId = 'account-a';
+    events.add(SessionEvent.signedIn);
+  }
+
+  @override
+  Future<bool> signUp(String email, String password) async {
+    this.email = email;
+    this.password = password;
+    await _request();
+    if (!needsConfirmation) {
+      userId = 'account-a';
+      events.add(SessionEvent.signedIn);
+    }
+    return needsConfirmation;
+  }
+
+  @override
+  Future<bool> signInWithGoogle() async {
+    await _request();
+    return openedGoogle;
+  }
+
+  @override
+  Future<void> sendPasswordRecovery(String email) async {
+    this.email = email;
+    await _request();
+  }
+
+  @override
+  Future<void> updatePassword(String password) async {
+    this.password = password;
+    await _request();
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _request();
+    userId = null;
+    events.add(SessionEvent.signedOut);
+  }
+}

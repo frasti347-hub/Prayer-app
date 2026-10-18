@@ -25,6 +25,8 @@ class HeatmapController extends ChangeNotifier {
   final Map<String, PrayerHistoryRecord> _records = {};
   Map<PrayerName, int>? _allMissedCounts;
   bool _loading = false;
+  bool get isLoading => _loading;
+  bool get hasRecords => _records.isNotEmpty;
   bool _disposed = false;
   bool hasMore = false;
   Object? loadError;
@@ -53,6 +55,7 @@ class HeatmapController extends ChangeNotifier {
   Future<void> refresh() async {
     if (_loading || _disposed) return;
     _loading = true;
+    notifyListeners();
     try {
       final days = _window(_clock());
       final loader = loadPage;

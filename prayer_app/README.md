@@ -27,6 +27,22 @@ This phase populates the database. Android alarm delivery and background
 scheduling remain separate work. Real-device permission/GPS verification is
 required before merging.
 
+## Accounts and cloud history
+
+Supabase authentication, session restore, sign-out, password recovery, and cloud
+heatmap reads are implemented. Email sign-up and Google OAuth use Android deep
+links. The cloud schema applies per-user row-level security and prevents
+duplicate outcomes for the same user, date, and prayer.
+
+The hosted project is connected, the prayer-history migration is applied, and
+the Android auth callback is configured. Anonymous history reads are denied.
+See [the setup instructions](supabase/README.md) and
+[deployment verification](supabase/deployment.md). Account flows still need an
+Android device check. Google sign-in needs provider credentials in Supabase.
+
+Prayer-response handlers and manual upload recovery remain deferred. The app
+does not generate sample history or automatically upload local outcomes.
+
 ## Verification
 
 Run `flutter analyze` and `flutter test`. Schedule tests cover calculation

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/device_settings_service.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../services/prayer_schedule_service.dart';
+import '../services/backend_services.dart';
 import '../state/settings_controller.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
@@ -35,7 +36,10 @@ class _SettingsScreenState extends State<SettingsScreen>
     super.initState();
     _controller =
         widget.controller ??
-        SettingsController(scheduleService: PrayerScheduleService.instance);
+        SettingsController(
+          scheduleService: PrayerScheduleService.instance,
+          signOut: BackendServices.auth?.signOut,
+        );
     WidgetsBinding.instance.addObserver(this);
     unawaited(_controller.refresh());
   }
@@ -72,6 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       _showError();
       return;
     }
+    if (BackendServices.auth != null) return;
     // Remove private screens from the back stack without deleting prayer data
     // or the onboarding completion flag.
     Navigator.of(context).pushAndRemoveUntil(

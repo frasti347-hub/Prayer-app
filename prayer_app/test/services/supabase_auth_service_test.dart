@@ -1,0 +1,99 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:prayer_app/config/supabase_config.dart';
+import 'package:prayer_app/services/auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../support/supabase_fixture.dart';
+
+void main() {
+  late SupabaseClient client;
+  late SupabaseAuthService auth;
+  final requests = <http.Request>[];
+  var confirmationRequired = false;
+  setUp(() {
+    requests.clear();
+    confirmationRequired = false;
+    client = SupabaseClient(
+      'https://example.supabase.co',
+      'sb_publishable_test',
+      authOptions: AuthClientOptions(
+        autoRefreshToken: false,
+        pkceAsyncStorage: TestPkceStorage(),
+      ),
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/logout') ||
+            request.url.path.endsWith('/recover')) {
+          return http.Response('{}', 200);
+        }
+        if (request.url.path.endsWith('/signup') && confirmationRequired) {
+          return http.Response(jsonEncode(sessionJson()['user']), 200);
+        }
+        return http.Response(jsonEncode(sessionJson()), 200);
+      }),
+    );
+    auth = SupabaseAuthService(client);
+  });
+  tearDown(() => client.dispose());
+
+  test(
+    'email sign-in sends trimmed email and establishes the returned user',
+    () async {
+      await auth.signIn(' person@example.com ', 'password123');
+      expect(auth.userId, accountA);
+      final body = jsonDecode(requests.single.body) as Map;
+      expect(body['email'], 'person@example.com');
+      expect(body['password'], 'password123');
+      expect(requests.single.url.queryParameters['grant_type'], 'password');
+    },
+  );
+  test(
+    'sign-up preserves confirmation requirement and callback address',
+    () async {
+      confirmationRequired = true;
+      expect(await auth.signUp('person@example.com', 'password123'), isTrue);
+      expect(auth.userId, isNull);
+      expect(
+        requests.single.url.queryParameters['redirect_to'],
+        SupabaseConfig.authRedirectUrl,
+      );
+    },
+  );
+  test('invalid credentials are rejected before a network request', () async {
+    await expectLater(
+      auth.signIn('invalid', 'password123'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      auth.signUp('person@example.com', 'short'),
+      throwsArgumentError,
+    );
+    expect(requests, isEmpty);
+  });
+  test(
+    'recovery sends the app callback and password updates require a session',
+    () async {
+      await auth.sendPasswordRecovery('person@example.com');
+      expect(
+        requests.single.url.queryParameters['redirect_to'],
+        SupabaseConfig.authRedirectUrl,
+      );
+      await expectLater(auth.updatePassword('password123'), throwsStateError);
+      expect(requests, hasLength(1));
+    },
+  );
+  test(
+    'sign-out clears the current session and emits the sign-out event',
+    () async {
+      await restoreTestSession(client);
+      final event = auth.sessionEvents.first;
+      await auth.signOut();
+      expect(await event, SessionEvent.signedOut);
+      expect(auth.userId, isNull);
+    },
+  );
+}

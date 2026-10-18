@@ -159,7 +159,7 @@ void main() {
     expect(find.byKey(const Key('email-field')), findsOneWidget);
   });
 
-  testWidgets('email signup does not create an additional screen', (
+  testWidgets('email signup opens the account registration form', (
     tester,
   ) async {
     await openApp(tester);
@@ -169,7 +169,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byKey(const Key('email-field')), findsNothing);
-    expect(find.text('Assalamu alaikum'), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const Key('signup-email')), findsOneWidget);
   });
 
   testWidgets('login create-account link returns to signup options', (

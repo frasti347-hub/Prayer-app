@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/prayer_history.dart';
 import '../data/prayer_values.dart';
 import '../state/heatmap_controller.dart';
+import '../services/backend_services.dart';
 import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
@@ -50,7 +51,13 @@ class _HeatmapScreenState extends State<HeatmapScreen>
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? HeatmapController();
+    final history = BackendServices.history;
+    _controller =
+        widget.controller ??
+        HeatmapController(
+          loadPage: history?.loadPage,
+          loadMissedCounts: history?.missedCounts,
+        );
     _scroll.addListener(_loadOlderNearTop);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_controller.refresh());
@@ -85,6 +92,26 @@ class _HeatmapScreenState extends State<HeatmapScreen>
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, _) => Scaffold(
+      bottomSheet: _controller.loadError == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Could not load prayer history. Please try again.',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _controller.isLoading ? null : _reload,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       body: SafeArea(
         bottom: false,
         child: Padding(
@@ -93,6 +120,19 @@ class _HeatmapScreenState extends State<HeatmapScreen>
             builder: (context, constraints) => Column(
               key: const Key('history-content'),
               children: [
+                if (_controller.loadPage != null &&
+                    _controller.loadError == null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      _controller.isLoading
+                          ? 'Loading prayer history...'
+                          : !_controller.hasRecords
+                          ? 'No prayer history yet'
+                          : '',
+                      style: const TextStyle(color: PrayerColors.secondary),
+                    ),
+                  ),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 16),

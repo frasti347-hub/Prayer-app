@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+const db = new PGlite();
+const accountA = '11111111-1111-4111-8111-111111111111';
+const accountB = '22222222-2222-4222-8222-222222222222';
+let checks = 0;
+async function reject(sql, code) {
+  await assert.rejects(db.exec(sql), error => error.code === code);
+  checks++;
+}
+async function rows(sql, count) {
+  assert.equal((await db.query(sql)).rows.length, count);
+  checks++;
+}
+async function become(id) {
+  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${id}', false); set role authenticated;`);
+}
+try {
+  // Minimal Supabase auth fixtures. The migration itself runs without alteration.
+  await db.exec(`
+    create role anon nologin;
+    create role authenticated nologin;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as
+      $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
+    grant usage on schema public, auth to anon, authenticated;
+    insert into auth.users values ('${accountA}'), ('${accountB}');
+  `);
+  await db.exec(await readFile(new URL('../migrations/20261018125850_create_prayer_records.sql', import.meta.url), 'utf8'));
+  await become(accountA);
+  await db.exec(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Fajr', 'red');`);
+  await rows('select * from public.prayer_records', 1);
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountB}', '2026-10-18', 'Fajr', 'red')`, '42501');
+  await reject(`update public.prayer_records set user_id = '${accountB}'`, '42501');
+
+  await become(accountB);
+  await rows('select * from public.prayer_records', 0);
+  await db.exec(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountB}', '2026-10-18', 'Fajr', 'red');`);
+  await rows('select * from public.prayer_records', 1);
+  await db.exec(`update public.prayer_records set response_bucket = 'yellow', confirmed_at = now()
+    where user_id = '${accountA}'`);
+  await become(accountA);
+  assert.equal((await db.query('select response_bucket from public.prayer_records')).rows[0].response_bucket, 'red');
+  checks++;
+  await db.exec(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket, confirmed_at)
+    values ('${accountA}', '2026-10-18', 'Fajr', 'bright_green', '2026-10-18T00:30:00Z')
+    on conflict (user_id, date, prayer_name) do update
+      set response_bucket = excluded.response_bucket, confirmed_at = excluded.confirmed_at;`);
+  await rows('select * from public.prayer_records', 1);
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Dhuhr', 'invalid')`, '23514');
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Dhuhr', 'green_yellow')`, '23514');
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket, confirmed_at)
+    values ('${accountA}', '2026-10-18', 'Dhuhr', 'red', now())`, '23514');
+  await reject(`delete from public.prayer_records`, '42501');
+  await become('');
+  await rows('select * from public.prayer_records', 0);
+  await db.exec('reset role; set role anon;');
+  await reject('select * from public.prayer_records', '42501');
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Dhuhr', 'red')`, '42501');
+  console.log(`${checks} PostgreSQL policy and constraint checks passed.`);
+} finally {
+  await db.close();
+}
