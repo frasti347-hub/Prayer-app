@@ -1,17 +1,17 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../config/home_artwork_settings.dart';
 import '../data/prayer_values.dart';
+import '../data/sky_cycle.dart';
+import '../widgets/prayer_sky_hero.dart';
 import '../state/home_controller.dart';
 import '../services/prayer_schedule_service.dart';
 import '../services/prayer_location_service.dart';
 import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
+import '../widgets/prayer_components.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -110,601 +110,316 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemStatusBarContrastEnforced: false,
-      ),
-      child: Scaffold(
-        bottomSheet: _controller.scheduleError == null
-            ? (_controller.isLoading &&
-                      _controller.today.every(
-                        (prayer) => prayer.effectiveTime == null,
-                      )
-                  ? const SafeArea(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: Icon(Icons.location_searching, size: 20),
-                            ),
-                            SizedBox(width: 16),
-                            Expanded(
-                              child: Text('Calculating prayer times...'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : null)
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _controller.scheduleError is PrayerLocationException
-                              ? (_controller.scheduleError
-                                        as PrayerLocationException)
-                                    .message
-                              : 'Could not update prayer times. Please try again.',
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _openSettings,
-                        child: const Text('Settings'),
-                      ),
-                    ],
-                  ),
+    builder: (context, _) => Scaffold(
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PrayerSkyHero(
+                now: _controller.now,
+                prayer: _controller.nextPrayer,
+                asset:
+                    widget.skyAssetForTime?.call(_controller.now) ??
+                    _controller.artwork.asset,
+                cycle: SkyCycle.at(
+                  _controller.now,
+                  daylight: _controller.daylight,
                 ),
               ),
-        body: LayoutBuilder(
-          builder: (context, bodyConstraints) {
-            final topInset = MediaQuery.paddingOf(context).top;
-            final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-            final contentHeight = math.max(
-              bodyConstraints.maxHeight - topInset,
-              650 * scale,
-            );
-            final artwork =
-                widget.skyAssetForTime?.call(_controller.now) ??
-                _controller.artwork.asset;
-            final artworkLayout = HomeArtworkSettings.forAsset(artwork);
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                if (topInset > 0)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: topInset,
-                    child: _StatusBarSky(
-                      asset: artwork,
-                      artworkHeight: contentHeight * .41 + 24,
-                      layout: artworkLayout,
-                    ),
-                  ),
-                SafeArea(
-                  bottom: false,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final scale =
-                          MediaQuery.textScalerOf(context).scale(16) / 16;
-                      final height = math.max(
-                        constraints.maxHeight,
-                        650 * scale,
-                      );
-                      final next = _controller.nextPrayer;
-                      return SingleChildScrollView(
-                        child: SizedBox(
-                          height: height,
-                          child: Stack(
+              PrayerContent(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_controller.scheduleError != null ||
+                          _controller.loadError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: PrayerPanel(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.location_off_outlined,
+                                  color: PrayerColors.gold,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _controller.scheduleError
+                                          is PrayerLocationException
+                                      ? (_controller.scheduleError
+                                                as PrayerLocationException)
+                                            .message
+                                      : 'Could not update prayer times. Please try again.',
+                                ),
+                                TextButton(
+                                  onPressed: _openSettings,
+                                  child: const Text('Open settings'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else if (_controller.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 16),
+                          child: Row(
                             children: [
-                              Column(
-                                children: [
-                                  SizedBox(
-                                    height: height * .41,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        ClipPath(
-                                          clipper: const _HeroImageClipper(),
-                                          child: _HomeArtworkImage(
-                                            asset: artwork,
-                                            imageKey: const Key('home-artwork'),
-                                            width: constraints.maxWidth,
-                                            height: height * .41 + 24,
-                                            layout: artworkLayout,
-                                          ),
-                                        ),
-                                        Column(
-                                          children: [
-                                            const SizedBox(height: 20),
-                                            Text(
-                                              next?.name.storedValue ?? '',
-                                              key: const Key(
-                                                'next-prayer-name',
-                                              ),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .headlineLarge,
-                                              textAlign: TextAlign.center,
-                                            ),
-                                            Text(
-                                              _time(next?.effectiveTime),
-                                              key: const Key(
-                                                'next-prayer-time',
-                                              ),
-                                              style: const TextStyle(
-                                                fontSize: 22,
-                                              ),
-                                            ),
-                                            const Spacer(),
-                                          ],
-                                        ),
-                                        const Positioned(
-                                          left: 0,
-                                          right: 0,
-                                          bottom: 0,
-                                          height: _CurvePainter.dividerHeight,
-                                          child: _CurvedDivider(),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    // Keep room for the full-size circles, their arc and arrow.
-                                    height: math.max(128.0, height * .16),
-                                    child: Column(
-                                      children: [
-                                        Expanded(
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 25,
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                for (
-                                                  var i = 0;
-                                                  i < _controller.today.length;
-                                                  i++
-                                                )
-                                                  Padding(
-                                                    padding: EdgeInsets.only(
-                                                      top: (i - 2).abs() * 10,
-                                                    ),
-                                                    child: _PrayerCircle(
-                                                      prayer:
-                                                          _controller.today[i],
-                                                      now: _controller.now,
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        Transform.translate(
-                                          offset: const Offset(0, -8),
-                                          child: SizedBox(
-                                            key: const Key('home-grid-arrow'),
-                                            width: 80,
-                                            height: 48,
-                                            child: Center(
-                                              child: Semantics(
-                                                label: 'Prayer grid',
-                                                child: const SizedBox(
-                                                  width: 64,
-                                                  height: 14,
-                                                  child: CustomPaint(
-                                                    painter:
-                                                        _GridArrowPainter(),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Transform.translate(
-                                          offset: const Offset(
-                                            0,
-                                            -_CurvePainter.lowerLift,
-                                          ),
-                                          child: const SizedBox(
-                                            height: _CurvePainter.dividerHeight,
-                                            child: _CurvedDivider(),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        32,
-                                        0,
-                                        32,
-                                        14,
+                              Icon(
+                                Icons.location_searching,
+                                size: 18,
+                                color: PrayerColors.gold,
+                              ),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text('Calculating prayer times...'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      Material(
+                        color: PrayerColors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: const Key('home-grid-region'),
+                          onTap: _openGrid,
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const PrayerEyebrow(
+                                        'Your daily rhythm',
+                                        color: PrayerColors.secondary,
                                       ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        '${_controller.today.where((p) => p.status == PrayerStatus.confirmed).length} of 5 prayers completed',
+                                        style: const TextStyle(
+                                          color: PrayerColors.text,
+                                          fontSize: 15,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Row(
                                         children: [
-                                          Text(
-                                            "Today's prayers",
-                                            textAlign: TextAlign.center,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .headlineMedium
-                                                ?.copyWith(fontSize: 24),
-                                          ),
-                                          const SizedBox(height: 8),
                                           for (final prayer
                                               in _controller.today)
-                                            Expanded(
-                                              child: Padding(
-                                                padding: const EdgeInsets.only(
-                                                  bottom: 7,
-                                                ),
-                                                child: _PrayerTimeButton(
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 8,
+                                              ),
+                                              child: Semantics(
+                                                label:
+                                                    '${prayer.name.storedValue}, ${_status(prayer, _controller.now)}',
+                                                child: Container(
                                                   key: Key(
-                                                    'prayer-time-button-${prayer.name.name}',
+                                                    'prayer-circle-${prayer.name.name}',
                                                   ),
-                                                  prayer: prayer.name,
-                                                  time: _time(
-                                                    prayer.displayedAlarmTime,
+                                                  width: 24,
+                                                  height: 6,
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        PrayerResponseColors.forBucket(
+                                                          prayer.bucketAt(
+                                                            _controller.now,
+                                                          ),
+                                                        ) ??
+                                                        PrayerColors.border,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          3,
+                                                        ),
                                                   ),
-                                                  onPressed: () => widget
-                                                      .onEditPrayerTime
-                                                      ?.call(prayer.name),
                                                 ),
                                               ),
                                             ),
                                         ],
                                       ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Positioned(
-                                top: height * .41 - _CurvePainter.dividerHeight,
-                                left: 0,
-                                right: 0,
-                                height:
-                                    math.max(128.0, height * .16) +
-                                    _CurvePainter.dividerHeight,
-                                child: ClipPath(
-                                  clipper: const _GridRegionClipper(),
-                                  child: Material(
-                                    type: MaterialType.transparency,
-                                    child: InkWell(
-                                      key: const Key('home-grid-region'),
-                                      highlightColor: PrayerColors.gold
-                                          .withValues(alpha: .10),
-                                      splashFactory: NoSplash.splashFactory,
-                                      onTap: _openGrid,
-                                      child: const SizedBox.expand(),
-                                    ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  key: Key('home-grid-arrow'),
+                                  color: PrayerColors.gold,
+                                  size: 22,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                      const SizedBox(height: 32),
+                      Text(
+                        "Today's prayers",
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text('Make space for what matters.'),
+                      const SizedBox(height: 18),
+                      for (final prayer in _controller.today) ...[
+                        _PrayerRow(
+                          key: Key('prayer-time-button-${prayer.name.name}'),
+                          prayer: prayer,
+                          now: _controller.now,
+                          isNext: identical(prayer, _controller.nextPrayer),
+                          onPressed: widget.onEditPrayerTime == null
+                              ? null
+                              : () => widget.onEditPrayerTime!(prayer.name),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                    ],
                   ),
-                ),
-              ],
-            );
-          },
-        ),
-        bottomNavigationBar: PrayerNavigationBar(
-          activeTab: PrayerTab.home,
-          onHome: () {},
-          onGrid: _openGrid,
-          onSettings: _openSettings,
-        ),
-      ),
-    ),
-  );
-
-  static String _time(DateTime? time) {
-    if (time == null) return '';
-    final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
-    return '$hour:${time.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _PrayerTimeButton extends StatelessWidget {
-  const _PrayerTimeButton({
-    required this.prayer,
-    required this.time,
-    required this.onPressed,
-    super.key,
-  });
-
-  final PrayerName prayer;
-  final String time;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: Material(
-      color: PrayerColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: PrayerColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    prayer.storedValue,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: PrayerColors.text,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                time,
-                key: Key('alarm-time-${prayer.name}'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: PrayerColors.text,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _HomeArtworkImage extends StatelessWidget {
-  const _HomeArtworkImage({
-    required this.asset,
-    required this.width,
-    required this.height,
-    required this.layout,
-    this.imageKey,
-  });
-
-  final String asset;
-  final double width;
-  final double height;
-  final HomeArtworkLayout layout;
-  final Key? imageKey;
-
-  @override
-  Widget build(BuildContext context) => Transform.translate(
-    offset: Offset(0, layout.verticalOffset),
-    child: OverflowBox(
-      alignment: Alignment.topCenter,
-      minHeight: height,
-      maxHeight: height,
-      child: Transform.scale(
-        scale: layout.scale,
-        alignment: Alignment.topCenter,
-        child: Image.asset(
-          asset,
-          key: imageKey,
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          alignment: Alignment.bottomCenter,
-          excludeFromSemantics: true,
-        ),
+      bottomNavigationBar: PrayerNavigationBar(
+        activeTab: PrayerTab.home,
+        onHome: () {},
+        onGrid: _openGrid,
+        onSettings: _openSettings,
       ),
     ),
   );
 }
 
-class _StatusBarSky extends StatelessWidget {
-  const _StatusBarSky({
-    required this.asset,
-    required this.artworkHeight,
-    required this.layout,
+String _time(DateTime? time) => time == null
+    ? '--:--'
+    : '${time.hour % 12 == 0 ? 12 : time.hour % 12}:${time.minute.toString().padLeft(2, '0')}';
+String _period(DateTime? time) => time == null
+    ? ''
+    : time.hour < 12
+    ? 'AM'
+    : 'PM';
+String _status(HomePrayer prayer, DateTime now) => switch (prayer.status) {
+  PrayerStatus.confirmed => 'Prayed',
+  PrayerStatus.missed => 'Missed',
+  PrayerStatus.firing => 'Time to pray',
+  PrayerStatus.pending =>
+    prayer.effectiveTime == null
+        ? 'Time not set'
+        : prayer.effectiveTime!.isBefore(now)
+        ? 'Not recorded'
+        : 'Scheduled',
+};
+
+class _PrayerRow extends StatelessWidget {
+  const _PrayerRow({
+    required this.prayer,
+    required this.now,
+    required this.isNext,
+    this.onPressed,
+    super.key,
   });
-
-  final String asset;
-  final double artworkHeight;
-  final HomeArtworkLayout layout;
-
-  @override
-  Widget build(BuildContext context) => ClipRect(
-    // Reflect only the visible top sky strip so the seam matches the hero,
-    // without resizing or repositioning the illustration below the status bar.
-    child: Transform.flip(
-      flipY: true,
-      child: _HomeArtworkImage(
-        asset: asset,
-        width: MediaQuery.sizeOf(context).width,
-        height: artworkHeight,
-        layout: layout,
-      ),
-    ),
-  );
-}
-
-class _PrayerCircle extends StatelessWidget {
-  const _PrayerCircle({required this.prayer, required this.now});
   final HomePrayer prayer;
   final DateTime now;
+  final bool isNext;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final color = PrayerResponseColors.forBucket(prayer.bucketAt(now));
-    return Semantics(
-      label: prayer.name.storedValue,
-      child: Container(
-        key: Key('prayer-circle-${prayer.name.name}'),
-        width: 42,
-        height: 42,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: color,
-          border: Border.all(
-            color: color ?? PrayerColors.secondary,
-            width: 1.5,
-          ),
-        ),
-        child: Text(
-          prayer.name.storedValue[0],
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: color == null ? PrayerColors.text : PrayerColors.background,
+    final foreground = isNext ? PrayerColors.background : PrayerColors.text;
+    final secondary = isNext ? PrayerColors.background : PrayerColors.secondary;
+    final icon = switch (prayer.name) {
+      PrayerName.fajr => Icons.wb_twilight_outlined,
+      PrayerName.dhuhr => Icons.wb_sunny_outlined,
+      PrayerName.asr => Icons.light_mode_outlined,
+      PrayerName.maghrib => Icons.wb_twilight_outlined,
+      PrayerName.isha => Icons.nightlight_outlined,
+    };
+    final time = prayer.displayedAlarmTime;
+    return Material(
+      color: isNext ? PrayerColors.green : PrayerColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 320 &&
+                  MediaQuery.textScalerOf(context).scale(16) > 22;
+              final name = Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      icon,
+                      size: 22,
+                      color: isNext ? foreground : PrayerColors.gold,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          prayer.name.storedValue,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: foreground,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          isNext ? 'Up next' : _status(prayer, now),
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              final value = Text(
+                '${_time(time)} ${_period(time)}',
+                style: TextStyle(
+                  fontSize: 20,
+                  height: 1.2,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -.5,
+                  color: foreground,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+              return stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [name, const SizedBox(height: 14), value],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: name),
+                        const SizedBox(width: 12),
+                        value,
+                        if (onPressed != null) ...[
+                          const SizedBox(width: 8),
+                          Icon(Icons.edit_outlined, size: 16, color: secondary),
+                        ],
+                      ],
+                    );
+            },
           ),
         ),
       ),
     );
   }
-}
-
-class _GridArrowPainter extends CustomPainter {
-  const _GridArrowPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..color = PrayerColors.gold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final end = Offset(size.width - 1, size.height * .6);
-    canvas.drawPath(
-      Path()
-        ..moveTo(1, end.dy)
-        ..quadraticBezierTo(size.width / 2, end.dy - 4, end.dx, end.dy),
-      stroke,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(end.dx - 5, end.dy - 4)
-        ..lineTo(end.dx, end.dy)
-        ..lineTo(end.dx - 6, end.dy + 3),
-      stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GridArrowPainter oldDelegate) => false;
-}
-
-class _CurvedDivider extends StatelessWidget {
-  const _CurvedDivider();
-
-  @override
-  Widget build(BuildContext context) =>
-      const SizedBox.expand(child: CustomPaint(painter: _CurvePainter()));
-}
-
-class _HeroImageClipper extends CustomClipper<Path> {
-  const _HeroImageClipper();
-
-  @override
-  Path getClip(Size size) {
-    final origin = size.height - _CurvePainter.dividerHeight;
-    final edge = size.height - _CurvePainter.inset;
-    final control =
-        origin - _CurvePainter.dividerHeight + 3 * _CurvePainter.inset;
-    return Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, edge)
-      ..quadraticBezierTo(size.width / 2, control, 0, edge)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_HeroImageClipper oldClipper) => false;
-}
-
-class _GridRegionClipper extends CustomClipper<Path> {
-  const _GridRegionClipper();
-
-  @override
-  Path getClip(Size size) {
-    // Follow the exact divider paths, including the lower divider's translation.
-    const topEdge = _CurvePainter.dividerHeight;
-    const topControl = -_CurvePainter.dividerHeight + 4 * _CurvePainter.inset;
-    const bottomEdge = _CurvePainter.dividerHeight - 2 * _CurvePainter.inset;
-    const bottomControl =
-        -_CurvePainter.dividerHeight + 2 * _CurvePainter.inset;
-    final bottomOrigin =
-        size.height - _CurvePainter.dividerHeight - _CurvePainter.lowerLift;
-    return Path()
-      ..moveTo(0, topEdge)
-      ..quadraticBezierTo(size.width / 2, topControl, size.width, topEdge)
-      ..lineTo(size.width, bottomOrigin + bottomEdge)
-      ..quadraticBezierTo(
-        size.width / 2,
-        bottomOrigin + bottomControl,
-        0,
-        bottomOrigin + bottomEdge,
-      )
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_GridRegionClipper oldClipper) => false;
-}
-
-class _CurvePainter extends CustomPainter {
-  const _CurvePainter();
-
-  static const dividerHeight = 18.0;
-  static const lowerLift = 8.0;
-  static const inset = 1.5;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Keep the crest's stroke and antialiasing inside the painting bounds.
-    final curve = Path()
-      ..moveTo(0, size.height - inset)
-      ..quadraticBezierTo(
-        size.width / 2,
-        -size.height + 3 * inset,
-        size.width,
-        size.height - inset,
-      );
-    canvas.drawPath(
-      curve,
-      Paint()
-        ..color = PrayerColors.border
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CurvePainter oldDelegate) => false;
 }

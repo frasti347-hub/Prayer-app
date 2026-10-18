@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import '../services/backend_services.dart';
 import '../state/auth_controller.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/prayer_components.dart';
 
 class EmailSignupScreen extends StatefulWidget {
   const EmailSignupScreen({this.controller, super.key});
@@ -53,6 +54,8 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
     builder: (context, _) => AuthScaffold(
       children: [
         const SizedBox(height: 36),
+        const PrayerEyebrow('Begin with intention'),
+        const SizedBox(height: 12),
         Text(
           'Create your account',
           style: Theme.of(context).textTheme.headlineMedium,

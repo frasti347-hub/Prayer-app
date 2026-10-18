@@ -71,6 +71,11 @@ void main() {
       });
     }
 
+    await tester.pumpAndSettle();
+    for (var page = 0; page < 3; page++) {
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
     await capture('intro');
     await tester.tap(find.text('Sign up'));
     await capture('signup');

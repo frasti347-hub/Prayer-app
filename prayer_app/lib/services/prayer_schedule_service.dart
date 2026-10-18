@@ -4,6 +4,7 @@ import '../data/database_helper.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/prayer_history.dart';
 import '../data/prayer_values.dart';
+import '../data/sky_cycle.dart';
 import 'prayer_location_service.dart';
 
 class PrayerScheduleService {
@@ -86,6 +87,42 @@ class PrayerScheduleService {
     DateTime date,
     PrayerCalculationSettings settings,
   ) {
+    final times = _calculateTimes(date, settings);
+    return {
+      PrayerName.fajr: times.fajr.toUtc(),
+      PrayerName.dhuhr: times.dhuhr.toUtc(),
+      PrayerName.asr: times.asr.toUtc(),
+      PrayerName.maghrib: times.maghrib.toUtc(),
+      PrayerName.isha: times.isha.toUtc(),
+    };
+  }
+
+  static DaylightWindow daylightFor(
+    DateTime date,
+    PrayerCalculationSettings settings,
+  ) {
+    final day = DateTime.utc(date.year, date.month, date.day);
+    final current = _calculateTimes(day, settings);
+    final previous = _calculateTimes(
+      DateTime.utc(date.year, date.month, date.day - 1),
+      settings,
+    );
+    final next = _calculateTimes(
+      DateTime.utc(date.year, date.month, date.day + 1),
+      settings,
+    );
+    return DaylightWindow(
+      sunrise: settings.atLocation(current.sunrise),
+      sunset: settings.atLocation(current.sunset),
+      previousSunset: settings.atLocation(previous.sunset),
+      nextSunrise: settings.atLocation(next.sunrise),
+    );
+  }
+
+  static adhan.PrayerTimes _calculateTimes(
+    DateTime date,
+    PrayerCalculationSettings settings,
+  ) {
     final parameters = switch (settings.method) {
       PrayerCalculationMethod.muslimWorldLeague =>
         adhan.CalculationMethodParameters.muslimWorldLeague(),
@@ -101,18 +138,11 @@ class PrayerScheduleService {
     parameters.madhab = settings.madhab == PrayerMadhab.hanafi
         ? adhan.Madhab.hanafi
         : adhan.Madhab.shafi;
-    final times = adhan.PrayerTimes(
+    return adhan.PrayerTimes(
       coordinates: adhan.Coordinates(settings.latitude, settings.longitude),
       date: DateTime.utc(date.year, date.month, date.day),
       calculationParameters: parameters,
     );
-    return {
-      PrayerName.fajr: times.fajr.toUtc(),
-      PrayerName.dhuhr: times.dhuhr.toUtc(),
-      PrayerName.asr: times.asr.toUtc(),
-      PrayerName.maghrib: times.maghrib.toUtc(),
-      PrayerName.isha: times.isha.toUtc(),
-    };
   }
 
   Future<void> saveCalculation(

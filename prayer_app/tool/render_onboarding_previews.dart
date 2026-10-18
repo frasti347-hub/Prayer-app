@@ -38,13 +38,15 @@ void main() {
         );
       }
       await loader.load();
-      final rounded = FontLoader('SFRounded');
-      rounded.addFont(
-        File('Fonts/SF-Pro-Rounded-Heavy.ttf')
-            .readAsBytes()
-            .then((bytes) => ByteData.sublistView(bytes)),
+      final icons = FontLoader('MaterialIcons');
+      icons.addFont(
+        File.fromUri(
+          root.resolve(
+            'bin/cache/artifacts/material_fonts/materialicons-regular.otf',
+          ),
+        ).readAsBytes().then(ByteData.sublistView),
       );
-      await rounded.load();
+      await icons.load();
     });
     final boundary = GlobalKey();
     await tester.pumpWidget(
@@ -64,6 +66,7 @@ void main() {
         await output.parent.create(recursive: true);
         await output.writeAsBytes(bytes!.buffer.asUint8List());
       });
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
     }
     await tester.pumpAndSettle();

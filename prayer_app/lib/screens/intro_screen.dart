@@ -12,7 +12,7 @@ class IntroScreen extends StatelessWidget {
   Widget build(BuildContext context) => AuthScaffold(
     showBack: false,
     children: [
-      const SizedBox(height: 60),
+      const SizedBox(height: 36),
       Text.rich(
         const TextSpan(
           children: [
@@ -27,6 +27,11 @@ class IntroScreen extends StatelessWidget {
         style: Theme.of(context).textTheme.headlineLarge,
       ),
       const Expanded(child: IllustrationSpace()),
+      const Text(
+        'Build a little more intention into every day.',
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 24),
       PrimaryAction(
         label: 'Sign up',
         onPressed: () => Navigator.push(

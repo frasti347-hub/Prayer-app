@@ -58,7 +58,9 @@ class PhonePrayerLocationService implements PrayerLocationService {
     try {
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
+          // Balanced accuracy can wait for an unavailable network fix on an
+          // emulator. High accuracy also activates its GPS provider.
+          accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 20),
         ),
       );

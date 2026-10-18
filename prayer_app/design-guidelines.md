@@ -1,47 +1,60 @@
-# Design Guidelines
+﻿# Prayer UI design system
 
-Visual direction based on the reference screenshots: a calm, dark, nighttime aesthetic — sky and moon imagery, minimal chrome, and one warm accent color doing most of the visual work.
+## Direction
 
-## Color palette
+A quiet, dark interface built around daily prayer. Midnight surfaces, warm gold details, sage highlights, and the existing Kaaba illustrations give every screen a shared identity. The next prayer is the home screen's focal point. Other information follows in reading order.
 
-| Role | Approx. hex | Used for |
-|---|---|---|
-| Background (deepest) | `#151A33` | Screen background |
-| Surface / card | `#262C4D` | Cards, list rows, widget backgrounds — one step lighter than the screen behind it |
-| Primary accent (gold) | `#D9A54B` | Moon icon, key icons, small highlights, borders on emphasis elements |
-| Active/success accent (green) | `#3ED598` | The current/active prayer row, confirmed states, positive indicators |
-| Text — primary | `#FFFFFF` | Headings, primary values (times, titles) |
-| Text — secondary | `#9CA3C4` | Labels, captions, less important detail text |
+The UI/UX Pro Max skill informed the layout, accessibility, and Flutter implementation. Its general wellness palette and marketing-page suggestions were not a fit for this app. The palette below is the product-specific decision.
 
-Only two accent colors are in play at once (gold + green) against the dark navy base — don't introduce a third without a clear reason, and don't use bright saturated colors anywhere else on screen.
+## Color tokens
 
-## Typography
+| Token | Value | Use |
+| --- | --- | --- |
+| Background | `#101824` | App canvas |
+| Surface | `#1A2534` | Cards and fields |
+| Raised | `#223142` | Icon containers and disabled controls |
+| Gold | `#E6BF79` | Primary actions and small accents |
+| Green | `#A4D9BC` | Next prayer and confirmed outcomes |
+| Text | `#F6F3EC` | Headings and main content |
+| Secondary | `#B2BECD` | Supporting text |
+| Border | `#344354` | Decorative card separators |
+| Outline | `#748499` | Form and button boundaries |
+| Error | `#F0A49B` | Error feedback |
 
-- Headings: bold, white, sans-serif (system default is fine — e.g. Roboto on Android). Large and confident (24–32px range) for screen titles like "Prayer Times."
-- Body/labels: same family, regular weight, smaller (14–16px), in the secondary text color.
-- Numbers (times, countdowns) get slightly heavier weight than surrounding labels — they're the thing the user is scanning for.
+Use the tokens in `lib/theme/prayer_theme.dart`. This app has one dark appearance. Do not add per-screen color schemes.
 
-## Layout patterns
+## Type and spacing
 
-- **List rows** (prayer times list): one row per prayer, laid out as icon/name on the left, time on the right, generous vertical padding (12–16px) between rows, subtle divider or just background-color separation rather than hard lines.
-- **The current/active item is visually distinct** — in the reference, the active prayer row gets a solid green background fill and dark text, standing apart from the otherwise uniform dark rows. Use this same pattern for "today's next prayer" or "currently firing" states.
-- **Cards, not bare lists.** Group related info (e.g. a widget's mini prayer schedule) inside a rounded-corner container with the surface color, rather than laying elements directly on the background.
-- **Top-of-screen hero area** for illustration — the moon/sky artwork sits in its own zone above the functional content, not interleaved with it.
-- Rounded corners throughout (roughly 16–20px radius) on cards, buttons, and containers — nothing sharp-edged.
+Use the system Roboto family. Page headings are 36 logical pixels at regular weight, section headings 21, body text 14 to 16. Small uppercase eyebrows establish context. Prayer times use tabular figures. Respect system text scaling, including 3.2x.
 
-## Iconography & imagery
+Use a 4/8 spacing rhythm, 24-pixel page gutters, and 16 to 24 pixels inside cards. Auth forms stop at 480 pixels wide; main content stops at 720. Cards use 18 to 28 pixel corners. Buttons and standalone controls have at least a 48-pixel touch target.
 
-- Simple, thin-line icons (bell, location pin, checkmark) — outlined style, not filled/solid icons, and not skeuomorphic detail.
-- A soft glowing crescent moon and a starfield are the dominant illustrative motif — use restrained, low-detail, semi-transparent star dots against the dark background rather than a busy sky.
-- Any silhouette imagery (e.g. a mosque/Kaaba silhouette) stays monochrome/gold-toned against the dark background — it's a mood element, not a focal point competing with the actual data.
+## Screens
 
-## Motion & tone
+- Today opens with full-width Kaaba artwork, the next prayer, AM/PM, time remaining, a sun/moon path, and the Hijri date over the artwork. The recorded prayer progress and all five schedule rows follow below. The full progress card opens history. Editable prayer rows appear only when an edit handler exists.
+- History shows dates beside five prayer columns, explicit empty and error states, a response legend, and missed-prayer counts. Scrolling upward and the Load earlier days button both support pagination. Response buckets describe reminder counts, not elapsed minutes.
+- Settings groups calculation, device settings, permissions, app information, and account controls. Device settings open only after the user chooses them.
+- Onboarding uses three artwork scenes, page indicators, and a manual Next action. Account screens reuse an arch-shaped artwork frame, labeled fields, and shared buttons.
+- The persistent navigation shows Today, History, and Settings with a visible selected state and screen-reader selection semantics.
 
-- Calm, unhurried — no bright flashes, no saturated warning colors even for delayed/urgent states (this is a personal reminder app, not an alarm-clock-app aesthetic of urgency).
-- The one place intensity is allowed to rise is the alarm-firing screen itself — even there, prefer the gold accent pulsing/brightening over introducing red, to stay inside this palette.
+## Accessibility and interaction
 
-## Applying this to this project specifically
+Keep content scrollable under large text, landscape orientation, safe areas, and an open keyboard. Use native Material interaction feedback and focus handling. Hide decorative imagery and icons from screen readers. Give every icon control a name. Keep labels and status text alongside color indicators.
 
-- The **heatmap's green** should sit in this same green family (`#3ED598`-ish) at its brightest, sliding toward a warm yellow (not the icy or neon yellow of a generic tracker app) as it moves through the gradient — keep it within the "warm, muted" character of the gold accent rather than a cold yellow.
-- The **alarm screen** should keep the same dark/card/rounded-corner language as the rest of the app, even though it's full-screen — avoid the temptation to make it look like a generic jarring "alarm clock" screen (bright white, red, harsh sans-serif) just because it's high-stakes.
-- The **schedule screen** (today's five times, with the override control) should closely mirror the reference's prayer-times list layout — active/next prayer highlighted in green, everything else in the muted dark rows.
+The sky marker follows real clock updates, with a short transition between positions. It does not loop or run an accelerated day. Reduced motion updates the position immediately. The layouts are verified with reduced motion enabled. Form values, validation, autofill, controller ownership, routing, and persistence remain in their existing layers.
+
+## Day and night header
+
+Sunrise and sunset use the saved coordinates and timezone through the existing Adhan calculation library. The sun crosses the arc between sunrise and sunset. After sunset, a crescent crosses the same arc until the next sunrise. The moon path is a schematic night indicator, not an astronomical moon-position prediction. Before location is available, the sky uses an approximate 06:00/18:00 cycle, which is identified in its screen-reader description. The artwork uses a day/evening/night fallback until calculated prayer boundaries are available.
+
+The Hijri date uses the offline tabular Islamic civil calendar and advances at the calculated local sunset. Its tooltip explains that local crescent-sighting dates may differ. Calendar references are [ICU's Islamic civil calendar](https://github.com/unicode-org/icu/blob/main/icu4c/source/i18n/islamcal.cpp) and the [US Naval Observatory's tabular Islamic calendar notes](https://aa.usno.navy.mil/data/islamic_observances). No network access or new dependency is required. The fixed debug night override is off by default so artwork follows the real clock.
+
+## Verification and previews
+
+Run `flutter analyze` and `flutter test`. The responsive regression suite covers all screens at 375 x 812, 320 x 568 with 2x text, 844 x 390 landscape, 1024 x 768 tablet, and 390 x 844 with 3.2x text and reduced motion.
+
+Run `flutter test --no-pub tool/render_ui_rehaul.dart` to render actual Flutter widgets into `build/ui_rehaul/`. The script uses isolated fixtures and never writes example records into the app database. It captures onboarding, every account screen, home and the schedule, history and its summary, and settings.
+
+Run `flutter test --no-pub tool/render_home_preview.dart` for morning, noon, evening, and night examples of the sky header. Calendar and solar tests verify reference dates, sunset rollover, location timezone handling, day/night progress, animation updates, and reduced motion.
+
+Debug builds continue to replay onboarding as before. Device-level TalkBack, location prompts, and keyboard behavior should be checked on Android before merging.

@@ -14,13 +14,13 @@ HomeArtwork artworkForTime({
   DateTime? isha,
 }) {
   // Use the actual prayer times, not a delayed alarm or manual alarm override.
-  // Until Fajr is available, use 6 am as the morning boundary. Evening spans
-  // Asr and Maghrib; Isha marks Maghrib's end and the switch to night.
+  // Before a location is available, the artwork uses a schematic 6/16/20 cycle.
+  // Actual prayer times replace those boundaries once calculated.
   final morning = fajr ?? DateTime(now.year, now.month, now.day, 6);
-  if (now.isBefore(morning) || (isha != null && !now.isBefore(isha))) {
+  final evening = asr ?? DateTime(now.year, now.month, now.day, 16);
+  final night = isha ?? DateTime(now.year, now.month, now.day, 20);
+  if (now.isBefore(morning) || !now.isBefore(night)) {
     return HomeArtwork.night;
   }
-  return asr != null && !now.isBefore(asr)
-      ? HomeArtwork.evening
-      : HomeArtwork.daytime;
+  return !now.isBefore(evening) ? HomeArtwork.evening : HomeArtwork.daytime;
 }

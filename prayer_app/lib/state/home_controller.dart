@@ -5,6 +5,7 @@ import '../data/database_helper.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/home_artwork.dart';
 import '../data/prayer_values.dart';
+import '../data/sky_cycle.dart';
 import '../services/app_clock.dart';
 import '../services/prayer_schedule_service.dart';
 
@@ -55,6 +56,7 @@ class HomeController extends ChangeNotifier {
     for (final prayer in PrayerName.values) HomePrayer(name: prayer),
   ];
   HomePrayer? nextPrayer;
+  DaylightWindow? daylight;
   Object? loadError;
   Object? scheduleError;
   DateTime? _lastLoadedDay;
@@ -121,6 +123,14 @@ class HomeController extends ChangeNotifier {
             day = DateTime(time.year, time.month, time.day);
           }
         }
+      }
+      try {
+        daylight = locationSettings == null
+            ? null
+            : PrayerScheduleService.daylightFor(time, locationSettings);
+      } catch (_) {
+        // Decorative sky calculation must never block the prayer schedule.
+        daylight = null;
       }
       final tomorrow = DateTime(day.year, day.month, day.day + 1);
       final source = database ?? scheduler?.database ?? DatabaseHelper.instance;

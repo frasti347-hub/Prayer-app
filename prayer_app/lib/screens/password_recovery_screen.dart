@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../services/backend_services.dart';
 import '../state/auth_controller.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/prayer_components.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
   const PasswordRecoveryScreen({
@@ -68,6 +69,8 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
       showBack: !widget.updatePassword,
       children: [
         const SizedBox(height: 36),
+        const PrayerEyebrow('Account access'),
+        const SizedBox(height: 12),
         Text(
           widget.updatePassword
               ? 'Choose a new password'

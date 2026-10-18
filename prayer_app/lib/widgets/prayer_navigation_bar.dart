@@ -4,7 +4,6 @@ import '../theme/prayer_theme.dart';
 
 enum PrayerTab { home, grid, settings }
 
-/// Shared by the home, history and settings screens.
 class PrayerNavigationBar extends StatelessWidget {
   const PrayerNavigationBar({
     required this.activeTab,
@@ -13,7 +12,6 @@ class PrayerNavigationBar extends StatelessWidget {
     this.onSettings,
     super.key,
   });
-
   final PrayerTab activeTab;
   final VoidCallback onHome;
   final VoidCallback onGrid;
@@ -22,46 +20,102 @@ class PrayerNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(
+      color: PrayerColors.background,
       border: Border(top: BorderSide(color: PrayerColors.border)),
     ),
     child: SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 3),
-        child: Row(
-          children: [
-            IconButton(
-              onPressed: onHome,
-              icon: const Icon(Icons.home_outlined, semanticLabel: 'Home'),
-              color: activeTab == PrayerTab.home
-                  ? PrayerColors.gold
-                  : PrayerColors.text,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                _item(
+                  PrayerTab.home,
+                  Icons.home_outlined,
+                  'Today',
+                  'Home',
+                  onHome,
+                ),
+                _item(
+                  PrayerTab.grid,
+                  Icons.grid_view_rounded,
+                  'History',
+                  'Prayer grid',
+                  onGrid,
+                ),
+                _item(
+                  PrayerTab.settings,
+                  Icons.settings_outlined,
+                  'Settings',
+                  'Settings',
+                  onSettings,
+                ),
+              ],
             ),
-            const Spacer(),
-            IconButton(
-              onPressed: onGrid,
-              icon: const Icon(
-                Icons.grid_view_rounded,
-                semanticLabel: 'Prayer grid',
-              ),
-              color: activeTab == PrayerTab.grid
-                  ? PrayerColors.gold
-                  : PrayerColors.text,
-            ),
-            const Spacer(),
-            IconButton(
-              onPressed: onSettings ?? () {},
-              icon: const Icon(
-                Icons.settings_outlined,
-                semanticLabel: 'Settings',
-              ),
-              color: activeTab == PrayerTab.settings
-                  ? PrayerColors.gold
-                  : PrayerColors.text,
-            ),
-          ],
+          ),
         ),
       ),
     ),
   );
+
+  Widget _item(
+    PrayerTab tab,
+    IconData icon,
+    String label,
+    String semanticLabel,
+    VoidCallback? action,
+  ) {
+    final selected = activeTab == tab;
+    return Expanded(
+      child: Semantics(
+        label: semanticLabel,
+        button: true,
+        selected: selected,
+        enabled: action != null,
+        onTap: action,
+        excludeSemantics: true,
+        child: Material(
+          color: selected
+              ? PrayerColors.gold.withValues(alpha: .10)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: action,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 23,
+                    color: selected
+                        ? PrayerColors.gold
+                        : PrayerColors.secondary,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.2,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                      color: selected
+                          ? PrayerColors.gold
+                          : PrayerColors.secondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

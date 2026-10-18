@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/prayer_theme.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/prayer_components.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({required this.onCompleted, this.page = 0, super.key});
@@ -48,64 +49,90 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) => AuthScaffold(
     showHeader: false,
     children: [
+      const SizedBox(height: 12),
+      const PrayerBrand(),
+      const SizedBox(height: 28),
       Expanded(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 32),
-          child: Center(child: _OnboardingCopy(page: widget.page)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            IllustrationSpace(
+              asset: [
+                'Images/kaaba_palms-daytime.png',
+                'Images/kaaba_palms-evening.png',
+                'Images/kaaba_palms-night.png',
+              ][widget.page],
+            ),
+            const SizedBox(height: 16),
+            PrayerEyebrow(
+              [
+                'A daily intention',
+                'A gentle nudge',
+                'Always with you',
+              ][widget.page],
+            ),
+            const SizedBox(height: 16),
+            _OnboardingCopy(page: widget.page),
+            const SizedBox(height: 32),
+          ],
         ),
       ),
-      FilledButton(onPressed: _busy ? null : _next, child: const Text('Next')),
-      // Align the action with the lower authentication button area.
-      const SizedBox(height: 54),
+      Row(
+        children: [
+          for (var index = 0; index < 3; index++) ...[
+            if (index > 0) const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                height: 3,
+                decoration: BoxDecoration(
+                  color: index <= widget.page
+                      ? PrayerColors.gold
+                      : PrayerColors.border,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 16),
+          Text(
+            '${widget.page + 1} / 3',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
+      PrimaryAction(label: 'Next', onPressed: _busy ? null : _next),
+      const SizedBox(height: 16),
     ],
   );
 }
 
 class _OnboardingCopy extends StatelessWidget {
   const _OnboardingCopy({required this.page});
-
   final int page;
-  static const _style = TextStyle(
-    fontFamily: 'SFRounded',
-    fontWeight: FontWeight.w900,
-    fontSize: 28,
-    height: 1.35,
-    color: PrayerColors.text,
-  );
-
   @override
-  Widget build(BuildContext context) {
-    if (page == 0) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '“Verily, between a man and polytheism and unbelief is the abandonment of prayer.”',
-            textAlign: TextAlign.center,
-            style: _style.copyWith(fontSize: 22),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '-Sahih Muslim 82',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 40),
-          Text(
-            'The prayer is the most important activity in our day',
-            textAlign: TextAlign.center,
-            style: _style.copyWith(fontSize: 24, color: PrayerColors.gold),
-          ),
-        ],
-      );
-    }
-    return Text(
-      page == 1
-          ? 'Yet, we ignore it unless persistently reminded of it'
-          : 'This can be your persistent reminder right in your pocket',
-      textAlign: page == 1 ? TextAlign.center : TextAlign.left,
-      style: _style,
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        [
+          'The prayer is the most important activity in our day',
+          'Yet, we ignore it unless persistently reminded of it',
+          'This can be your persistent reminder right in your pocket',
+        ][page],
+        style: Theme.of(context).textTheme.headlineMedium,
+      ),
+      const SizedBox(height: 16),
+      Text(
+        [
+          'Give each prayer its place in your daily rhythm.',
+          'Let your prayer times bring a little intention back to your day.',
+          'Keep your prayer times and your journey together, wherever you go.',
+        ][page],
+        style: Theme.of(context).textTheme.bodyLarge
+            ?.copyWith(color: PrayerColors.secondary),
+      ),
+    ],
+  );
 }

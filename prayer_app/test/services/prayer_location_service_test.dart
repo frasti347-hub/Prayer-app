@@ -30,6 +30,7 @@ class FakeGeolocator extends GeolocatorPlatform {
   }) async {
     fixes++;
     expect(locationSettings!.timeLimit, const Duration(seconds: 20));
+    expect(locationSettings.accuracy, LocationAccuracy.high);
     if (fixError != null) throw fixError!;
     return Position(
       latitude: latitude,
@@ -77,6 +78,19 @@ void main() {
         'America/New_York',
       );
       expect(phone.permissionRequests, 1);
+    },
+  );
+
+  test(
+    'emulator default GPS coordinates resolve their timezone offline',
+    () async {
+      phone.permission = LocationPermission.whileInUse;
+      phone.latitude = 37.421998;
+      phone.longitude = -122.084;
+      expect(
+        (await service.locate(requestPermission: false)).timeZone,
+        'America/Los_Angeles',
+      );
     },
   );
 

@@ -38,7 +38,7 @@ void main() {
   );
 
   testWidgets(
-    'grid has five columns, empty graphic space and a shorter titled meter pill',
+    'history gives every day five labelled prayer outcomes and a legend',
     (tester) async {
       final controller = HeatmapController(clock: () => DateTime(2026, 10, 16));
       await tester.pumpWidget(
@@ -48,13 +48,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final grid = tester.widget<GridView>(
+      final grid = tester.widget<ListView>(
         find.byKey(const Key('history-grid')),
-      );
-      expect(
-        (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
-            .crossAxisCount,
-        5,
       );
       expect(grid.reverse, isTrue);
       for (final prayer in PrayerName.values) {
@@ -62,7 +57,7 @@ void main() {
           tester
               .widget<Text>(find.byKey(Key('history-column-${prayer.name}')))
               .data,
-          prayer.storedValue[0],
+          prayer.storedValue,
         );
       }
       final headings = tester.getRect(
@@ -72,20 +67,12 @@ void main() {
         tester.getTopLeft(find.byKey(const Key('history-grid'))).dy,
         greaterThanOrEqualTo(headings.bottom),
       );
-      expect(find.byKey(const Key('history-graphic-space')), findsOneWidget);
-      expect(find.byType(Image), findsNothing);
-      final body = tester.getSize(find.byKey(const Key('history-content')));
-      final meters = tester.getSize(
-        find.byKey(const Key('missed-prayer-meters')),
-      );
-      expect(meters.height, closeTo(body.height / 5, .1));
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('missed-prayer-meters')),
-          matching: find.text('most missed prayers'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Not recorded'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('missed-prayer-meters')));
+      expect(find.text('Room to grow'), findsOneWidget);
+      for (final prayer in PrayerName.values) {
+        expect(find.byKey(Key('missed-bar-${prayer.name}')), findsOneWidget);
+      }
       expect(
         tester.getCenter(find.byIcon(Icons.grid_view_rounded)).dx,
         closeTo(
@@ -156,6 +143,7 @@ void main() {
     expect(controller.days.length, 60);
     expect(controller.missedCounts[PrayerName.fajr], 2);
     expect(controller.missedCounts[PrayerName.dhuhr], 0);
+    await tester.ensureVisible(find.byKey(const Key('missed-bar-fajr')));
     expect(find.byKey(const Key('missed-bar-fajr')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();

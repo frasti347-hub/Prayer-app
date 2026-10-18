@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -33,18 +34,21 @@ void main() {
   }
 
   testWidgets(
-    'Next advances all three images and completion survives relaunch',
+    'Next advances all three pages and saves completion before debug replay',
     (tester) async {
       await launch(tester);
       expectImage('Images/1.png');
       await tester.pump(const Duration(seconds: 30));
       expectImage('Images/1.png');
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expectImage('Images/2.png');
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expectImage('Images/3.png');
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text('Sign up'), findsOneWidget);
@@ -53,10 +57,14 @@ void main() {
         Navigator.of(tester.element(find.text('Sign up'))).canPop(),
         isFalse,
       );
+      expect(
+        await SharedPreferencesAsync().getBool('onboarding_completed'),
+        isTrue,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       await launch(tester);
-      expect(find.text('Sign up'), findsOneWidget);
-      expect(find.text('Next'), findsNothing);
+      expectImage('Images/1.png');
+      expect(find.text('Next'), findsOneWidget);
     },
   );
 
@@ -64,6 +72,7 @@ void main() {
     tester,
   ) async {
     await launch(tester);
+    await tester.ensureVisible(find.text('Next'));
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
@@ -71,12 +80,16 @@ void main() {
     expectImage('Images/1.png');
   });
 
-  testWidgets('default debug launch replays completed onboarding every time', (tester) async {
-    SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.withData({'onboarding_completed': true});
+  testWidgets('default debug launch replays completed onboarding every time', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({'onboarding_completed': true});
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
     expectImage('Images/1.png');
     for (var page = 0; page < 3; page++) {
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
     }
@@ -91,6 +104,7 @@ void main() {
     'introductory pages use route transitions and support going back',
     (tester) async {
       await launch(tester);
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
@@ -104,6 +118,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expectImage('Images/1.png');
+      await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expectImage('Images/2.png');

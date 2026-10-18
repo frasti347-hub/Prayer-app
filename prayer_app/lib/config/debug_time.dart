@@ -4,7 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 abstract final class DebugTime {
   // null = normal clock. Try 12 for daytime, 17 for evening, or 2 for night.
   // Getters allow edits to be read on the next refresh after hot reload.
-  static int? get previewHour => 22;
+  static int? get previewHour => null;
   static int get previewMinute => 0;
 
   // Only for a manual image preview with no saved prayer schedule. These are

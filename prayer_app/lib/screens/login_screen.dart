@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/prayer_theme.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/prayer_components.dart';
 import '../state/auth_controller.dart';
 import '../services/auth_service.dart';
 import '../services/backend_services.dart';
@@ -67,24 +68,27 @@ class _LoginScreenState extends State<LoginScreen> {
     return AnimatedBuilder(
       animation: _auth,
       builder: (context, _) => AuthScaffold(
-        showBrand: false,
         children: [
-          const SizedBox(height: 48),
+          const SizedBox(height: 36),
+          const PrayerEyebrow('Return to your rhythm'),
+          const SizedBox(height: 12),
           Text(
             'Welcome back.',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
+          const SizedBox(height: 10),
+          const Text('A little intention. Every single day.'),
           const SizedBox(height: 28),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: PrayerColors.surface.withValues(alpha: .75),
-              borderRadius: BorderRadius.circular(22),
+              color: PrayerColors.surface,
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: PrayerColors.border.withValues(alpha: .65),
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               child: AutofillGroup(
                 // Save only after successful authentication, never on navigation.
                 onDisposeAction: AutofillContextAction.cancel,

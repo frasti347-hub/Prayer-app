@@ -27,11 +27,16 @@ class _SignupScreenState extends State<SignupScreen> {
     animation: _auth,
     builder: (context, _) => AuthScaffold(
       children: [
-        const SizedBox(height: 48),
+        const SizedBox(height: 32),
         Text(
           'Assalamu alaikum',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Your next step toward a steady prayer routine.',
+          textAlign: TextAlign.center,
         ),
         const Expanded(child: IllustrationSpace()),
         PrimaryAction(

@@ -8,6 +8,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/data/prayer_values.dart';
+import 'package:prayer_app/data/sky_cycle.dart';
+import 'package:prayer_app/state/home_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 
 import '../test/support/home_fixture.dart';
@@ -51,13 +54,19 @@ void main() {
     });
     final boundary = GlobalKey();
     final controller = HomeFixture();
+    controller.daylight = DaylightWindow(
+      sunrise: DateTime(2026, 10, 8, 6, 12),
+      sunset: DateTime(2026, 10, 8, 18, 3),
+      previousSunset: DateTime(2026, 10, 7, 18, 4),
+      nextSunrise: DateTime(2026, 10, 9, 6, 13),
+    );
     await tester.pumpWidget(
       RepaintBoundary(
         key: boundary,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: PrayerTheme.dark,
-          home: PostLoginScreen(controller: controller),
+          home: PostLoginScreen(controller: controller, onOpenGrid: () {}),
         ),
       ),
     );
@@ -87,8 +96,36 @@ void main() {
     await capture('home_preview_pressed');
     await press.up();
     await tester.pumpAndSettle();
-    for (final scene in {'daytime': 12, 'night': 20}.entries) {
-      controller.setTime(DateTime(2026, 10, 8, scene.value));
+    for (final scene in {
+      'morning': 8,
+      'daytime': 12,
+      'evening': 17,
+      'night': 22,
+    }.entries) {
+      final now = DateTime(2026, 10, 8, scene.value);
+      controller.today = [
+        for (final p in controller.today)
+          HomePrayer(
+            name: p.name,
+            effectiveTime: p.effectiveTime,
+            status: p.effectiveTime!.isBefore(now)
+                ? PrayerStatus.confirmed
+                : PrayerStatus.pending,
+            responseBucket: p.effectiveTime!.isBefore(now)
+                ? ResponseBucket.brightGreen
+                : null,
+          ),
+      ];
+      final future = controller.today
+          .where((p) => !p.effectiveTime!.isBefore(now))
+          .toList();
+      controller.nextPrayer = future.isEmpty
+          ? HomePrayer(
+              name: PrayerName.fajr,
+              effectiveTime: DateTime(2026, 10, 9, 5, 3),
+            )
+          : future.first;
+      controller.setTime(now);
       await tester.pump();
       await tester.runAsync(
         () => precacheImage(

@@ -176,12 +176,13 @@ void main() {
     }
   });
 
-  test('missing prayer boundaries are not replaced with fixed clock times', () {
+  test('missing location uses a schematic day, evening and night artwork cycle', () {
     expect(
       artworkForTime(now: DateTime(2026, 10, 8, 5, 59)),
       HomeArtwork.night,
     );
     expect(artworkForTime(now: DateTime(2026, 10, 8, 6)), HomeArtwork.daytime);
-    expect(artworkForTime(now: DateTime(2026, 10, 8, 17)), HomeArtwork.daytime);
+    expect(artworkForTime(now: DateTime(2026, 10, 8, 17)), HomeArtwork.evening);
+    expect(artworkForTime(now: DateTime(2026, 10, 8, 22)), HomeArtwork.night);
   });
 }

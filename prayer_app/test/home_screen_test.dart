@@ -4,10 +4,78 @@ import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/data/prayer_values.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
+import 'package:prayer_app/widgets/prayer_sky_hero.dart';
 
 import 'support/home_fixture.dart';
 
 void main() {
+  testWidgets('the sun follows clock updates and becomes a moon after sunset', (
+    tester,
+  ) async {
+    final controller = HomeFixture();
+    controller.setTime(DateTime(2026, 10, 8, 9));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    SkyPathPainter painter() =>
+        tester
+                .widget<CustomPaint>(find.byKey(const Key('home-sky-path')))
+                .painter!
+            as SkyPathPainter;
+    expect(painter().isNight, isFalse);
+    expect(painter().progress, .25);
+    controller.setTime(DateTime(2026, 10, 8, 12));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(painter().progress, greaterThan(.25));
+    expect(painter().progress, lessThan(.5));
+    await tester.pumpAndSettle();
+    expect(painter().progress, .5);
+    controller.setTime(DateTime(2026, 10, 8, 21));
+    await tester.pumpAndSettle();
+    expect(painter().isNight, isTrue);
+    expect(painter().progress, .25);
+    expect(find.text('26 Rabi al-Thani 1448 AH'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets(
+    'reduced motion updates the sky immediately and preserves the countdown',
+    (tester) async {
+      final controller = HomeFixture();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: PostLoginScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      controller.setTime(DateTime(2026, 10, 8, 12));
+      await tester.pumpAndSettle();
+      final painter =
+          tester
+                  .widget<CustomPaint>(find.byKey(const Key('home-sky-path')))
+                  .painter!
+              as SkyPathPainter;
+      expect(painter.progress, .5);
+      expect(find.text('In 6h 3m'), findsOneWidget);
+      controller.setTime(DateTime(2026, 10, 8, 18, 2, 30));
+      await tester.pumpAndSettle();
+      expect(find.text('In 1m'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
+
   testWidgets('each full prayer pill requests an override for that prayer', (
     tester,
   ) async {
@@ -61,7 +129,7 @@ void main() {
   });
 
   testWidgets(
-    'home shows next prayer, today only, five rows and requested text',
+    'home shows next prayer, period, countdown and recorded outcomes',
     (tester) async {
       final controller = HomeFixture();
       await tester.pumpWidget(
@@ -90,7 +158,10 @@ void main() {
       final upcoming = tester.widget<Container>(
         find.byKey(const Key('prayer-circle-maghrib')),
       );
-      expect((upcoming.decoration! as BoxDecoration).color, isNull);
+      expect(
+        (upcoming.decoration! as BoxDecoration).color,
+        PrayerColors.border,
+      );
       final confirmed = tester.widget<Container>(
         find.byKey(const Key('prayer-circle-fajr')),
       );
@@ -98,32 +169,16 @@ void main() {
         (confirmed.decoration! as BoxDecoration).color,
         PrayerColors.green,
       );
-      final texts = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((text) => text.data)
-          .toSet();
-      expect(
-        texts.difference({
-          'Maghrib',
-          '6:03',
-          'F',
-          'D',
-          'A',
-          'M',
-          'I',
-          "Today's prayers",
-          'Fajr',
-          'Dhuhr',
-          'Asr',
-          'Isha',
-          '5:03',
-          '2:12',
-          '4:20',
-          '8:00',
-          '',
-        }),
-        isEmpty,
-      );
+      expect(find.text('PM'), findsOneWidget);
+      expect(find.text('In 1h 3m'), findsOneWidget);
+      expect(find.text('2 of 5 prayers completed'), findsOneWidget);
+      expect(find.text('Up next'), findsOneWidget);
+      for (final prayer in PrayerName.values) {
+        expect(
+          find.byKey(Key('prayer-time-button-${prayer.name}')),
+          findsOneWidget,
+        );
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
     },
@@ -144,6 +199,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('home-grid-region')));
     await tester.tapAt(
       tester.getCenter(find.byKey(const Key('home-grid-arrow'))),
     );
@@ -155,13 +211,13 @@ void main() {
     final region = tester.getRect(find.byKey(const Key('home-grid-region')));
     await tester.tapAt(region.topLeft + const Offset(4, 24));
     expect(gridVisits, 3);
-    // The top arch is included; the area beneath the lower curve is excluded.
+    // The entire progress card opens history, including its edges.
     await tester.tapAt(region.topCenter + const Offset(0, 5));
     expect(gridVisits, 4);
     await tester.tapAt(region.bottomCenter - const Offset(0, 5));
-    expect(gridVisits, 4);
-    await tester.tap(find.byIcon(Icons.grid_view_rounded));
     expect(gridVisits, 5);
+    await tester.tap(find.byIcon(Icons.grid_view_rounded));
+    expect(gridVisits, 6);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/prayer_theme.dart';
+import 'prayer_components.dart';
 
 /// A scrollable phone layout that also stays readable with a keyboard or large text.
 class AuthScaffold extends StatelessWidget {
@@ -10,31 +11,18 @@ class AuthScaffold extends StatelessWidget {
     required this.children,
     this.showBack = true,
     this.showHeader = true,
-    this.showBrand = true,
     super.key,
   });
 
   final List<Widget> children;
   final bool showBack;
   final bool showHeader;
-  final bool showBrand;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF202640),
-              PrayerColors.background,
-              Color(0xFF171D36),
-            ],
-            stops: [0, .5, 1],
-          ),
-        ),
+        decoration: const BoxDecoration(color: PrayerColors.background),
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -43,9 +31,9 @@ class AuthScaffold extends StatelessWidget {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 460),
+                    constraints: const BoxConstraints(maxWidth: 480),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 16, 28, 24),
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           minHeight: math.max(0, constraints.maxHeight - 40),
@@ -54,11 +42,7 @@ class AuthScaffold extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (showHeader)
-                                _AuthHeader(
-                                  showBack: showBack,
-                                  showBrand: showBrand,
-                                ),
+                              if (showHeader) _AuthHeader(showBack: showBack),
                               ...children,
                             ],
                           ),
@@ -77,61 +61,63 @@ class AuthScaffold extends StatelessWidget {
 }
 
 class _AuthHeader extends StatelessWidget {
-  const _AuthHeader({required this.showBack, required this.showBrand});
+  const _AuthHeader({required this.showBack});
   final bool showBack;
-  final bool showBrand;
-
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 48,
-    child: Row(
-      children: [
-        if (showBack)
-          IconButton.outlined(
-            tooltip: 'Back',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, size: 20),
-            style: IconButton.styleFrom(
-              side: const BorderSide(color: PrayerColors.border),
-            ),
-          )
-        else
-          const Icon(
-            Icons.nightlight_outlined,
-            color: PrayerColors.gold,
-            size: 25,
+  Widget build(BuildContext context) => Row(
+    children: [
+      if (showBack)
+        IconButton.outlined(
+          tooltip: 'Back',
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          style: IconButton.styleFrom(
+            side: const BorderSide(color: PrayerColors.outline),
           ),
-        if (showBack && showBrand)
-          const Expanded(
-            child: Text(
-              'P R A Y E R',
-              textAlign: TextAlign.right,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: PrayerColors.secondary,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          )
-        else
-          const Spacer(),
-      ],
-    ),
+        ),
+      if (showBack) const Spacer(),
+      const PrayerBrand(),
+      if (!showBack) const Spacer(),
+    ],
   );
 }
 
-/// Intentionally empty: the user will supply the artwork for these hero slots.
-/// Replace the child here with an asset when the illustration is available.
+/// Reuses the app's own artwork inside an architectural arch.
 class IllustrationSpace extends StatelessWidget {
-  const IllustrationSpace({super.key});
-
+  const IllustrationSpace({
+    this.asset = 'Images/kaaba_palms-night.png',
+    super.key,
+  });
+  final String asset;
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 220),
-      child: const SizedBox(width: double.infinity),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Container(
+          width: 280,
+          height: 240,
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            border: Border.all(color: PrayerColors.gold.withValues(alpha: .35)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(150),
+              bottom: Radius.circular(20),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(144),
+              bottom: Radius.circular(15),
+            ),
+            child: Image.asset(
+              asset,
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomCenter,
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -174,8 +160,6 @@ class GoogleAction extends StatelessWidget {
     child: const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('G', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-        SizedBox(width: 12),
         Flexible(
           child: Text('Continue with Google', textAlign: TextAlign.center),
         ),
@@ -244,24 +228,26 @@ class TermsNote extends StatelessWidget {
 }
 
 /// This UI phase must never imply an account was created or a reset email sent.
-Future<void> showAuthUnavailable(BuildContext context, String action) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: PrayerColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text('$action is coming soon'),
-        content: const Text(
-          'Account services aren’t available yet. Please check back soon.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it'),
-          ),
-        ],
+Future<void> showAuthUnavailable(
+  BuildContext context,
+  String action,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    backgroundColor: PrayerColors.surface,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    title: Text('$action is coming soon'),
+    content: const Text(
+      'Account services arenÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t available yet. Please check back soon.',
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Got it'),
       ),
-    );
+    ],
+  ),
+);
 
 class AuthFeedback extends StatelessWidget {
   const AuthFeedback({this.error, this.notice, super.key});
@@ -280,7 +266,7 @@ class AuthFeedback extends StatelessWidget {
           message,
           key: const Key('auth-feedback'),
           style: TextStyle(
-            color: error == null ? PrayerColors.secondary : PrayerColors.gold,
+            color: error == null ? PrayerColors.green : PrayerColors.error,
           ),
         ),
       ),
