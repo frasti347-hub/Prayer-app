@@ -33,11 +33,6 @@ class _SignupScreenState extends State<SignupScreen> {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 12),
-        const Text(
-          'Your next step toward a steady prayer routine.',
-          textAlign: TextAlign.center,
-        ),
         const Expanded(child: IllustrationSpace()),
         PrimaryAction(
           label: 'Continue with email',

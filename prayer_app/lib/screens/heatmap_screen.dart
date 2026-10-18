@@ -100,16 +100,6 @@ class _HeatmapScreenState extends State<HeatmapScreen>
               key: const Key('history-content'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PrayerPageHeader(
-                  eyebrow: 'One prayer at a time',
-                  title: 'Your prayer journey',
-                  subtitle: 'A quiet space to reflect on your daily rhythm.',
-                  trailing: IconButton.outlined(
-                    tooltip: 'Refresh history',
-                    onPressed: _controller.isLoading ? null : _reload,
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
-                ),
                 if (_controller.loadError != null) ...[
                   PrayerPanel(
                     child: Column(
@@ -135,59 +125,12 @@ class _HeatmapScreenState extends State<HeatmapScreen>
                       semanticsLabel: 'Loading prayer history',
                     ),
                   ),
-                if (!_controller.hasRecords &&
-                    !_controller.isLoading &&
-                    _controller.loadError == null) ...[
-                  const PrayerPanel(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ExcludeSemantics(
-                          child: Icon(
-                            Icons.spa_outlined,
-                            color: PrayerColors.gold,
-                            size: 28,
-                          ),
-                        ),
-                        SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'No prayer history yet',
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  color: PrayerColors.text,
-                                ),
-                              ),
-                              SizedBox(height: 8),
-                              Text(
-                                'Your recorded prayers will appear here. Every day is a fresh beginning.',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                ],
                 PrayerPanel(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const PrayerEyebrow('Daily record'),
-                      const SizedBox(height: 8),
-                      Text(
-                        _dateRange,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Newest days at the bottom. Scroll up for earlier days.',
-                      ),
                       const SizedBox(height: 24),
                       _headings(),
                       const SizedBox(height: 12),
@@ -216,17 +159,12 @@ class _HeatmapScreenState extends State<HeatmapScreen>
                 ),
                 const SizedBox(height: 28),
                 Text(
-                  'Room to grow',
+                  'Missed prayers in the last ${_controller.days.length} '
+                  '${_controller.days.length == 1 ? 'day' : 'days'}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _controller.loadMissedCounts == null
-                      ? 'Missed prayers in the loaded period.'
-                      : 'Missed prayers across your recorded history.',
-                ),
                 const SizedBox(height: 16),
-                _MissedPrayerMeters(counts: _controller.missedCounts),
+                _MissedPrayerMeters(counts: _loadedMissedCounts),
               ],
             ),
           ),
@@ -241,10 +179,12 @@ class _HeatmapScreenState extends State<HeatmapScreen>
     ),
   );
 
-  String get _dateRange {
-    final days = _controller.days;
-    return '${_shortDate(days.last)} to ${_shortDate(days.first)}';
-  }
+  Map<PrayerName, int> get _loadedMissedCounts => {
+    for (final prayer in PrayerName.values)
+      prayer: _controller.days
+          .where((day) => _controller.bucketFor(day, prayer) == ResponseBucket.red)
+          .length,
+  };
 
   Widget _headings() => Row(
     key: const Key('history-column-headings'),

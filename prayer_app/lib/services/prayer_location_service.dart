@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:timezone_finder/timezone_finder.dart' as finder;
 
+import '../config/debug_prayer_location.dart';
 import '../data/prayer_calculation_settings.dart';
 
 enum PrayerLocationProblem {
@@ -33,10 +34,30 @@ abstract interface class PrayerLocationService {
 }
 
 class PhonePrayerLocationService implements PrayerLocationService {
+  PhonePrayerLocationService({this.useDebugLocationOverride = false});
+
+  final bool useDebugLocationOverride;
+
   @override
   Future<PrayerCalculationSettings> locate({
     required bool requestPermission,
   }) async {
+    if (useDebugLocationOverride) {
+      PrayerTimeZones.initialize();
+      final zone = finder.findLocation(
+        DebugPrayerLocation.longitude,
+        DebugPrayerLocation.latitude,
+      );
+      if (zone == null) {
+        throw const PrayerLocationException(PrayerLocationProblem.unavailable);
+      }
+      return PrayerCalculationSettings(
+        latitude: DebugPrayerLocation.latitude,
+        longitude: DebugPrayerLocation.longitude,
+        timeZone: zone.name,
+      );
+    }
+
     if (!await Geolocator.isLocationServiceEnabled()) {
       throw const PrayerLocationException(PrayerLocationProblem.disabled);
     }

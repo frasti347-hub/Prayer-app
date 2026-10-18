@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:adhan_dart/adhan_dart.dart' as adhan;
 
+import '../config/debug_prayer_location.dart';
 import '../data/database_helper.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/prayer_history.dart';
@@ -15,6 +17,9 @@ class PrayerScheduleService {
 
   static final instance = PrayerScheduleService(
     database: DatabaseHelper.instance,
+    location: PhonePrayerLocationService(
+      useDebugLocationOverride: kDebugMode && DebugPrayerLocation.enabled,
+    ),
   );
   final DatabaseHelper database;
   final PrayerLocationService location;

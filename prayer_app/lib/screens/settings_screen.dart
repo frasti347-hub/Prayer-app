@@ -119,10 +119,15 @@ class _SettingsScreenState extends State<SettingsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const PrayerPageHeader(
-                  eyebrow: 'Make it your own',
-                  title: 'Settings',
-                  subtitle: 'Your prayer routine, on your terms.',
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 28),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Settings',
+                      style: Theme.of(context).textTheme.headlineLarge,
+                    ),
+                  ),
                 ),
                 if (_controller.scheduleService != null)
                   _section('Prayer calculation', [

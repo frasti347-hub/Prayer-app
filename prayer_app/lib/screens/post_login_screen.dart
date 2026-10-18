@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../config/home_artwork_settings.dart';
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
 import '../widgets/prayer_sky_hero.dart';
@@ -122,6 +123,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                 now: _controller.now,
                 prayer: _controller.nextPrayer,
                 asset:
+                    HomeArtworkSettings.previewAsset ??
                     widget.skyAssetForTime?.call(_controller.now) ??
                     _controller.artwork.asset,
                 cycle: SkyCycle.at(
@@ -198,11 +200,6 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const PrayerEyebrow(
-                                        'Your daily rhythm',
-                                        color: PrayerColors.secondary,
-                                      ),
-                                      const SizedBox(height: 8),
                                       Text(
                                         '${_controller.today.where((p) => p.status == PrayerStatus.confirmed).length} of 5 prayers completed',
                                         style: const TextStyle(
@@ -266,8 +263,6 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                         "Today's prayers",
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      const SizedBox(height: 6),
-                      const Text('Make space for what matters.'),
                       const SizedBox(height: 18),
                       for (final prayer in _controller.today) ...[
                         _PrayerRow(

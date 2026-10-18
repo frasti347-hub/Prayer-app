@@ -63,6 +63,21 @@ void main() {
       .having((error) => error.problem, 'problem', value);
 
   test(
+    'development override uses Karachi without replacing phone location',
+    () async {
+      final previewService = PhonePrayerLocationService(
+        useDebugLocationOverride: true,
+      );
+      final settings = await previewService.locate(requestPermission: true);
+      expect(settings.latitude, 24.8607);
+      expect(settings.longitude, 67.0011);
+      expect(settings.timeZone, 'Asia/Karachi');
+      expect(phone.permissionRequests, 0);
+      expect(phone.fixes, 0);
+    },
+  );
+
+  test(
     'permission grant gets coordinates and resolves their timezone offline',
     () async {
       final settings = await service.locate(requestPermission: true);
