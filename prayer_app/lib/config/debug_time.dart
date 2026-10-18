@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 abstract final class DebugTime {
   // null = normal clock. Try 12 for daytime, 17 for evening, or 2 for night.
@@ -18,6 +19,16 @@ abstract final class DebugTime {
     final minute = previewMinute;
     assert(hour >= 0 && hour <= 23);
     assert(minute >= 0 && minute <= 59);
+    if (actualTime is tz.TZDateTime) {
+      return tz.TZDateTime(
+        actualTime.location,
+        actualTime.year,
+        actualTime.month,
+        actualTime.day,
+        hour,
+        minute,
+      );
+    }
     return DateTime(
       actualTime.year,
       actualTime.month,

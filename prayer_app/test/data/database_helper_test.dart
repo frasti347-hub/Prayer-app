@@ -243,7 +243,10 @@ void main() {
         await disk.close();
         await disk.createPrayerInstances(day);
         expect((await disk.getPrayerInstances(day)).single, before);
-        expect(await (await disk.database).getVersion(), 1);
+        expect(
+          await (await disk.database).getVersion(),
+          DatabaseHelper.schemaVersion,
+        );
       } finally {
         await disk.close();
         await directory.delete(recursive: true);

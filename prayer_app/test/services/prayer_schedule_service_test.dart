@@ -1,0 +1,367 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/data/database_helper.dart';
+import 'package:prayer_app/data/prayer_calculation_settings.dart';
+import 'package:prayer_app/data/prayer_values.dart';
+import 'package:prayer_app/services/prayer_location_service.dart';
+import 'package:prayer_app/services/prayer_schedule_service.dart';
+import 'package:prayer_app/state/home_controller.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class FakeLocation implements PrayerLocationService {
+  PrayerCalculationSettings settings = PrayerCalculationSettings(
+    latitude: 24.8607,
+    longitude: 67.0011,
+    timeZone: 'Asia/Karachi',
+    method: PrayerCalculationMethod.karachi,
+    madhab: PrayerMadhab.hanafi,
+  );
+  Object? error;
+  final requests = <bool>[];
+
+  @override
+  Future<PrayerCalculationSettings> locate({
+    required bool requestPermission,
+  }) async {
+    requests.add(requestPermission);
+    if (error != null) throw error!;
+    return settings;
+  }
+}
+
+void main() {
+  sqfliteFfiInit();
+  late DatabaseHelper database;
+  late FakeLocation location;
+  late PrayerScheduleService service;
+  final now = DateTime.utc(2026, 10, 18, 12);
+
+  setUp(() {
+    database = DatabaseHelper(
+      factory: databaseFactoryFfi,
+      path: inMemoryDatabasePath,
+    );
+    location = FakeLocation();
+    service = PrayerScheduleService(database: database, location: location);
+  });
+  tearDown(() => database.close());
+
+  test('calculation matches the published Adhan reference fixture', () {
+    // adhan_dart 2.0.1 test/prayer_times_test.dart, sourced from:
+    // https://github.com/batoulapps/adhan-js/blob/master/test/adhan.test.ts
+    final settings = PrayerCalculationSettings(
+      latitude: 35.775,
+      longitude: -78.6336,
+      timeZone: 'America/New_York',
+      method: PrayerCalculationMethod.northAmerica,
+      madhab: PrayerMadhab.hanafi,
+    );
+    final times = PrayerScheduleService.calculate(
+      DateTime.utc(2015, 7, 12),
+      settings,
+    );
+    expect(
+      times.values.map((instant) {
+        final local = settings.atLocation(instant);
+        return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+      }),
+      ['04:42', '13:21', '18:22', '20:32', '21:57'],
+    );
+  });
+
+  test(
+    'phone location creates five ordered schedules and instances per day',
+    () async {
+      final settings = await service.refresh(
+        now,
+        updateLocation: true,
+        requestPermission: true,
+      );
+      expect(settings!.timeZone, 'Asia/Karachi');
+      expect(location.requests, [true]);
+      for (final date in ['2026-10-18', '2026-10-19']) {
+        final rows = await database.getPrayerSchedule(date);
+        final instances = await database.getPrayerInstances(date);
+        expect(
+          rows.map((r) => r['prayer_name']),
+          PrayerName.values.map((p) => p.storedValue),
+        );
+        expect(instances, hasLength(5));
+        final times = rows.map((r) => r['calculated_time'] as int).toList();
+        expect(times, orderedEquals([...times]..sort()));
+        for (var i = 0; i < 5; i++) {
+          expect(instances[i]['next_alarm_at'], times[i]);
+          expect(instances[i]['status'], PrayerStatus.pending.name);
+          final local = settings.atLocation(
+            DateTime.fromMillisecondsSinceEpoch(times[i], isUtc: true),
+          );
+          expect(local.day.toString(), date.substring(8));
+        }
+        // Karachi Fajr and solar noon must be plausible local times, not UTC hours.
+        expect(
+          settings
+              .atLocation(
+                DateTime.fromMillisecondsSinceEpoch(times[0], isUtc: true),
+              )
+              .hour,
+          inInclusiveRange(4, 6),
+        );
+        expect(
+          settings
+              .atLocation(
+                DateTime.fromMillisecondsSinceEpoch(times[1], isUtc: true),
+              )
+              .hour,
+          12,
+        );
+      }
+    },
+  );
+
+  test(
+    'refresh is idempotent and preserves overrides, delays and outcomes',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      final override = DateTime.utc(2026, 10, 18, 1);
+      await database.setOverride('2026-10-18', PrayerName.fajr, override);
+      final db = await database.database;
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {'fire_count': 2, 'next_alarm_at': now.millisecondsSinceEpoch + 600000},
+        where: 'date = ? AND prayer_name = ?',
+        whereArgs: ['2026-10-18', 'Asr'],
+      );
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {
+          'status': 'confirmed',
+          'response_bucket': 'bright_green',
+          'confirmed_at': now.millisecondsSinceEpoch,
+          'next_alarm_at': null,
+        },
+        where: 'date = ? AND prayer_name = ?',
+        whereArgs: ['2026-10-18', 'Dhuhr'],
+      );
+      final before = await database.getPrayerInstances('2026-10-18');
+      await service.saveCalculation(
+        PrayerCalculationMethod.egyptian,
+        PrayerMadhab.shafi,
+        now,
+      );
+      final after = await database.getPrayerInstances('2026-10-18');
+      expect(after.map((r) => r['id']), before.map((r) => r['id']));
+      expect(after[0]['effective_time'], override.millisecondsSinceEpoch);
+      expect(after[1], before[1]);
+      expect(after[2], before[2]);
+      expect(await database.getPrayerInstances('2026-10-19'), hasLength(5));
+      expect(location.requests, hasLength(1));
+    },
+  );
+
+  test('denied permission writes no invented schedule and prompts only on explicit retry', () async {
+    location.error = const PrayerLocationException(
+      PrayerLocationProblem.permissionDenied,
+    );
+    expect(
+      await service.refresh(now, updateLocation: true, requestPermission: true),
+      isNull,
+    );
+    await service.refresh(now);
+    await service.refresh(now, updateLocation: true, requestPermission: true);
+    expect(location.requests, [true, false]);
+    expect(await database.getPrayerSchedule('2026-10-18'), isEmpty);
+    location.error = null;
+    expect(await service.retryLocation(now), isNotNull);
+    expect(location.requests.last, isTrue);
+    expect(service.locationError, isNull);
+  });
+
+  test(
+    'saved location generates new days offline and retains calculation choices',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      await service.saveCalculation(
+        PrayerCalculationMethod.karachi,
+        PrayerMadhab.hanafi,
+        now,
+      );
+      location.error = const PrayerLocationException(
+        PrayerLocationProblem.disabled,
+      );
+      final settings = await service.refresh(
+        now.add(const Duration(days: 2)),
+        updateLocation: true,
+      );
+      expect(settings!.method, PrayerCalculationMethod.karachi);
+      expect(settings.madhab, PrayerMadhab.hanafi);
+      expect(service.locationError, isA<PrayerLocationException>());
+      expect(await database.getPrayerInstances('2026-10-20'), hasLength(5));
+      expect(await database.getPrayerInstances('2026-10-21'), hasLength(5));
+    },
+  );
+
+  test('home uses location date across midnight and rolls over without another GPS request', () async {
+    var clock = DateTime.utc(2026, 10, 18, 18, 59);
+    final controller = HomeController(
+      database: database,
+      scheduleService: service,
+      clock: () => clock,
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh(updateLocation: true);
+    expect(controller.now.day, 18);
+    expect(controller.now.hour, 23);
+    expect(controller.nextPrayer!.effectiveTime!.day, 19);
+    expect(controller.nextPrayer!.effectiveTime!.hour, inInclusiveRange(4, 6));
+    clock = DateTime.utc(2026, 10, 18, 19, 1);
+    await controller.refresh();
+    expect(controller.loadError, isNull);
+    expect(controller.now.day, 19);
+    expect(controller.today.every((p) => p.effectiveTime!.day == 19), isTrue);
+    expect(await database.getPrayerInstances('2026-10-20'), hasLength(5));
+    expect(location.requests, hasLength(1));
+  });
+
+  test(
+    'DST days use separate local calendar dates and correct zone offsets',
+    () async {
+      final settings = PrayerCalculationSettings(
+        latitude: 40.7128,
+        longitude: -74.0060,
+        timeZone: 'America/New_York',
+      );
+      await service.buildSchedules(DateTime.utc(2026, 3, 7, 17), settings);
+      final before = (await database.getPrayerSchedule('2026-03-07'))[1];
+      final after = (await database.getPrayerSchedule('2026-03-08'))[1];
+      DateTime local(Map<String, Object?> row) => settings.atLocation(
+        DateTime.fromMillisecondsSinceEpoch(
+          row['calculated_time'] as int,
+          isUtc: true,
+        ),
+      );
+      expect(local(before).timeZoneOffset, const Duration(hours: -5));
+      expect(local(after).timeZoneOffset, const Duration(hours: -4));
+      expect(local(after).hour - local(before).hour, 1);
+    },
+  );
+
+  test('location and choices persist through database reopen', () async {
+    final temp = await Directory.systemTemp.createTemp('prayer-schedule-');
+    final disk = DatabaseHelper(
+      factory: databaseFactoryFfi,
+      path: '${temp.path}/prayers.db',
+    );
+    try {
+      final first = PrayerScheduleService(database: disk, location: location);
+      await first.refresh(now, updateLocation: true);
+      await first.saveCalculation(
+        PrayerCalculationMethod.karachi,
+        PrayerMadhab.hanafi,
+        now,
+      );
+      final original = await disk.getPrayerInstances('2026-10-18');
+      await disk.close();
+      final reopened = PrayerScheduleService(
+        database: disk,
+        location: location,
+      );
+      await reopened.refresh(now);
+      expect(
+        (await disk.getCalculationSettings())!.madhab,
+        PrayerMadhab.hanafi,
+      );
+      expect(await disk.getPrayerInstances('2026-10-18'), original);
+      expect(location.requests, hasLength(1));
+    } finally {
+      await disk.close();
+      await temp.delete(recursive: true);
+    }
+  });
+
+  test(
+    'invalid coordinates, timezone and incomplete days are rejected',
+    () async {
+      expect(
+        () => PrayerCalculationSettings(
+          latitude: double.nan,
+          longitude: 0,
+          timeZone: 'UTC',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => PrayerCalculationSettings(
+          latitude: 0,
+          longitude: 181,
+          timeZone: 'UTC',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => PrayerCalculationSettings(
+          latitude: 0,
+          longitude: 0,
+          timeZone: 'Invalid/Zone',
+        ),
+        throwsA(anything),
+      );
+      await expectLater(
+        database.saveCalculatedSchedules({
+          '2026-10-18': {PrayerName.fajr: now},
+        }),
+        throwsArgumentError,
+      );
+      expect(await database.getPrayerSchedule('2026-10-18'), isEmpty);
+    },
+  );
+
+  test('a failed insert rolls back both days and all instances', () async {
+    final db = await database.database;
+    await db.execute(
+      '''CREATE TRIGGER reject_schedule BEFORE INSERT ON prayer_schedule
+      WHEN NEW.date = '2026-10-19' AND NEW.prayer_name = 'Maghrib'
+      BEGIN SELECT RAISE(ABORT, 'simulated disk write failure'); END''',
+    );
+    await expectLater(
+      service.buildSchedules(now, location.settings),
+      throwsA(isA<DatabaseException>()),
+    );
+    for (final date in ['2026-10-18', '2026-10-19']) {
+      expect(await database.getPrayerSchedule(date), isEmpty);
+      expect(await database.getPrayerInstances(date), isEmpty);
+    }
+  });
+
+  test(
+    'version-one migration preserves existing schedule and prayer state',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('prayer-migration-');
+      final disk = DatabaseHelper(
+        factory: databaseFactoryFfi,
+        path: '${temp.path}/prayers.db',
+      );
+      try {
+        await disk.upsertPrayerSchedule(
+          date: '2026-10-18',
+          prayer: PrayerName.fajr,
+          calculatedTime: now,
+        );
+        await disk.createPrayerInstances('2026-10-18');
+        final before = await disk.getPrayerInstances('2026-10-18');
+        final db = await disk.database;
+        await db.execute('DROP TABLE prayer_calculation_settings');
+        await db.setVersion(1);
+        await disk.close();
+        expect(await disk.getCalculationSettings(), isNull);
+        expect(await disk.getPrayerInstances('2026-10-18'), before);
+        expect(await (await disk.database).getVersion(), 2);
+        await disk.saveCalculationSettings(location.settings);
+        expect((await disk.getCalculationSettings())!.timeZone, 'Asia/Karachi');
+      } finally {
+        await disk.close();
+        await temp.delete(recursive: true);
+      }
+    },
+  );
+}

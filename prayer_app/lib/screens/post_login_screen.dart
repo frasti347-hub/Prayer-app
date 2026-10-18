@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../config/home_artwork_settings.dart';
 import '../data/prayer_values.dart';
 import '../state/home_controller.dart';
+import '../services/prayer_schedule_service.dart';
+import '../services/prayer_location_service.dart';
 import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
@@ -59,25 +61,32 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     }
     final navigator = Navigator.of(context);
     final homeRoute = ModalRoute.of(context)!;
-    navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(
-          onOpenHome: () => navigator.popUntil((route) => route == homeRoute),
-          onOpenGrid: () {
-            navigator.popUntil((route) => route == homeRoute);
-            _openGrid();
-          },
-        ),
-      ),
-    );
+    navigator
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => SettingsScreen(
+              onOpenHome: () =>
+                  navigator.popUntil((route) => route == homeRoute),
+              onOpenGrid: () {
+                navigator.popUntil((route) => route == homeRoute);
+                _openGrid();
+              },
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) unawaited(_controller.refresh(updateLocation: true));
+        });
   }
 
   @override
   void initState() {
     super.initState();
-    _controller = widget.controller ?? HomeController();
+    _controller =
+        widget.controller ??
+        HomeController(scheduleService: PrayerScheduleService.instance);
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_controller.refresh());
+    unawaited(_controller.refresh(updateLocation: true));
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       unawaited(_controller.refresh());
     });
@@ -86,7 +95,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_controller.refresh());
+      unawaited(_controller.refresh(updateLocation: true));
     }
   }
 
@@ -109,6 +118,52 @@ class _PostLoginScreenState extends State<PostLoginScreen>
         systemStatusBarContrastEnforced: false,
       ),
       child: Scaffold(
+        bottomSheet: _controller.scheduleError == null
+            ? (_controller.isLoading &&
+                      _controller.today.every(
+                        (prayer) => prayer.effectiveTime == null,
+                      )
+                  ? const SafeArea(
+                      child: Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: Icon(Icons.location_searching, size: 20),
+                            ),
+                            SizedBox(width: 16),
+                            Expanded(
+                              child: Text('Calculating prayer times...'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : null)
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _controller.scheduleError is PrayerLocationException
+                              ? (_controller.scheduleError
+                                        as PrayerLocationException)
+                                    .message
+                              : 'Could not update prayer times. Please try again.',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _openSettings,
+                        child: const Text('Settings'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: LayoutBuilder(
           builder: (context, bodyConstraints) {
             final topInset = MediaQuery.paddingOf(context).top;

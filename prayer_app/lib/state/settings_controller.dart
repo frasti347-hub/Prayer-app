@@ -1,12 +1,22 @@
 import 'package:flutter/foundation.dart';
 
 import '../services/device_settings_service.dart';
+import '../data/prayer_calculation_settings.dart';
+import '../services/app_clock.dart';
+import '../services/prayer_location_service.dart';
+import '../services/prayer_schedule_service.dart';
 
 class SettingsController extends ChangeNotifier {
-  SettingsController({DeviceSettingsService? service, this.signOut})
-    : _service = service ?? AndroidDeviceSettingsService();
+  SettingsController({
+    DeviceSettingsService? service,
+    this.signOut,
+    this.scheduleService,
+  }) : _service = service ?? AndroidDeviceSettingsService();
 
   final DeviceSettingsService _service;
+  final PrayerScheduleService? scheduleService;
+  PrayerCalculationSettings? calculationSettings;
+  bool isUpdatingSchedule = false;
   // Supply the authentication SDK's sign-out operation when accounts are wired.
   final Future<void> Function()? signOut;
   DeviceSettingsSnapshot snapshot = const DeviceSettingsSnapshot();
@@ -21,11 +31,64 @@ class SettingsController extends ChangeNotifier {
     _refreshing = true;
     try {
       final result = await _service.read();
-      if (!_disposed) snapshot = result;
+      if (!_disposed) {
+        snapshot = result;
+        notifyListeners();
+      }
     } catch (_) {
       // Unknown permission state must not be displayed as granted or denied.
     } finally {
+      if (scheduleService != null) {
+        try {
+          final settings = await scheduleService!.database
+              .getCalculationSettings();
+          if (!_disposed) calculationSettings = settings;
+        } catch (_) {
+          if (!_disposed) {
+            errorMessage = 'Could not load prayer calculation settings.';
+          }
+        }
+      }
       _refreshing = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> updatePrayerLocation() => _updateSchedule(() async {
+    final scheduler = scheduleService;
+    if (scheduler == null) return;
+    calculationSettings = await scheduler.retryLocation(
+      AppClock.instance.now(),
+    );
+    final error = scheduler.locationError;
+    if (error != null) throw error;
+  });
+
+  Future<void> setCalculation(
+    PrayerCalculationMethod method,
+    PrayerMadhab madhab,
+  ) => _updateSchedule(() async {
+    final scheduler = scheduleService;
+    if (scheduler == null) return;
+    await scheduler.saveCalculation(method, madhab, AppClock.instance.now());
+    calculationSettings = await scheduler.database.getCalculationSettings();
+  });
+
+  Future<void> _updateSchedule(Future<void> Function() action) async {
+    if (_disposed || isUpdatingSchedule) return;
+    isUpdatingSchedule = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await action();
+    } catch (error) {
+      if (!_disposed) {
+        errorMessage = error is PrayerLocationException
+            ? error.message
+            : 'Could not update prayer times. Please try again.';
+      }
+    } finally {
+      isUpdatingSchedule = false;
       if (!_disposed) notifyListeners();
     }
   }

@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'prayer_values.dart';
+import 'prayer_calculation_settings.dart';
 
 /// Local persistence only: providers and background handlers consume this class.
 ///
@@ -12,16 +13,15 @@ import 'prayer_values.dart';
 /// performs network requests. Callers reschedule the OS alarm after a successful
 /// schedule change, and must not issue operations during [close].
 class DatabaseHelper {
-  DatabaseHelper({DatabaseFactory? factory, this.path})
-    : _factory = factory ?? databaseFactory;
+  DatabaseHelper({this._factory, this.path});
 
   static final DatabaseHelper instance = DatabaseHelper();
   static const databaseName = 'prayer_app.db';
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
   static const scheduleTable = 'prayer_schedule';
   static const instancesTable = 'prayer_instances';
 
-  final DatabaseFactory _factory;
+  final DatabaseFactory? _factory;
 
   /// Optional explicit file path; null uses Android's application database path.
   final String? path;
@@ -33,9 +33,10 @@ class DatabaseHelper {
 
   Future<Database> _open() async {
     try {
+      final factory = _factory ?? databaseFactory;
       final resolvedPath =
-          path ?? p.join(await _factory.getDatabasesPath(), databaseName);
-      return await _factory.openDatabase(
+          path ?? p.join(await factory.getDatabasesPath(), databaseName);
+      return await factory.openDatabase(
         resolvedPath,
         options: OpenDatabaseOptions(
           version: schemaVersion,
@@ -56,6 +57,46 @@ class DatabaseHelper {
     if (from < 1 && to >= 1) {
       await _createVersionOne(db);
     }
+    if (from < 2 && to >= 2) {
+      await db.execute('''
+        CREATE TABLE prayer_calculation_settings (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+          longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+          time_zone TEXT NOT NULL,
+          calculation_method TEXT NOT NULL CHECK (calculation_method IN (${_sqlValues(PrayerCalculationMethod.values.map((m) => m.name))})),
+          madhab TEXT NOT NULL CHECK (madhab IN (${_sqlValues(PrayerMadhab.values.map((m) => m.name))}))
+        )
+      ''');
+    }
+  }
+
+  Future<PrayerCalculationSettings?> getCalculationSettings() async {
+    final rows = await (await database).query('prayer_calculation_settings');
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    return PrayerCalculationSettings(
+      latitude: (row['latitude'] as num).toDouble(),
+      longitude: (row['longitude'] as num).toDouble(),
+      timeZone: row['time_zone'] as String,
+      method: PrayerCalculationMethod.values.byName(
+        row['calculation_method'] as String,
+      ),
+      madhab: PrayerMadhab.values.byName(row['madhab'] as String),
+    );
+  }
+
+  Future<void> saveCalculationSettings(
+    PrayerCalculationSettings settings,
+  ) async {
+    await (await database).insert('prayer_calculation_settings', {
+      'id': 1,
+      'latitude': settings.latitude,
+      'longitude': settings.longitude,
+      'time_zone': settings.timeZone,
+      'calculation_method': settings.method.name,
+      'madhab': settings.madhab.name,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<void> _createVersionOne(Database db) async {
@@ -117,28 +158,64 @@ class DatabaseHelper {
     _validateDate(date);
     final calculated = _timestamp(calculatedTime);
     final db = await database;
-    return db.transaction((txn) async {
-      final schedule = await _find(txn, scheduleTable, date, prayer);
-      final instance = await _find(txn, instancesTable, date, prayer);
-      if (schedule != null && !_canReschedule(instance)) {
-        return schedule['id'] as int;
+    return db.transaction(
+      (txn) => _upsertSchedule(txn, date, prayer, calculated),
+    );
+  }
+
+  static Future<int> _upsertSchedule(
+    DatabaseExecutor txn,
+    String date,
+    PrayerName prayer,
+    int calculated,
+  ) async {
+    final schedule = await _find(txn, scheduleTable, date, prayer);
+    final instance = await _find(txn, instancesTable, date, prayer);
+    if (schedule != null && !_canReschedule(instance)) {
+      return schedule['id'] as int;
+    }
+    final override = schedule?['override_time'] as int?;
+    final effective = override ?? calculated;
+    final values = <String, Object?>{
+      'date': date,
+      'prayer_name': prayer.storedValue,
+      'calculated_time': calculated,
+      'override_time': override,
+      'effective_time': effective,
+    };
+    if (schedule == null) {
+      return txn.insert(scheduleTable, values);
+    }
+    final id = schedule['id'] as int;
+    await txn.update(scheduleTable, values, where: 'id = ?', whereArgs: [id]);
+    await _updateInstanceTime(txn, instance, effective);
+    return id;
+  }
+
+  /// Saves complete days and their instances atomically, retaining existing state.
+  Future<void> saveCalculatedSchedules(
+    Map<String, Map<PrayerName, DateTime>> days,
+  ) async {
+    for (final day in days.entries) {
+      _validateDate(day.key);
+      if (day.value.length != PrayerName.values.length ||
+          !PrayerName.values.every(day.value.containsKey)) {
+        throw ArgumentError('A schedule must contain all five prayers.');
       }
-      final override = schedule?['override_time'] as int?;
-      final effective = override ?? calculated;
-      final values = <String, Object?>{
-        'date': date,
-        'prayer_name': prayer.storedValue,
-        'calculated_time': calculated,
-        'override_time': override,
-        'effective_time': effective,
-      };
-      if (schedule == null) {
-        return txn.insert(scheduleTable, values);
+      day.value.values.forEach(_timestamp);
+    }
+    await (await database).transaction((txn) async {
+      for (final day in days.entries) {
+        for (final prayer in day.value.entries) {
+          await _upsertSchedule(
+            txn,
+            day.key,
+            prayer.key,
+            _timestamp(prayer.value),
+          );
+        }
+        await _createInstances(txn, day.key);
       }
-      final id = schedule['id'] as int;
-      await txn.update(scheduleTable, values, where: 'id = ?', whereArgs: [id]);
-      await _updateInstanceTime(txn, instance, effective);
-      return id;
     });
   }
 
@@ -146,9 +223,15 @@ class DatabaseHelper {
   Future<void> createPrayerInstances(String date) async {
     _validateDate(date);
     final db = await database;
-    await db.transaction((txn) async {
-      await txn.rawInsert(
-        '''
+    await db.transaction((txn) => _createInstances(txn, date));
+  }
+
+  static Future<void> _createInstances(
+    DatabaseExecutor txn,
+    String date,
+  ) async {
+    await txn.rawInsert(
+      '''
         INSERT INTO $instancesTable
           (schedule_id, date, prayer_name, effective_time, next_alarm_at)
         SELECT s.id, s.date, s.prayer_name, s.effective_time, s.effective_time
@@ -158,9 +241,8 @@ class DatabaseHelper {
           WHERE i.date = s.date AND i.prayer_name = s.prayer_name
         )
       ''',
-        [date],
-      );
-    });
+      [date],
+    );
   }
 
   /// Null removes an override. False means missing schedule or already fired.
@@ -233,7 +315,7 @@ class DatabaseHelper {
           instance['fire_count'] == 0);
 
   static Future<void> _updateInstanceTime(
-    Transaction txn,
+    DatabaseExecutor txn,
     Map<String, Object?>? instance,
     int time,
   ) async {

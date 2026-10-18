@@ -1,6 +1,41 @@
 # prayer_app
 
-A new Flutter project.
+A Flutter prayer reminder app for Android.
+
+## Local prayer schedules
+
+The home screen requests foreground location permission when opened. GPS
+coordinates resolve to an IANA timezone offline, and `adhan_dart` calculates
+today's and tomorrow's five prayer times. Both days and their prayer instances
+are saved in one SQLite transaction.
+
+In Settings, use **Use current location** to retry a denied or unavailable fix.
+For permanently denied permission, enable location under **App permissions**.
+Choose the calculation method and Asr calculation there too. Initial defaults
+are Muslim World League and Shafi/Maliki/Hanbali. No city is assumed.
+
+The saved location and choices survive restarts. They allow calculation without
+network access or a new GPS fix. The home screen refreshes on open, every minute,
+on resume, and after returning from Settings. Calendar dates and displayed times
+use the location timezone. Saved instants use UTC epoch milliseconds.
+
+Refresh preserves overrides, outcomes, and the alarm time of any prayer that
+has already rung. Schema version 2 adds calculation settings without replacing
+existing history. Debug artwork previews cannot affect the persisted schedule.
+
+This phase populates the database. Android alarm delivery and background
+scheduling remain separate work. Real-device permission/GPS verification is
+required before merging.
+
+## Verification
+
+Run `flutter analyze` and `flutter test`. Schedule tests cover calculation
+reference values, permission outcomes, offline fallback, timezone/date rollover,
+daylight saving, database reopen, migration, and transaction rollback.
+
+An existing onboarding test expects completed onboarding to stay skipped on
+debug relaunch. `LaunchScreen` deliberately replays onboarding in debug builds,
+so that test currently fails independently of prayer scheduling.
 
 ## Getting Started
 
