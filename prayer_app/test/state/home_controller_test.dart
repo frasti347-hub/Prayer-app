@@ -1,9 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/database_helper.dart';
 import 'package:prayer_app/data/home_artwork.dart';
+import 'package:prayer_app/data/prayer_calculation_settings.dart';
 import 'package:prayer_app/data/prayer_values.dart';
+import 'package:prayer_app/services/prayer_schedule_service.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class PausedScheduleService extends PrayerScheduleService {
+  PausedScheduleService(DatabaseHelper database, this.result)
+    : super(database: database);
+
+  Future<PrayerCalculationSettings?> result;
+
+  @override
+  Future<PrayerCalculationSettings?> refresh(
+    DateTime now, {
+    bool updateLocation = false,
+    bool requestPermission = false,
+  }) => result;
+}
 
 void main() {
   sqfliteFfiInit();
@@ -121,6 +139,148 @@ void main() {
   });
 
   test(
+    'a slow refresh selects the next prayer using the completion time',
+    () async {
+      final settings = PrayerCalculationSettings(
+        latitude: 24.8607,
+        longitude: 67.0011,
+        timeZone: 'Asia/Karachi',
+      );
+      for (final prayer in PrayerName.values) {
+        await database.upsertPrayerSchedule(
+          date: '2026-10-08',
+          prayer: prayer,
+          calculatedTime: DateTime.utc(
+            2026,
+            10,
+            8,
+            [0, 9, 11, 13, 15][prayer.index],
+          ),
+        );
+      }
+      controller.dispose();
+      final result = Completer<PrayerCalculationSettings?>();
+      controller = HomeController(
+        database: database,
+        scheduleService: PausedScheduleService(database, result.future),
+        clock: () => now,
+      );
+      now = DateTime.utc(2026, 10, 8, 8, 59, 59);
+      final refresh = controller.refresh();
+      now = DateTime.utc(2026, 10, 8, 9, 0, 1);
+      result.complete(settings);
+      await refresh;
+      expect(controller.now, settings.atLocation(now));
+      expect(controller.nextPrayer!.name, PrayerName.asr);
+    },
+  );
+
+  test(
+    'cached prayers and artwork advance across boundaries and midnight',
+    () async {
+      await seed();
+      now = DateTime(2026, 10, 8, 15, 59, 59);
+      await controller.refresh();
+      expect(controller.nextPrayer!.name, PrayerName.asr);
+      expect(controller.artwork, HomeArtwork.daytime);
+      now = DateTime(2026, 10, 8, 16, 0, 1);
+      controller.tick();
+      expect(controller.nextPrayer!.name, PrayerName.maghrib);
+      expect(controller.artwork, HomeArtwork.evening);
+      now = DateTime(2026, 10, 9, 0, 0, 1);
+      controller.tick();
+      expect(controller.today.first.effectiveTime, DateTime(2026, 10, 9, 5));
+      expect(controller.nextPrayer!.name, PrayerName.fajr);
+      expect(controller.artwork, HomeArtwork.night);
+      now = DateTime(2026, 10, 10, 0, 0, 1);
+      controller.tick();
+      expect(controller.nextPrayer, isNull);
+      expect(controller.today, hasLength(5));
+      expect(
+        controller.today.every((prayer) => prayer.effectiveTime == null),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'clock ticks keep the saved timezone during a blocked refresh',
+    () async {
+      final settings = PrayerCalculationSettings(
+        latitude: 24.8607,
+        longitude: 67.0011,
+        timeZone: 'Asia/Karachi',
+      );
+      await database.upsertPrayerSchedule(
+        date: '2026-10-08',
+        prayer: PrayerName.dhuhr,
+        calculatedTime: DateTime.utc(2026, 10, 8, 9),
+      );
+      await database.upsertPrayerSchedule(
+        date: '2026-10-08',
+        prayer: PrayerName.asr,
+        calculatedTime: DateTime.utc(2026, 10, 8, 11),
+      );
+      controller.dispose();
+      final scheduler = PausedScheduleService(database, Future.value(settings));
+      controller = HomeController(
+        database: database,
+        scheduleService: scheduler,
+        clock: () => now,
+      );
+      now = DateTime.utc(2026, 10, 8, 8, 59, 59);
+      await controller.refresh();
+      final result = Completer<PrayerCalculationSettings?>();
+      scheduler.result = result.future;
+      final refresh = controller.refresh();
+      now = DateTime.utc(2026, 10, 8, 9, 0, 1);
+      controller.tick();
+      expect(controller.isLoading, isTrue);
+      expect(controller.now.hour, 14);
+      expect(controller.nextPrayer!.name, PrayerName.asr);
+      result.complete(settings);
+      await refresh;
+    },
+  );
+
+  test('fallback artwork boundaries follow the saved location timezone', () {
+    final settings = PrayerCalculationSettings(
+      latitude: 37.422,
+      longitude: -122.084,
+      timeZone: 'America/Los_Angeles',
+    );
+    final morning = settings.atLocation(DateTime.utc(2026, 10, 8, 17));
+    expect(morning.hour, 10);
+    expect(artworkForTime(now: morning), HomeArtwork.daytime);
+    expect(
+      artworkForTime(now: DateTime.utc(2026, 10, 8, 17)),
+      HomeArtwork.evening,
+    );
+  });
+
+  test(
+    'clock ticks notify only when displayed time or prayer changes',
+    () async {
+      await seed();
+      now = DateTime(2026, 10, 8, 13, 30, 20);
+      await controller.refresh();
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+      now = DateTime(2026, 10, 8, 13, 30, 21);
+      controller.tick();
+      expect(controller.now, now);
+      expect(notifications, 0);
+      now = DateTime(2026, 10, 8, 13, 31);
+      controller.tick();
+      expect(notifications, 1);
+      now = DateTime(2026, 10, 8, 14, 0, 1);
+      controller.tick();
+      expect(controller.nextPrayer!.name, PrayerName.asr);
+      expect(notifications, 2);
+    },
+  );
+
+  test(
     'artwork is evening from Asr through Maghrib and night from Isha to Fajr',
     () async {
       await seed();
@@ -176,13 +336,22 @@ void main() {
     }
   });
 
-  test('missing location uses a schematic day, evening and night artwork cycle', () {
-    expect(
-      artworkForTime(now: DateTime(2026, 10, 8, 5, 59)),
-      HomeArtwork.night,
-    );
-    expect(artworkForTime(now: DateTime(2026, 10, 8, 6)), HomeArtwork.daytime);
-    expect(artworkForTime(now: DateTime(2026, 10, 8, 17)), HomeArtwork.evening);
-    expect(artworkForTime(now: DateTime(2026, 10, 8, 22)), HomeArtwork.night);
-  });
+  test(
+    'missing location uses a schematic day, evening and night artwork cycle',
+    () {
+      expect(
+        artworkForTime(now: DateTime(2026, 10, 8, 5, 59)),
+        HomeArtwork.night,
+      );
+      expect(
+        artworkForTime(now: DateTime(2026, 10, 8, 6)),
+        HomeArtwork.daytime,
+      );
+      expect(
+        artworkForTime(now: DateTime(2026, 10, 8, 17)),
+        HomeArtwork.evening,
+      );
+      expect(artworkForTime(now: DateTime(2026, 10, 8, 22)), HomeArtwork.night);
+    },
+  );
 }

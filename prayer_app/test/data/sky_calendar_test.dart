@@ -108,4 +108,17 @@ void main() {
     expect(night.isNight, isTrue);
     expect(night.progress, .25);
   });
+
+  test('estimated solar boundaries preserve the current location timezone', () {
+    final settings = PrayerCalculationSettings(
+      latitude: 37.422,
+      longitude: -122.084,
+      timeZone: 'America/Los_Angeles',
+    );
+    final noon = settings.atLocation(DateTime.utc(2026, 10, 8, 19));
+    final sky = SkyCycle.at(noon);
+    expect(sky.isNight, isFalse);
+    expect(sky.progress, .5);
+    expect(sky.startsAt.timeZoneOffset, noon.timeZoneOffset);
+  });
 }

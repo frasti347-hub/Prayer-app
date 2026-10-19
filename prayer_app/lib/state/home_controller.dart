@@ -60,9 +60,73 @@ class HomeController extends ChangeNotifier {
   Object? loadError;
   Object? scheduleError;
   DateTime? _lastLoadedDay;
+  PrayerCalculationSettings? _locationSettings;
+  List<HomePrayer> _tomorrow = [];
   bool _loading = false;
   bool get isLoading => _loading;
   bool _disposed = false;
+
+  /// Keep the displayed clock and next prayer live without waiting for GPS,
+  /// database writes, or alarm reconciliation to finish.
+  void tick() {
+    if (_disposed) return;
+    final previousMinute = now.millisecondsSinceEpoch ~/ 60000;
+    final previousPrayer = nextPrayer;
+    final previousCountdown = _countdownMinutes;
+    final previousArtwork = artwork;
+    final previousToday = today;
+    _updateTime();
+    if (previousMinute != now.millisecondsSinceEpoch ~/ 60000 ||
+        previousPrayer != nextPrayer ||
+        previousCountdown != _countdownMinutes ||
+        previousArtwork != artwork ||
+        previousToday != today) {
+      notifyListeners();
+    }
+  }
+
+  int? get _countdownMinutes {
+    final seconds = nextPrayer?.effectiveTime?.difference(now).inSeconds;
+    return seconds == null
+        ? null
+        : seconds <= 0
+        ? 0
+        : (seconds / 60).ceil();
+  }
+
+  void _updateTime() {
+    final instant = _clock();
+    now = _locationSettings?.atLocation(instant) ?? instant;
+    final loadedDay = _lastLoadedDay;
+    final day = DateTime(now.year, now.month, now.day);
+    if (loadedDay != null && _date(day) != _date(loadedDay)) {
+      final nextDay = DateTime(
+        loadedDay.year,
+        loadedDay.month,
+        loadedDay.day + 1,
+      );
+      today = _date(day) == _date(nextDay) && _tomorrow.isNotEmpty
+          ? _tomorrow
+          : [for (final prayer in PrayerName.values) HomePrayer(name: prayer)];
+      _tomorrow = [];
+      _lastLoadedDay = day;
+      try {
+        daylight = _locationSettings == null
+            ? null
+            : PrayerScheduleService.daylightFor(now, _locationSettings!);
+      } catch (_) {
+        daylight = null;
+      }
+    }
+    final upcoming = [...today, ..._tomorrow].where((prayer) {
+      final due = prayer.effectiveTime;
+      return due != null &&
+          !due.isBefore(now) &&
+          prayer.status != PrayerStatus.confirmed &&
+          prayer.status != PrayerStatus.missed;
+    }).toList()..sort((a, b) => a.effectiveTime!.compareTo(b.effectiveTime!));
+    nextPrayer = upcoming.isEmpty ? null : upcoming.first;
+  }
 
   HomeArtwork get artwork {
     final artworkNow = _usesAppClock ? DebugTime.apply(now) : now;
@@ -95,6 +159,7 @@ class HomeController extends ChangeNotifier {
   Future<void> refresh({bool updateLocation = false}) async {
     if (_loading || _disposed) return;
     _loading = true;
+    _updateTime();
     notifyListeners();
     var time = _clock();
     var day = DateTime(time.year, time.month, time.day);
@@ -141,34 +206,19 @@ class HomeController extends ChangeNotifier {
         source.getPrayerInstances(_date(tomorrow)),
       ]);
       if (_disposed) return;
-      now = time;
+      _locationSettings = locationSettings;
       today = _prayers(rows[0], rows[1], locationSettings);
-      final upcoming =
-          [...today, ..._prayers(rows[2], rows[3], locationSettings)].where((
-              prayer,
-            ) {
-              final due = prayer.effectiveTime;
-              return due != null &&
-                  !due.isBefore(time) &&
-                  prayer.status != PrayerStatus.confirmed &&
-                  prayer.status != PrayerStatus.missed;
-            }).toList()
-            ..sort((a, b) => a.effectiveTime!.compareTo(b.effectiveTime!));
-      nextPrayer = upcoming.isEmpty ? null : upcoming.first;
+      _tomorrow = _prayers(rows[2], rows[3], locationSettings);
+      _lastLoadedDay = day;
       loadError = null;
     } catch (error) {
       // Retain the last readable data; the home design has no error-message UI.
       if (_disposed) return;
-      now = time;
       loadError = error;
-      if (_date(day) != _date(_lastLoadedDay ?? day)) {
-        today = [for (final p in PrayerName.values) HomePrayer(name: p)];
-        nextPrayer = null;
-      }
     } finally {
       _loading = false;
       if (!_disposed) {
-        if (loadError == null) _lastLoadedDay = day;
+        _updateTime();
         notifyListeners();
       }
     }

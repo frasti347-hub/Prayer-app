@@ -36,6 +36,9 @@ class HomeFixture extends HomeController {
   @override
   Future<void> refresh({bool updateLocation = false}) async {}
 
+  @override
+  void tick() {}
+
   void setTime(DateTime time) {
     now = time;
     notifyListeners();

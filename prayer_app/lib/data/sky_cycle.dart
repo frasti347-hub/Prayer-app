@@ -1,3 +1,5 @@
+import 'package:timezone/timezone.dart' as tz;
+
 /// Solar boundaries from the same saved location used for prayer calculations.
 class DaylightWindow {
   const DaylightWindow({
@@ -30,7 +32,9 @@ class SkyCycle {
   final bool isEstimated;
 
   factory SkyCycle.at(DateTime now, {DaylightWindow? daylight}) {
-    DateTime wallTime(int day, int hour) => now.isUtc
+    DateTime wallTime(int day, int hour) => now is tz.TZDateTime
+        ? tz.TZDateTime(now.location, now.year, now.month, day, hour)
+        : now.isUtc
         ? DateTime.utc(now.year, now.month, day, hour)
         : DateTime(now.year, now.month, day, hour);
     final sunrise = daylight?.sunrise ?? wallTime(now.day, 6);
