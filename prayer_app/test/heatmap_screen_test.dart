@@ -73,13 +73,14 @@ void main() {
       for (final prayer in PrayerName.values) {
         expect(find.byKey(Key('missed-bar-${prayer.name}')), findsOneWidget);
       }
-      expect(
-        tester.getCenter(find.byIcon(Icons.grid_view_rounded)).dx,
-        closeTo(
-          tester.view.physicalSize.width / tester.view.devicePixelRatio / 2,
-          .1,
-        ),
-      );
+      final today = tester.getCenter(find.byIcon(Icons.home_outlined)).dx;
+      final history = tester.getCenter(find.byIcon(Icons.grid_view_rounded)).dx;
+      final alarms = tester.getCenter(find.byIcon(Icons.alarm_outlined)).dx;
+      final settings = tester
+          .getCenter(find.byIcon(Icons.settings_outlined))
+          .dx;
+      expect(history - today, closeTo(alarms - history, .1));
+      expect(settings - alarms, closeTo(alarms - history, .1));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();

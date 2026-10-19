@@ -88,6 +88,9 @@ void main() {
           PrayerName.values.map((p) => p.storedValue),
         );
         expect(instances, hasLength(5));
+        final sunrise = rows.first['sunrise_time'] as int;
+        expect(sunrise, greaterThan(rows.first['calculated_time'] as int));
+        expect(sunrise, lessThan(rows[1]['calculated_time'] as int));
         final times = rows.map((r) => r['calculated_time'] as int).toList();
         expect(times, orderedEquals([...times]..sort()));
         for (var i = 0; i < 5; i++) {
@@ -351,11 +354,24 @@ void main() {
         final before = await disk.getPrayerInstances('2026-10-18');
         final db = await disk.database;
         await db.execute('DROP TABLE prayer_calculation_settings');
+        await db.execute('DROP TABLE prayer_test_records');
+        await db.execute(
+          'ALTER TABLE prayer_schedule DROP COLUMN sunrise_time',
+        );
+        await db.execute(
+          'ALTER TABLE prayer_instances DROP COLUMN history_user_id',
+        );
+        await db.execute(
+          'ALTER TABLE prayer_instances DROP COLUMN follow_up_at',
+        );
         await db.setVersion(1);
         await disk.close();
         expect(await disk.getCalculationSettings(), isNull);
         expect(await disk.getPrayerInstances('2026-10-18'), before);
-        expect(await (await disk.database).getVersion(), 2);
+        expect(
+          await (await disk.database).getVersion(),
+          DatabaseHelper.schemaVersion,
+        );
         await disk.saveCalculationSettings(location.settings);
         expect((await disk.getCalculationSettings())!.timeZone, 'Asia/Karachi');
       } finally {

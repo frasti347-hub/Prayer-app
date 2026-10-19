@@ -35,7 +35,8 @@ Use a 4/8 spacing rhythm, 24-pixel page gutters, and 16 to 24 pixels inside card
 - History shows dates beside five prayer columns, explicit empty and error states, a response legend, and missed-prayer counts. Scrolling upward and the Load earlier days button both support pagination. Response buckets describe reminder counts, not elapsed minutes.
 - Settings groups calculation, device settings, permissions, app information, and account controls. Device settings open only after the user chooses them.
 - Onboarding uses three artwork scenes, page indicators, and a manual Next action. Account screens reuse an arch-shaped artwork frame, labeled fields, and shared buttons.
-- The persistent navigation shows Today, History, and Settings with a visible selected state and screen-reader selection semantics.
+- Alarms lists each namaz with its next dated ring time and on/off switch. Its editor keeps prayer time separate from the alarm offset and previews sunrise for Fajr. A dated list below the controls shows the native queued alarms. Sound previews use Android's alarm tones and stop when the picker closes.
+- The persistent navigation shows Today, History, Alarms, and Settings with a visible selected state and screen-reader selection semantics.
 
 ## Accessibility and interaction
 

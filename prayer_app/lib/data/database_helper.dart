@@ -17,7 +17,7 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper();
   static const databaseName = 'prayer_app.db';
-  static const schemaVersion = 2;
+  static const schemaVersion = 4;
   static const scheduleTable = 'prayer_schedule';
   static const instancesTable = 'prayer_instances';
 
@@ -68,6 +68,24 @@ class DatabaseHelper {
           madhab TEXT NOT NULL CHECK (madhab IN (${_sqlValues(PrayerMadhab.values.map((m) => m.name))}))
         )
       ''');
+    }
+    if (from < 3 && to >= 3) {
+      await db.execute(
+        'ALTER TABLE prayer_instances ADD COLUMN history_user_id TEXT',
+      );
+      await db.execute(
+        'ALTER TABLE prayer_instances ADD COLUMN follow_up_at INTEGER',
+      );
+      await db.execute('''CREATE TABLE prayer_test_records (
+        date TEXT NOT NULL, prayer_name TEXT NOT NULL,
+        response_bucket TEXT NOT NULL, confirmed_at INTEGER,
+        PRIMARY KEY (date, prayer_name)
+      )''');
+    }
+    if (from < 4 && to >= 4) {
+      await db.execute(
+        'ALTER TABLE prayer_schedule ADD COLUMN sunrise_time INTEGER',
+      );
     }
   }
 
@@ -194,8 +212,9 @@ class DatabaseHelper {
 
   /// Saves complete days and their instances atomically, retaining existing state.
   Future<void> saveCalculatedSchedules(
-    Map<String, Map<PrayerName, DateTime>> days,
-  ) async {
+    Map<String, Map<PrayerName, DateTime>> days, {
+    Map<String, DateTime> sunrises = const {},
+  }) async {
     for (final day in days.entries) {
       _validateDate(day.key);
       if (day.value.length != PrayerName.values.length ||
@@ -215,6 +234,15 @@ class DatabaseHelper {
           );
         }
         await _createInstances(txn, day.key);
+        final sunrise = sunrises[day.key];
+        if (sunrise != null) {
+          await txn.update(
+            scheduleTable,
+            {'sunrise_time': _timestamp(sunrise)},
+            where: 'date = ? AND prayer_name = ?',
+            whereArgs: [day.key, PrayerName.fajr.storedValue],
+          );
+        }
       }
     });
   }

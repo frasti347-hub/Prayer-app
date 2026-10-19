@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../theme/prayer_theme.dart';
 import '../widgets/auth_components.dart';
 import 'login_screen.dart';
 import 'signup_screen.dart';
+import 'alarm_test_screen.dart';
 
 class IntroScreen extends StatelessWidget {
   const IntroScreen({super.key});
@@ -40,6 +42,13 @@ class IntroScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 12),
+      if (kDebugMode)
+        TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AlarmTestScreen()),
+          ),
+          child: const Text('Alarm test tools'),
+        ),
       OutlinedButton(
         onPressed: () => Navigator.push(
           context,
