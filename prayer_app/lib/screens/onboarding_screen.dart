@@ -65,14 +65,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ][widget.page],
             ),
             const SizedBox(height: 16),
-            PrayerEyebrow(
-              [
-                'A daily intention',
-                'A gentle nudge',
-                'Always with you',
-              ][widget.page],
-            ),
-            const SizedBox(height: 16),
             _OnboardingCopy(page: widget.page),
             const SizedBox(height: 32),
           ],
@@ -122,16 +114,6 @@ class _OnboardingCopy extends StatelessWidget {
           'This can be your persistent reminder right in your pocket',
         ][page],
         style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      const SizedBox(height: 16),
-      Text(
-        [
-          'Give each prayer its place in your daily rhythm.',
-          'Let your prayer times bring a little intention back to your day.',
-          'Keep your prayer times and your journey together, wherever you go.',
-        ][page],
-        style: Theme.of(context).textTheme.bodyLarge
-            ?.copyWith(color: PrayerColors.secondary),
       ),
     ],
   );

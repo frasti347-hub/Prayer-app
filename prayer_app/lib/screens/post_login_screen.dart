@@ -202,11 +202,6 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const PrayerEyebrow(
-                                        'Your daily rhythm',
-                                        color: PrayerColors.secondary,
-                                      ),
-                                      const SizedBox(height: 8),
                                       Text(
                                         '${_controller.today.where((p) => p.status == PrayerStatus.confirmed).length} of 5 prayers completed',
                                         style: const TextStyle(
@@ -270,8 +265,6 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                         "Today's prayers",
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      const SizedBox(height: 6),
-                      const Text('Make space for what matters.'),
                       const SizedBox(height: 18),
                       for (final prayer in _controller.today) ...[
                         _PrayerRow(

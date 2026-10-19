@@ -43,10 +43,17 @@ class HeatmapController extends ChangeNotifier {
         counts[prayer] = _allMissedCounts![prayer] ?? 0;
       }
     } else {
-      for (final record in _records.values) {
-        if (record.bucket == ResponseBucket.red) {
-          counts[record.prayer] = counts[record.prayer]! + 1;
-        }
+      return loadedMissedCounts;
+    }
+    return Map.unmodifiable(counts);
+  }
+
+  /// Counts only the days currently loaded in the history grid.
+  Map<PrayerName, int> get loadedMissedCounts {
+    final counts = {for (final prayer in PrayerName.values) prayer: 0};
+    for (final record in _records.values) {
+      if (record.bucket == ResponseBucket.red) {
+        counts[record.prayer] = counts[record.prayer]! + 1;
       }
     }
     return Map.unmodifiable(counts);

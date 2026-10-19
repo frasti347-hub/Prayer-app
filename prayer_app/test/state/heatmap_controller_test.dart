@@ -86,10 +86,14 @@ void main() {
         loadMissedCounts: () async => {PrayerName.fajr: 12, PrayerName.isha: 4},
       );
       await controller.refresh();
+      expect(controller.loadedMissedCounts[PrayerName.fajr], 1);
+      expect(controller.loadedMissedCounts[PrayerName.isha], 0);
       await controller.loadOlder();
       expect(controller.missedCounts[PrayerName.fajr], 12);
       expect(controller.missedCounts[PrayerName.isha], 4);
       expect(controller.missedCounts[PrayerName.asr], 0);
+      expect(controller.loadedMissedCounts[PrayerName.fajr], 2);
+      expect(controller.loadedMissedCounts[PrayerName.isha], 0);
       controller.dispose();
     },
   );

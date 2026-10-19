@@ -29,10 +29,6 @@ class IntroScreen extends StatelessWidget {
         style: Theme.of(context).textTheme.headlineLarge,
       ),
       const Expanded(child: IllustrationSpace()),
-      const Text(
-        'Build a little more intention into every day.',
-        textAlign: TextAlign.center,
-      ),
       const SizedBox(height: 24),
       PrimaryAction(
         label: 'Sign up',
@@ -55,28 +51,6 @@ class IntroScreen extends StatelessWidget {
           MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
         ),
         child: const Text('Log in'),
-      ),
-      const SizedBox(height: 26),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 4,
-            height: 4,
-            decoration: const BoxDecoration(
-              color: PrayerColors.gold,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Flexible(
-            child: Text(
-              'Small steps. Steady faith.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ],
       ),
       const SizedBox(height: 8),
     ],
