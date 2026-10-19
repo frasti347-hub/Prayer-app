@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/database_helper.dart';
+import 'package:prayer_app/data/prayer_alarm.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/data/prayer_calculation_settings.dart';
 import 'package:prayer_app/data/prayer_values.dart';
@@ -21,6 +22,24 @@ class PausedScheduleService extends PrayerScheduleService {
     bool updateLocation = false,
     bool requestPermission = false,
   }) => result;
+}
+
+class PausedInstanceReadDatabase extends DatabaseHelper {
+  PausedInstanceReadDatabase()
+    : super(factory: databaseFactoryFfi, path: inMemoryDatabasePath);
+
+  final captured = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<List<Map<String, Object?>>> getPrayerInstances(String date) async {
+    final rows = await super.getPrayerInstances(date);
+    if (date == '2026-10-08' && !captured.isCompleted) {
+      captured.complete();
+      await release.future;
+    }
+    return rows;
+  }
 }
 
 void main() {
@@ -98,10 +117,10 @@ void main() {
       await controller.refresh();
       expect(controller.loadError, isNull);
       expect(controller.today.map((p) => p.name), PrayerName.values);
-      expect(controller.nextPrayer!.name, PrayerName.maghrib);
+      expect(controller.nextPrayer!.name, PrayerName.asr);
       expect(
-        controller.nextPrayer!.effectiveTime,
-        DateTime(2026, 10, 8, 18, 3),
+        controller.nextPrayer!.displayedAlarmTime,
+        DateTime(2026, 10, 8, 17, 20),
       );
       expect(
         controller.today[2].displayedAlarmTime,
@@ -111,6 +130,281 @@ void main() {
       expect(controller.today[1].bucketAt(now), ResponseBucket.red);
       expect(controller.today[2].bucketAt(now), isNull);
       expect(controller.today[3].bucketAt(now), isNull);
+    },
+  );
+
+  test(
+    'processed rows display current offsets without rewriting saved outcomes',
+    () async {
+      await seed();
+      await database.upsertPrayerSchedule(
+        date: '2026-10-08',
+        prayer: PrayerName.fajr,
+        calculatedTime: DateTime(2026, 10, 8, 5, 16),
+      );
+      final db = await database.database;
+      for (final (prayer, status, bucket) in [
+        ('Fajr', 'missed', 'red'),
+        ('Dhuhr', 'confirmed', 'bright_green'),
+      ]) {
+        await db.update(
+          DatabaseHelper.instancesTable,
+          {'status': status, 'response_bucket': bucket, 'next_alarm_at': null},
+          where: 'prayer_name = ?',
+          whereArgs: [prayer],
+        );
+      }
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {
+          'fire_count': 2,
+          'next_alarm_at': DateTime(2026, 10, 8, 17, 20).millisecondsSinceEpoch,
+        },
+        where: 'prayer_name = ?',
+        whereArgs: ['Asr'],
+      );
+      var offset = 4;
+      controller.dispose();
+      controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: () async => [
+          PrayerAlarmConfig(prayer: PrayerName.fajr, offset: offset),
+          const PrayerAlarmConfig(prayer: PrayerName.dhuhr, offset: -15),
+          const PrayerAlarmConfig(prayer: PrayerName.asr, offset: 23),
+        ],
+      );
+      final schedules = await database.getPrayerSchedule('2026-10-08');
+      final instances = await database.getPrayerInstances('2026-10-08');
+      await controller.refresh();
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 20),
+      );
+      expect(
+        controller.today[1].displayedAlarmTime,
+        DateTime(2026, 10, 8, 13, 45),
+      );
+      expect(controller.today.first.status, PrayerStatus.missed);
+      expect(controller.today[1].status, PrayerStatus.confirmed);
+      expect(
+        controller.today[2].displayedAlarmTime,
+        DateTime(2026, 10, 8, 17, 20),
+      );
+      expect(controller.today.first.nextAlarmAt, isNull);
+      expect(controller.today.first.bucketAt(now), ResponseBucket.red);
+      expect(controller.today[1].bucketAt(now), ResponseBucket.brightGreen);
+      offset = 7;
+      await controller.refresh();
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 23),
+      );
+      offset = 0;
+      await controller.refresh();
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 16),
+      );
+      expect(await database.getPrayerSchedule('2026-10-08'), schedules);
+      expect(await database.getPrayerInstances('2026-10-08'), instances);
+    },
+  );
+
+  test(
+    'configured display times respect sunrise and next-prayer limits',
+    () async {
+      await seed();
+      await database.upsertPrayerSchedule(
+        date: '2026-10-08',
+        prayer: PrayerName.isha,
+        calculatedTime: DateTime(2026, 10, 8, 23, 50),
+      );
+      await database.upsertPrayerSchedule(
+        date: '2026-10-09',
+        prayer: PrayerName.fajr,
+        calculatedTime: DateTime(2026, 10, 9, 0, 20),
+      );
+      final db = await database.database;
+      await db.update(
+        DatabaseHelper.scheduleTable,
+        {'sunrise_time': DateTime(2026, 10, 8, 6).millisecondsSinceEpoch},
+        where: 'date = ? AND prayer_name = ?',
+        whereArgs: ['2026-10-08', 'Fajr'],
+      );
+      await db.update(DatabaseHelper.instancesTable, {
+        'status': 'missed',
+        'next_alarm_at': null,
+      });
+      controller.dispose();
+      controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: () async => [
+          for (final prayer in [
+            PrayerName.fajr,
+            PrayerName.dhuhr,
+            PrayerName.isha,
+          ])
+            PrayerAlarmConfig(prayer: prayer, offset: 120),
+        ],
+      );
+      await controller.refresh();
+      expect(
+        controller.today[0].displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 59),
+      );
+      expect(
+        controller.today[1].displayedAlarmTime,
+        DateTime(2026, 10, 8, 15, 59),
+      );
+      expect(
+        controller.today[4].displayedAlarmTime,
+        DateTime(2026, 10, 9, 0, 19),
+      );
+      expect(controller.nextPrayer!.name, PrayerName.fajr);
+    },
+  );
+
+  test(
+    'a preferences read error preserves rows and the last saved offsets',
+    () async {
+      await seed();
+      final db = await database.database;
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {'status': 'missed', 'next_alarm_at': null},
+        where: 'prayer_name = ?',
+        whereArgs: ['Fajr'],
+      );
+      var fail = false;
+      controller.dispose();
+      controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: () async {
+          if (fail) throw StateError('preferences unavailable');
+          return [const PrayerAlarmConfig(prayer: PrayerName.fajr, offset: 4)];
+        },
+      );
+      await controller.refresh();
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 4),
+      );
+      fail = true;
+      await controller.refresh();
+      expect(controller.loadError, isA<StateError>());
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 4),
+      );
+      expect(controller.today, hasLength(5));
+      fail = false;
+      await controller.refresh();
+      expect(controller.loadError, isNull);
+    },
+  );
+
+  test('Fajr remains next until its adjusted 5:20 alarm time', () async {
+    await seed();
+    final db = await database.database;
+    await db.update(
+      DatabaseHelper.instancesTable,
+      {'next_alarm_at': DateTime(2026, 10, 8, 5, 20).millisecondsSinceEpoch},
+      where: 'prayer_name = ?',
+      whereArgs: ['Fajr'],
+    );
+    now = DateTime(2026, 10, 8, 5, 18);
+    await controller.refresh();
+    expect(controller.nextPrayer!.name, PrayerName.fajr);
+    expect(
+      controller.nextPrayer!.displayedAlarmTime,
+      DateTime(2026, 10, 8, 5, 20),
+    );
+    now = DateTime(2026, 10, 8, 5, 20, 1);
+    controller.tick();
+    expect(controller.nextPrayer!.name, PrayerName.dhuhr);
+  });
+
+  test('next prayer ordering follows positive and negative offsets', () async {
+    await seed();
+    final db = await database.database;
+    for (final (prayer, time) in [
+      ('Dhuhr', DateTime(2026, 10, 8, 16)),
+      ('Asr', DateTime(2026, 10, 8, 14)),
+    ]) {
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {'next_alarm_at': time.millisecondsSinceEpoch},
+        where: 'prayer_name = ?',
+        whereArgs: [prayer],
+      );
+    }
+    now = DateTime(2026, 10, 8, 13, 50);
+    await controller.refresh();
+    expect(controller.nextPrayer!.name, PrayerName.asr);
+    now = DateTime(2026, 10, 8, 14, 1);
+    controller.tick();
+    expect(controller.nextPrayer!.name, PrayerName.dhuhr);
+  });
+
+  test(
+    'refresh during an active read reloads the latest saved alarm',
+    () async {
+      controller.dispose();
+      await database.close();
+      final paused = PausedInstanceReadDatabase();
+      database = paused;
+      now = DateTime(2026, 10, 8, 4);
+      controller = HomeController(database: database, clock: () => now);
+      await seed();
+      final initial = controller.refresh();
+      await paused.captured.future;
+      final db = await database.database;
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {'next_alarm_at': DateTime(2026, 10, 8, 5, 20).millisecondsSinceEpoch},
+        where: 'prayer_name = ?',
+        whereArgs: ['Fajr'],
+      );
+      final requested = controller.refresh();
+      paused.release.complete();
+      await Future.wait([initial, requested]);
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 20),
+      );
+    },
+  );
+
+  test(
+    'a previous-day Isha alarm stays next after midnight and restart',
+    () async {
+      await seed();
+      final db = await database.database;
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {'next_alarm_at': DateTime(2026, 10, 9, 0, 10).millisecondsSinceEpoch},
+        where: 'prayer_name = ?',
+        whereArgs: ['Isha'],
+      );
+      now = DateTime(2026, 10, 8, 23, 55);
+      await controller.refresh();
+      expect(controller.nextPrayer!.name, PrayerName.isha);
+      now = DateTime(2026, 10, 9, 0, 1);
+      controller.tick();
+      expect(controller.nextPrayer!.name, PrayerName.isha);
+      expect(controller.today.first.effectiveTime, DateTime(2026, 10, 9, 5));
+      controller.dispose();
+      controller = HomeController(database: database, clock: () => now);
+      await controller.refresh();
+      expect(controller.nextPrayer!.name, PrayerName.isha);
+      expect(controller.today.first.effectiveTime, DateTime(2026, 10, 9, 5));
+      expect(controller.today.last.effectiveTime, isNull);
+      now = DateTime(2026, 10, 9, 0, 10, 1);
+      controller.tick();
+      expect(controller.nextPrayer!.name, PrayerName.fajr);
     },
   );
 

@@ -132,48 +132,12 @@ class _AlarmSettingsState extends State<AlarmSettings>
             contentPadding: EdgeInsets.zero,
             title: const Text('Manage prayer alarms'),
             subtitle: const Text(
-              'Upcoming alarms, timing, snooze and ringtone for each namaz',
+              'Upcoming alarms, timing and ringtone for each namaz',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const AlarmsScreen()),
             ),
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            isExpanded: true,
-            key: ValueKey('snooze-${status?.snooze}'),
-            initialValue: status?.snooze ?? 10,
-            decoration: const InputDecoration(
-              labelText: 'Default snooze',
-              helperText: 'For prayers without their own saved setting.',
-            ),
-            items: [
-              for (final minutes in [5, 10, 15, 20, 30, 40, 60])
-                DropdownMenuItem(
-                  value: minutes,
-                  child: Text(
-                    '$minutes minutes',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-            onChanged: status == null
-                ? null
-                : (minutes) async {
-                    if (minutes == null) return;
-                    try {
-                      await PrayerAlarmService.instance.setSnooze(minutes);
-                      await _refresh();
-                    } catch (_) {
-                      if (mounted) {
-                        setState(
-                          () => _error = 'Could not save snooze duration. Please try again.',
-                        );
-                      }
-                    }
-                  },
           ),
         ],
       ),

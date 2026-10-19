@@ -14,6 +14,7 @@ import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/history_upload_notice.dart';
 import '../services/prayer_alarm_service.dart';
+import '../services/app_route_observer.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -39,10 +40,11 @@ class PostLoginScreen extends StatefulWidget {
 }
 
 class _PostLoginScreenState extends State<PostLoginScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   late final HomeController _controller;
   Timer? _refreshTimer;
   Timer? _clockTimer;
+  ModalRoute<dynamic>? _route;
 
   void _openGrid() {
     final openGrid = widget.onOpenGrid;
@@ -64,22 +66,17 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     }
     final navigator = Navigator.of(context);
     final homeRoute = ModalRoute.of(context)!;
-    navigator
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => SettingsScreen(
-              onOpenHome: () =>
-                  navigator.popUntil((route) => route == homeRoute),
-              onOpenGrid: () {
-                navigator.popUntil((route) => route == homeRoute);
-                _openGrid();
-              },
-            ),
-          ),
-        )
-        .then((_) {
-          if (mounted) unawaited(_controller.refresh(updateLocation: true));
-        });
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          onOpenHome: () => navigator.popUntil((route) => route == homeRoute),
+          onOpenGrid: () {
+            navigator.popUntil((route) => route == homeRoute);
+            _openGrid();
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -87,7 +84,10 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     super.initState();
     _controller =
         widget.controller ??
-        HomeController(scheduleService: PrayerScheduleService.instance);
+        HomeController(
+          scheduleService: PrayerScheduleService.instance,
+          loadAlarmPreferences: PrayerAlarmService.instance.preferences,
+        );
     WidgetsBinding.instance.addObserver(this);
     unawaited(_controller.refresh(updateLocation: true));
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -96,6 +96,21 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _controller.tick();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == _route) return;
+    appRouteObserver.unsubscribe(this);
+    _route = route;
+    if (route != null) appRouteObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    if (mounted) unawaited(_controller.refresh());
   }
 
   @override
@@ -111,6 +126,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     _refreshTimer?.cancel();
     _clockTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    appRouteObserver.unsubscribe(this);
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
@@ -315,9 +331,9 @@ String _status(HomePrayer prayer, DateTime now) => switch (prayer.status) {
   PrayerStatus.missed => 'Missed',
   PrayerStatus.firing => 'Time to pray',
   PrayerStatus.pending =>
-    prayer.effectiveTime == null
+    prayer.displayedAlarmTime == null
         ? 'Time not set'
-        : prayer.effectiveTime!.isBefore(now)
+        : prayer.displayedAlarmTime!.isBefore(now)
         ? 'Not recorded'
         : 'Scheduled',
 };

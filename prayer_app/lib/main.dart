@@ -15,6 +15,7 @@ import 'theme/prayer_theme.dart';
 import 'data/database_helper.dart';
 import 'services/alarm_background.dart';
 import 'services/app_clock.dart';
+import 'services/app_route_observer.dart';
 import 'services/prayer_alarm_service.dart';
 import 'services/prayer_schedule_service.dart';
 
@@ -151,6 +152,7 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigator,
+      navigatorObservers: [appRouteObserver],
       scaffoldMessengerKey: _messenger,
       title: 'Prayer',
       debugShowCheckedModeBanner: false,

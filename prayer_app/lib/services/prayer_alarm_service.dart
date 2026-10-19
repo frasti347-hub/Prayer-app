@@ -12,7 +12,6 @@ class AlarmDeliveryStatus {
     this.exact = false,
     this.notifications = false,
     this.fullScreen = false,
-    this.snooze = 10,
     this.scheduled = 0,
     this.error,
   });
@@ -21,12 +20,11 @@ class AlarmDeliveryStatus {
         exact: map['exact'] == true,
         notifications: map['notifications'] == true,
         fullScreen: map['fullScreen'] == true,
-        snooze: (map['snooze'] as num?)?.toInt() ?? 10,
         scheduled: (map['scheduled'] as num?)?.toInt() ?? 0,
         error: map['error'] as String?,
       );
   final bool exact, notifications, fullScreen;
-  final int snooze, scheduled;
+  final int scheduled;
   final String? error;
   bool get ready => exact && notifications && error == null;
 }
@@ -66,11 +64,19 @@ class PrayerAlarmService {
     if (supported) await channel.invokeMethod<void>('requestNotifications');
   }
 
-  Future<void> setSnooze(int minutes) async {
-    if (minutes < 1 || minutes > 120) throw ArgumentError.value(minutes);
-    if (supported) {
-      await channel.invokeMethod<void>('setSnooze', {'minutes': minutes});
+  Future<List<PrayerAlarmConfig>> preferences() async {
+    if (!supported) {
+      return [
+        for (final prayer in PrayerName.values)
+          PrayerAlarmConfig(prayer: prayer),
+      ];
     }
+    final rows =
+        await channel.invokeListMethod<Object?>('prayerAlarmPreferences') ?? [];
+    return [
+      for (final row in rows)
+        PrayerAlarmConfig.fromMap(Map<Object?, Object?>.from(row as Map)),
+    ];
   }
 
   Future<AlarmOverview> overview() async => supported
@@ -85,8 +91,10 @@ class PrayerAlarmService {
         );
 
   Future<void> savePrayerAlarm(PrayerAlarmConfig value) async {
-    if (value.offset.abs() > 120 || value.snooze < 1 || value.snooze > 120) {
-      throw ArgumentError('Choose a duration between 1 and 120 minutes.');
+    if (value.offset.abs() > maxAlarmOffsetMinutes) {
+      throw ArgumentError(
+        'Choose an alarm time within 2 hours of prayer time.',
+      );
     }
     if (supported) {
       final ids =

@@ -12,6 +12,7 @@ import '../services/prayer_schedule_service.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/prayer_navigation_bar.dart';
+import '../widgets/alarm_time_picker.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -138,6 +139,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
           config: config,
           next: _next(config.prayer),
           formatTime: _time,
+          toLocal: _local,
           save: widget.save ?? PrayerAlarmService.instance.savePrayerAlarm,
         ),
       ),
@@ -199,7 +201,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Ring times follow your prayer schedule every day. Tap a namaz to change its timing, snooze or sound.',
+                  'Ring times follow your prayer schedule every day. Tap a namaz to change its timing or sound.',
                 ),
                 if (_location != null)
                   Padding(
@@ -267,7 +269,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                           queued[i].followup
                               ? 'After your prayer confirmation'
                               : queued[i].snoozed
-                              ? 'Snoozed alarm'
+                              ? 'Chosen reminder time'
                               : queued[i].adjusted
                               ? 'Adjusted to stay before the prayer window ends'
                               : 'Prayer at ${_time(queued[i].prayerTime)}',
@@ -310,11 +312,11 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '${!config.enabled
+                    !config.enabled
                         ? 'Off'
                         : next == null
                         ? 'No upcoming time'
-                        : _nextLabel(next)}\n${config.timingLabel} · ${config.snooze} min snooze',
+                        : _nextLabel(next),
                   ),
                 ),
                 onTap: enabled ? () => _edit(config) : null,
@@ -358,51 +360,67 @@ class PrayerAlarmEditor extends StatefulWidget {
     required this.save,
     this.next,
     required this.formatTime,
+    this.toLocal,
     super.key,
   });
   final PrayerAlarmConfig config;
   final UpcomingPrayerAlarm? next;
   final String Function(DateTime) formatTime;
+  final DateTime Function(DateTime)? toLocal;
   final Future<void> Function(PrayerAlarmConfig) save;
   @override
   State<PrayerAlarmEditor> createState() => _PrayerAlarmEditorState();
 }
 
 class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
-  final _form = GlobalKey<FormState>();
   late PrayerAlarmConfig _value = widget.config;
-  late int _direction = _value.offset.sign;
-  late final _minutes = TextEditingController(
-    text: '${_value.offset == 0 ? 10 : _value.offset.abs()}',
-  );
   bool _busy = false;
   String? _error;
-  @override
-  void dispose() {
-    _minutes.dispose();
-    super.dispose();
+
+  Future<void> _changeTime() async {
+    final next = widget.next;
+    if (next == null) return;
+    final prayerTime =
+        widget.toLocal?.call(next.prayerTime) ?? next.prayerTime.toLocal();
+    final alarmTime = prayerTime.add(Duration(minutes: _value.offset));
+    final offset = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .9,
+      ),
+      builder: (_) => AlarmTimePicker(
+        prayerTime: prayerTime,
+        initialOffset: _value.offset,
+        initialTime: TimeOfDay.fromDateTime(alarmTime),
+      ),
+    );
+    if (offset != null && mounted) {
+      setState(() {
+        _value = _value.copyWith(offset: offset);
+        _error = null;
+      });
+    }
   }
 
-  int get _offset => _direction * (int.tryParse(_minutes.text) ?? 0);
   String get _preview {
     final next = widget.next;
     if (next == null) {
       return 'A preview will appear after your prayer location is set.';
     }
-    final requested = next.prayerTime.add(Duration(minutes: _offset));
+    final requested = next.prayerTime.add(Duration(minutes: _value.offset));
     final limit = next.end?.subtract(const Duration(minutes: 1));
     final due = limit != null && requested.isAfter(limit) ? limit : requested;
-    return 'Prayer at ${widget.formatTime(next.prayerTime)}\nAlarm at ${widget.formatTime(due)}${next.sunrise == null ? '' : '\nSunrise at ${widget.formatTime(next.sunrise!)}'}${due != requested ? '\nThis delay reaches the end of the window. The alarm will ring one minute before it ends.' : ''}${next.snoozed ? '\nThe current snooze keeps its saved ring time. These timing changes apply to alarms that have not rung yet.' : ''}';
+    return 'Prayer at ${widget.formatTime(next.prayerTime)}\nAlarm at ${widget.formatTime(due)}${next.sunrise == null ? '' : '\nSunrise at ${widget.formatTime(next.sunrise!)}'}${due != requested ? '\nThis delay reaches the end of the window. The alarm will ring one minute before it ends.' : ''}${next.snoozed ? '\nThe current reminder keeps its chosen time. These timing changes apply to alarms that have not rung yet.' : ''}';
   }
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final value = _value.copyWith(offset: _offset);
+      final value = _value;
       await widget.save(value);
       if (mounted) Navigator.of(context).pop(value);
     } on PlatformException catch (error) {
@@ -426,154 +444,83 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
     appBar: AppBar(title: Text('${_value.prayer.storedValue} alarm')),
     body: SafeArea(
       child: PrayerContent(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Alarm enabled'),
-                value: _value.enabled,
-                onChanged: _busy
-                    ? null
-                    : (v) =>
-                          setState(() => _value = _value.copyWith(enabled: v)),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Alarm enabled'),
+              value: _value.enabled,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() => _value = _value.copyWith(enabled: v)),
+            ),
+            const SizedBox(height: 24),
+            Text('When to ring', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              'Choose an alarm time. It follows changes to your prayer time automatically.',
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _busy || widget.next == null ? null : _changeTime,
+              icon: const Icon(Icons.schedule_outlined),
+              label: const Text('Change alarm time'),
+            ),
+            const SizedBox(height: 8),
+            Text(_value.timingLabel),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: PrayerColors.surface,
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(height: 24),
-              Text(
-                'When to ring',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Choose minutes before or after prayer time. This difference stays the same when prayer times change.',
-              ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<int>(
-                initialValue: _direction,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Ring time'),
-                items: const [
-                  DropdownMenuItem(value: 0, child: Text('At prayer time')),
-                  DropdownMenuItem(
-                    value: -1,
-                    child: Text('Before prayer time'),
-                  ),
-                  DropdownMenuItem(value: 1, child: Text('After prayer time')),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(() => _direction = v!),
-              ),
-              if (_direction != 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: TextFormField(
-                    controller: _minutes,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(3),
-                    ],
-                    decoration: const InputDecoration(
-                      labelText: 'Minutes',
-                      helperText: '1 to 120 minutes',
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    validator: (v) =>
-                        _direction == 0 ||
-                            ((int.tryParse(v ?? '') ?? 0) >= 1 &&
-                                (int.tryParse(v ?? '') ?? 999) <= 120)
-                        ? null
-                        : 'Enter 1 to 120 minutes.',
-                  ),
+              child: Text(_preview),
+            ),
+            if (_value.prayer == PrayerName.fajr)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Fajr alarms and reminders stay before sunrise. Longer delays adjust as the window changes.',
                 ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: PrayerColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(_preview),
               ),
-              if (_value.prayer == PrayerName.fajr)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Text(
-                    'Fajr delays and snoozes stay before sunrise. Longer delays adjust as the window changes.',
-                  ),
-                ),
-              const SizedBox(height: 28),
-              DropdownButtonFormField<int>(
-                initialValue: _value.snooze,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Snooze duration'),
-                items:
-                    ({
-                          1,
-                          5,
-                          10,
-                          15,
-                          20,
-                          30,
-                          40,
-                          60,
-                          90,
-                          120,
-                          _value.snooze,
-                        }.toList()..sort())
-                        .map(
-                          (v) => DropdownMenuItem(
-                            value: v,
-                            child: Text('$v minutes'),
-                          ),
-                        )
-                        .toList(),
-                onChanged: _busy
-                    ? null
-                    : (v) =>
-                          setState(() => _value = _value.copyWith(snooze: v)),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ringtone'),
-                subtitle: Text(_value.ringtoneName),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _busy
-                    ? null
-                    : () async {
-                        final sound = await Navigator.of(context)
-                            .push<AlarmRingtone>(
-                              MaterialPageRoute(
-                                builder: (_) => AlarmRingtoneScreen(
-                                  selected: _value.ringtone,
-                                ),
+            const SizedBox(height: 28),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ringtone'),
+              subtitle: Text(_value.ringtoneName),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _busy
+                  ? null
+                  : () async {
+                      final sound = await Navigator.of(context)
+                          .push<AlarmRingtone>(
+                            MaterialPageRoute(
+                              builder: (_) => AlarmRingtoneScreen(
+                                selected: _value.ringtone,
                               ),
-                            );
-                        if (mounted && sound != null) {
-                          setState(
-                            () => _value = _value.copyWith(
-                              ringtone: sound.uri,
-                              ringtoneName: sound.name,
                             ),
                           );
-                        }
-                      },
+                      if (mounted && sound != null) {
+                        setState(
+                          () => _value = _value.copyWith(
+                            ringtone: sound.uri,
+                            ringtoneName: sound.name,
+                          ),
+                        );
+                      }
+                    },
+            ),
+            if (_value.offset < 0)
+              const Text(
+                'This is an early reminder. The prayer itself still starts at its scheduled time.',
               ),
-              if (_direction < 0)
-                const Text(
-                  'This is an early reminder. The prayer itself still starts at its scheduled time.',
-                ),
-              if (!_value.enabled)
-                const Text(
-                  'This alarm is off. Your settings will be kept for when you turn it on.',
-                ),
-            ],
-          ),
+            if (!_value.enabled)
+              const Text(
+                'This alarm is off. Your settings will be kept for when you turn it on.',
+              ),
+          ],
         ),
       ),
     ),

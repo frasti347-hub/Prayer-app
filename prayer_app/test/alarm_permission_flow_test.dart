@@ -19,7 +19,6 @@ void main() {
       'exact': false,
       'fullScreen': false,
       'scheduled': 5,
-      'snooze': 10,
     };
     opened.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -65,6 +64,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Allow notifications'), findsOneWidget);
+      expect(find.text('Default snooze'), findsNothing);
       await tester.tap(find.text('Allow notifications'));
       await tester.pump();
       expect(opened, ['notifications']);
