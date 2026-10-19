@@ -42,6 +42,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     with WidgetsBindingObserver {
   late final HomeController _controller;
   Timer? _refreshTimer;
+  Timer? _clockTimer;
 
   void _openGrid() {
     final openGrid = widget.onOpenGrid;
@@ -92,11 +93,15 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       unawaited(_controller.refresh());
     });
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _controller.tick();
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _controller.tick();
       unawaited(_controller.refresh(updateLocation: true));
     }
   }
@@ -104,6 +109,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _clockTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (widget.controller == null) _controller.dispose();
     super.dispose();

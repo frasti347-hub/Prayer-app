@@ -1,14 +1,80 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/data/prayer_values.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/state/home_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/prayer_sky_hero.dart';
 
 import 'support/home_fixture.dart';
 
+class CachedHomeController extends HomeController {
+  CachedHomeController({required super.clock});
+
+  @override
+  Future<void> refresh({bool updateLocation = false}) async {}
+}
+
 void main() {
+  testWidgets('bundled day, evening and night artwork can all be decoded', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      for (final artwork in HomeArtwork.values) {
+        final data = await rootBundle.load(artwork.asset);
+        final codec = await ui.instantiateImageCodec(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        );
+        final frame = await codec.getNextFrame();
+        expect(frame.image.width, greaterThan(0), reason: artwork.asset);
+        expect(frame.image.height, greaterThan(0), reason: artwork.asset);
+        frame.image.dispose();
+        codec.dispose();
+      }
+    });
+  });
+
+  testWidgets('next prayer advances while schedule refresh is unavailable', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 10, 8, 13, 59, 59);
+    final controller = CachedHomeController(clock: () => now);
+    controller.today = [
+      HomePrayer(
+        name: PrayerName.dhuhr,
+        effectiveTime: DateTime(2026, 10, 8, 14),
+      ),
+      HomePrayer(
+        name: PrayerName.asr,
+        effectiveTime: DateTime(2026, 10, 8, 16),
+      ),
+    ];
+    controller.nextPrayer = controller.today.first;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('next-prayer-name'))).data,
+      'Dhuhr',
+    );
+    now = DateTime(2026, 10, 8, 14, 0, 1);
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('next-prayer-name'))).data,
+      'Asr',
+    );
+    expect(controller.now, now);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('the sun follows clock updates and becomes a moon after sunset', (
     tester,
   ) async {

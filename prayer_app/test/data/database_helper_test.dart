@@ -91,10 +91,15 @@ void main() {
 
   for (final status in ['pending', 'firing', 'confirmed', 'missed']) {
     test(
-      'refresh and override preserve a $status prayer that has rung',
+      'only an explicit calculation change updates a $status prayer that has rung',
       () async {
         await seed();
         await helper.createPrayerInstances(day);
+        await helper.setOverride(
+          day,
+          PrayerName.fajr,
+          fajr.add(const Duration(minutes: 20)),
+        );
         final db = await helper.database;
         // Alarm handlers are a later phase; seed their stored result directly.
         await db.update('prayer_instances', {
@@ -123,9 +128,53 @@ void main() {
         await helper.createPrayerInstances(day);
         expect((await helper.getPrayerInstances(day)).single, before);
         expect((await helper.getPrayerSchedule(day)).single, scheduleBefore);
+        await helper.upsertPrayerSchedule(
+          date: day,
+          prayer: PrayerName.fajr,
+          calculatedTime: fajr.add(const Duration(hours: 2)),
+          forceRecalculation: true,
+        );
+        expect((await helper.getPrayerInstances(day)).single, before);
+        final scheduleAfter = (await helper.getPrayerSchedule(day)).single;
+        expect(scheduleAfter['id'], scheduleBefore['id']);
+        expect(scheduleAfter['override_time'], isNull);
+        expect(
+          scheduleAfter['calculated_time'],
+          fajr.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+        );
+        expect(
+          scheduleAfter['effective_time'],
+          fajr.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+        );
       },
     );
   }
+
+  test('explicit calculation changes replace manual overrides', () async {
+    await seed();
+    await helper.createPrayerInstances(day);
+    expect(
+      await helper.setOverride(
+        day,
+        PrayerName.fajr,
+        fajr.add(const Duration(hours: 1)),
+      ),
+      isTrue,
+    );
+    final recalculated = fajr.add(const Duration(minutes: 5));
+    await helper.upsertPrayerSchedule(
+      date: day,
+      prayer: PrayerName.fajr,
+      calculatedTime: recalculated,
+      forceRecalculation: true,
+    );
+    final schedule = (await helper.getPrayerSchedule(day)).single;
+    expect(schedule['override_time'], isNull);
+    expect(schedule['effective_time'], recalculated.millisecondsSinceEpoch);
+    final instance = (await helper.getPrayerInstances(day)).single;
+    expect(instance['effective_time'], recalculated.millisecondsSinceEpoch);
+    expect(instance['next_alarm_at'], recalculated.millisecondsSinceEpoch);
+  });
 
   test('invalid calendar dates are rejected before writing', () async {
     for (final date in [

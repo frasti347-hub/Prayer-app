@@ -165,19 +165,26 @@ class DatabaseHelper {
     ''');
   }
 
-  /// Saves calculated times while retaining an existing manual override.
-  /// Returns the stable schedule ID, including when an already-fired row is
-  /// left unchanged. This never uses REPLACE, which could delete linked history.
+  /// Routine refreshes preserve custom times and already-processed prayers.
+  /// An explicit calculation change replaces timetable times and overrides,
+  /// while already-fired alarm instances keep their timing and outcome.
   Future<int> upsertPrayerSchedule({
     required String date,
     required PrayerName prayer,
     required DateTime calculatedTime,
+    bool forceRecalculation = false,
   }) async {
     _validateDate(date);
     final calculated = _timestamp(calculatedTime);
     final db = await database;
     return db.transaction(
-      (txn) => _upsertSchedule(txn, date, prayer, calculated),
+      (txn) => _upsertSchedule(
+        txn,
+        date,
+        prayer,
+        calculated,
+        forceRecalculation: forceRecalculation,
+      ),
     );
   }
 
@@ -185,14 +192,17 @@ class DatabaseHelper {
     DatabaseExecutor txn,
     String date,
     PrayerName prayer,
-    int calculated,
-  ) async {
+    int calculated, {
+    bool forceRecalculation = false,
+  }) async {
     final schedule = await _find(txn, scheduleTable, date, prayer);
     final instance = await _find(txn, instancesTable, date, prayer);
-    if (schedule != null && !_canReschedule(instance)) {
+    if (schedule != null && !forceRecalculation && !_canReschedule(instance)) {
       return schedule['id'] as int;
     }
-    final override = schedule?['override_time'] as int?;
+    final override = forceRecalculation
+        ? null
+        : schedule?['override_time'] as int?;
     final effective = override ?? calculated;
     final values = <String, Object?>{
       'date': date,
@@ -214,6 +224,7 @@ class DatabaseHelper {
   Future<void> saveCalculatedSchedules(
     Map<String, Map<PrayerName, DateTime>> days, {
     Map<String, DateTime> sunrises = const {},
+    bool forceRecalculation = false,
   }) async {
     for (final day in days.entries) {
       _validateDate(day.key);
@@ -231,6 +242,7 @@ class DatabaseHelper {
             day.key,
             prayer.key,
             _timestamp(prayer.value),
+            forceRecalculation: forceRecalculation,
           );
         }
         await _createInstances(txn, day.key);

@@ -80,6 +80,7 @@ class PrayerScheduleService {
     DateTime now,
     PrayerCalculationSettings settings, {
     int? daysAhead,
+    bool forceRecalculation = false,
   }) async {
     await beforeScheduleChange?.call();
     final local = settings.atLocation(now);
@@ -94,7 +95,11 @@ class PrayerScheduleService {
         settings,
       ).sunrise.toUtc();
     }
-    await database.saveCalculatedSchedules(days, sunrises: sunrises);
+    await database.saveCalculatedSchedules(
+      days,
+      sunrises: sunrises,
+      forceRecalculation: forceRecalculation,
+    );
     await onSchedulesChanged?.call();
   }
 
@@ -170,8 +175,10 @@ class PrayerScheduleService {
       throw const PrayerLocationException(PrayerLocationProblem.unavailable);
     }
     final updated = settings.withCalculation(method, madhab);
+    final calculationChanged =
+        settings.method != method || settings.madhab != madhab;
     await database.saveCalculationSettings(updated);
-    await buildSchedules(now, updated);
+    await buildSchedules(now, updated, forceRecalculation: calculationChanged);
   });
 
   Future<PrayerCalculationSettings?> retryLocation(DateTime now) =>

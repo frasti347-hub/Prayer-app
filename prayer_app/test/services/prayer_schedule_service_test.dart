@@ -122,43 +122,123 @@ void main() {
     },
   );
 
+  test('calculation changes replace custom times and preserve fired alarm outcomes', () async {
+    await service.refresh(now, updateLocation: true);
+    final override = DateTime.utc(2026, 10, 18, 1);
+    await database.setOverride('2026-10-18', PrayerName.fajr, override);
+    final db = await database.database;
+    await db.update(
+      DatabaseHelper.instancesTable,
+      {'fire_count': 2, 'next_alarm_at': now.millisecondsSinceEpoch + 600000},
+      where: 'date = ? AND prayer_name = ?',
+      whereArgs: ['2026-10-18', 'Asr'],
+    );
+    await db.update(
+      DatabaseHelper.instancesTable,
+      {
+        'status': 'confirmed',
+        'response_bucket': 'bright_green',
+        'confirmed_at': now.millisecondsSinceEpoch,
+        'next_alarm_at': null,
+      },
+      where: 'date = ? AND prayer_name = ?',
+      whereArgs: ['2026-10-18', 'Dhuhr'],
+    );
+    final before = await database.getPrayerInstances('2026-10-18');
+    await service.saveCalculation(
+      PrayerCalculationMethod.egyptian,
+      PrayerMadhab.shafi,
+      now,
+    );
+    final after = await database.getPrayerInstances('2026-10-18');
+    expect(after.map((r) => r['id']), before.map((r) => r['id']));
+    final updatedSettings = (await database.getCalculationSettings())!;
+    final expectedFajr = PrayerScheduleService.calculate(
+      DateTime.utc(2026, 10, 18),
+      updatedSettings,
+    )[PrayerName.fajr]!;
+    expect(after[0]['effective_time'], expectedFajr.millisecondsSinceEpoch);
+    expect(
+      (await database.getPrayerSchedule('2026-10-18'))[0]['override_time'],
+      isNull,
+    );
+    expect(after[1], before[1]);
+    expect(after[2], before[2]);
+    expect(await database.getPrayerInstances('2026-10-19'), hasLength(5));
+    expect(location.requests, hasLength(1));
+  });
+
   test(
-    'refresh is idempotent and preserves overrides, delays and outcomes',
+    'ordinary refresh and unchanged calculation settings retain custom times',
     () async {
       await service.refresh(now, updateLocation: true);
       final override = DateTime.utc(2026, 10, 18, 1);
       await database.setOverride('2026-10-18', PrayerName.fajr, override);
+      final original = (await database.getPrayerSchedule('2026-10-18'))[0];
+      await service.refresh(now);
+      await service.saveCalculation(
+        location.settings.method,
+        location.settings.madhab,
+        now,
+      );
+      expect((await database.getPrayerSchedule('2026-10-18'))[0], original);
+    },
+  );
+
+  test(
+    'switching to Hanafi updates missed Asr time without rewriting its outcome',
+    () async {
+      location.settings = location.settings.withCalculation(
+        PrayerCalculationMethod.karachi,
+        PrayerMadhab.shafi,
+      );
+      await service.refresh(now, updateLocation: true);
       final db = await database.database;
       await db.update(
         DatabaseHelper.instancesTable,
-        {'fire_count': 2, 'next_alarm_at': now.millisecondsSinceEpoch + 600000},
-        where: 'date = ? AND prayer_name = ?',
-        whereArgs: ['2026-10-18', 'Asr'],
-      );
-      await db.update(
-        DatabaseHelper.instancesTable,
         {
-          'status': 'confirmed',
-          'response_bucket': 'bright_green',
-          'confirmed_at': now.millisecondsSinceEpoch,
+          'status': 'missed',
+          'response_bucket': 'red',
+          'fire_count': 0,
           'next_alarm_at': null,
         },
         where: 'date = ? AND prayer_name = ?',
-        whereArgs: ['2026-10-18', 'Dhuhr'],
+        whereArgs: ['2026-10-18', 'Asr'],
       );
-      final before = await database.getPrayerInstances('2026-10-18');
+      final original = (await database.getPrayerInstances('2026-10-18'))[2];
       await service.saveCalculation(
-        PrayerCalculationMethod.egyptian,
-        PrayerMadhab.shafi,
+        PrayerCalculationMethod.karachi,
+        PrayerMadhab.hanafi,
         now,
       );
-      final after = await database.getPrayerInstances('2026-10-18');
-      expect(after.map((r) => r['id']), before.map((r) => r['id']));
-      expect(after[0]['effective_time'], override.millisecondsSinceEpoch);
-      expect(after[1], before[1]);
-      expect(after[2], before[2]);
-      expect(await database.getPrayerInstances('2026-10-19'), hasLength(5));
-      expect(location.requests, hasLength(1));
+      final settings = (await database.getCalculationSettings())!;
+      final expected = PrayerScheduleService.calculate(
+        DateTime.utc(2026, 10, 18),
+        settings,
+      )[PrayerName.asr]!;
+      expect(
+        expected.millisecondsSinceEpoch,
+        greaterThan(original['effective_time'] as int),
+      );
+      final schedule = (await database.getPrayerSchedule('2026-10-18'))[2];
+      expect(schedule['calculated_time'], expected.millisecondsSinceEpoch);
+      expect(schedule['effective_time'], expected.millisecondsSinceEpoch);
+      expect((await database.getPrayerInstances('2026-10-18'))[2], original);
+      final home = HomeController(
+        database: database,
+        scheduleService: service,
+        clock: () => now,
+      );
+      try {
+        await home.refresh();
+        final asr = home.today[PrayerName.asr.index];
+        expect(asr.displayedAlarmTime, settings.atLocation(expected));
+        expect(asr.status, PrayerStatus.missed);
+        expect(asr.responseBucket, ResponseBucket.red);
+        expect(asr.nextAlarmAt, isNull);
+      } finally {
+        home.dispose();
+      }
     },
   );
 
