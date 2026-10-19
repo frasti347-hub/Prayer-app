@@ -34,11 +34,51 @@ void main() {
       expect(row, containsPair('schedule_id', scheduleId));
       expect(row, containsPair('status', 'pending'));
       expect(row, containsPair('fire_count', 0));
+      expect(row, containsPair('delay_count', 0));
       expect(row, containsPair('next_alarm_at', 1789085700000));
       expect(row, containsPair('history_upload_failed', 0));
       expect(row['first_fired_at'], isNull);
       expect(row['confirmed_at'], isNull);
       expect(row['response_bucket'], isNull);
+    },
+  );
+
+  test(
+    'upgrading preserves old reminders and backfills accepted delay counts',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'prayer_upgrade_',
+      );
+      final path = '${directory.path}/old.db';
+      final old = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 4,
+          onCreate: (db, _) async {
+            await db.execute(
+              'CREATE TABLE prayer_instances (id INTEGER PRIMARY KEY, status TEXT, fire_count INTEGER, next_alarm_at INTEGER, follow_up_at INTEGER, response_bucket TEXT)',
+            );
+            await db.execute(
+              "INSERT INTO prayer_instances VALUES (1,'pending',2,123456,NULL,NULL),(2,'firing',3,234567,NULL,NULL),(3,'confirmed',4,NULL,345678,'yellow'),(4,'pending',0,456789,NULL,NULL)",
+            );
+          },
+        ),
+      );
+      await old.close();
+      final upgraded = DatabaseHelper(factory: databaseFactoryFfi, path: path);
+      try {
+        final rows = await (await upgraded.database).query(
+          'prayer_instances',
+          orderBy: 'id',
+        );
+        expect(rows.map((r) => r['delay_count']), [2, 2, 3, 0]);
+        expect(rows.first['next_alarm_at'], 123456);
+        expect(rows[2]['response_bucket'], 'yellow');
+        expect(rows[2]['follow_up_at'], isNull);
+      } finally {
+        await upgraded.close();
+        await directory.delete(recursive: true);
+      }
     },
   );
 

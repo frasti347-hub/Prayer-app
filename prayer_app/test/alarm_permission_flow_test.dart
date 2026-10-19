@@ -89,6 +89,14 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
+      expect(find.text('Allow display over other apps'), findsOneWidget);
+      await tester.tap(find.text('Allow display over other apps'));
+      await tester.pumpAndSettle();
+      expect(opened.last, 'displayOverApps');
+      status['overlay'] = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
       expect(find.textContaining('Reminders ready.'), findsOneWidget);
       expect(find.text('Allow notifications'), findsNothing);
     },

@@ -79,6 +79,38 @@ void main() {
   }
 
   test(
+    'delaying a ringing prayer does not change its configured Home time',
+    () async {
+      await seed();
+      controller.dispose();
+      controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: () async => [
+          const PrayerAlarmConfig(prayer: PrayerName.fajr, offset: 4),
+        ],
+      );
+      await (await database.database).update(
+        DatabaseHelper.instancesTable,
+        {
+          'fire_count': 1,
+          'next_alarm_at': DateTime(2026, 10, 8, 5, 40).millisecondsSinceEpoch,
+        },
+        where: 'prayer_name = ?',
+        whereArgs: ['Fajr'],
+      );
+      now = DateTime(2026, 10, 8, 5, 10);
+      await controller.refresh();
+      expect(
+        controller.today.first.displayedAlarmTime,
+        DateTime(2026, 10, 8, 5, 4),
+      );
+      expect(controller.today.first.nextAlarmAt, DateTime(2026, 10, 8, 5, 40));
+      expect(controller.nextPrayer!.name, PrayerName.dhuhr);
+    },
+  );
+
+  test(
     'reads all five rows, overrides, delayed alarms and local outcomes',
     () async {
       await seed();
@@ -117,14 +149,14 @@ void main() {
       await controller.refresh();
       expect(controller.loadError, isNull);
       expect(controller.today.map((p) => p.name), PrayerName.values);
-      expect(controller.nextPrayer!.name, PrayerName.asr);
+      expect(controller.nextPrayer!.name, PrayerName.maghrib);
       expect(
         controller.nextPrayer!.displayedAlarmTime,
-        DateTime(2026, 10, 8, 17, 20),
+        DateTime(2026, 10, 8, 18, 3),
       );
       expect(
         controller.today[2].displayedAlarmTime,
-        DateTime(2026, 10, 8, 17, 20),
+        DateTime(2026, 10, 8, 16),
       );
       expect(controller.today[0].bucketAt(now), ResponseBucket.brightGreen);
       expect(controller.today[1].bucketAt(now), ResponseBucket.red);
@@ -189,7 +221,7 @@ void main() {
       expect(controller.today[1].status, PrayerStatus.confirmed);
       expect(
         controller.today[2].displayedAlarmTime,
-        DateTime(2026, 10, 8, 17, 20),
+        DateTime(2026, 10, 8, 16, 23),
       );
       expect(controller.today.first.nextAlarmAt, isNull);
       expect(controller.today.first.bucketAt(now), ResponseBucket.red);

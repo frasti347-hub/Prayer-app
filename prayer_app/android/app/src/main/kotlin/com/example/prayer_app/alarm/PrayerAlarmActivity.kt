@@ -13,6 +13,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import android.widget.Toast
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Button
@@ -20,25 +23,37 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.TextClock
-import android.widget.TimePicker
-import java.util.Calendar
+import android.widget.NumberPicker
 import org.json.JSONObject
 
 class PrayerAlarmActivity : Activity() {
     private var id = 0L
+    private var testSession: String? = null
     private var responding = false
     private var reminderDialog: AlertDialog? = null
+    private var reminderError: TextView? = null
+    private var keepAlarmOpen: OnBackInvokedCallback? = null
     private val backgroundColor = Color.rgb(16, 24, 36)
     private val textColor = Color.rgb(246, 243, 236)
     private val gold = Color.rgb(230, 191, 121)
     private val changed = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getLongExtra("responseId", 0) == id && intent.hasExtra("responseError")) {
+                responding = false
+                val message = intent.getStringExtra("responseError") ?: "Could not save your response. Try again."
+                reminderError?.text = message
+                Toast.makeText(this@PrayerAlarmActivity, message, Toast.LENGTH_LONG).show()
+            }
             if (AlarmAudioService.currentId != id) finish()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) {
+            keepAlarmOpen = OnBackInvokedCallback { }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, keepAlarmOpen!!)
+        }
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -50,7 +65,12 @@ class PrayerAlarmActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); showAlarm(intent) }
     override fun onResume() { super.onResume(); if (AlarmAudioService.currentId != id) finish() }
-    override fun onDestroy() { reminderDialog?.dismiss(); unregisterReceiver(changed); super.onDestroy() }
+    @Deprecated("The ringing alarm is completed or delayed, never dismissed with Back")
+    override fun onBackPressed() { }
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33) keepAlarmOpen?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        reminderDialog?.dismiss(); unregisterReceiver(changed); super.onDestroy()
+    }
 
     private fun showAlarm(intent: Intent) {
         reminderDialog?.dismiss()
@@ -60,6 +80,7 @@ class PrayerAlarmActivity : Activity() {
             rows.firstOrNull { it.getLong("id") == id && it.getString("status") == "firing" }
         }
         if (row == null) { finish(); return }
+        testSession = if (id == AlarmRuntime.TEST_ID) row.optString("session") else null
         val scroll = ScrollView(this).apply { setBackgroundColor(backgroundColor); isFillViewport = true }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -73,7 +94,7 @@ class PrayerAlarmActivity : Activity() {
         }
         label("PrayerApp", 20f, gold, 52)
         if (id == AlarmRuntime.TEST_ID) label("Test alarm", 16f, gold, 12)
-        label("Time for ${row.getString("prayer_name")}", 40f, textColor, 20)
+        label(if (row.optBoolean("standalone")) "Test alarm" else "Time for ${row.getString("prayer_name")}", 40f, textColor, 20)
         content.addView(TextClock(this).apply {
             textSize = 24f; setTextColor(textColor); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
@@ -90,8 +111,7 @@ class PrayerAlarmActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
         button("I'm praying", true) { respond(null) }
-        button("Choose when I'll pray", false) { chooseReminder(row) }
-        if (id == AlarmRuntime.TEST_ID) button("Stop test alarm", false) { AlarmRuntime.cancelTest(this); finish() }
+        button("Delay", false) { chooseReminder(row) }
         scroll.addView(content); setContentView(scroll)
         if (intent.getBooleanExtra("chooseReminder", false)) chooseReminder(row)
     }
@@ -99,40 +119,51 @@ class PrayerAlarmActivity : Activity() {
     private fun chooseReminder(row: JSONObject) {
         if (reminderDialog?.isShowing == true) return
         val expectedId = id
-        val clock = Calendar.getInstance()
-        val picker = TimePicker(this).apply {
-            setIs24HourView(true)
-            hour = clock.get(Calendar.HOUR_OF_DAY)
-            minute = clock.get(Calendar.MINUTE)
+        val picker = NumberPicker(this).apply {
+            minValue = 0
+            maxValue = 120
+            displayedValues = Array(121) { minutes ->
+                when (minutes) { 0 -> "Choose minutes"; 1 -> "1 minute"; else -> "$minutes minutes" }
+            }
+            value = 0
+            wrapSelectorWheel = false
+            descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
+            contentDescription = "Delay minutes"
         }
-        var explicitlyChosen = false
-        picker.setOnTimeChangedListener { _, _, _ -> explicitlyChosen = true }
         val error = TextView(this).apply { setTextColor(Color.rgb(245, 156, 156)); textSize = 16f }
+        reminderError = error
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, dp(16), dp(8))
-            addView(picker)
+            addView(picker, LinearLayout.LayoutParams(-1, dp(180)))
             addView(error)
         }
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("When will you pray?")
+            .setTitle("How many minutes to delay?")
             .setView(ScrollView(this).apply { addView(content) })
-            .setPositiveButton("Remind me then", null)
-            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delay alarm", null)
+            .setNegativeButton("Back", null)
+            .setCancelable(false)
             .create()
         reminderDialog = dialog
-        dialog.setOnDismissListener { if (reminderDialog === dialog) reminderDialog = null }
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnDismissListener {
+            if (reminderDialog === dialog) { reminderDialog = null; reminderError = null }
+        }
         dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener {
+                // Return to the ringing screen without responding or stopping playback.
+                if (!responding) dialog.dismiss()
+            }
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 if (responding || AlarmAudioService.currentId != expectedId) return@setOnClickListener
                 picker.clearFocus()
-                val chosen = ReminderChoices.at(System.currentTimeMillis(), picker.hour, picker.minute)
+                val chosen = ReminderChoices.afterMinutes(System.currentTimeMillis(), picker.value)
                 val end = PrayerAlarmPreferences.end(row)
                 when {
-                    !explicitlyChosen -> error.text = "Choose when you will pray."
-                    chosen == null -> error.text = "Choose a future time within the next 2 hours."
-                    end != null && chosen >= end -> error.text = "Choose a time before this prayer's window ends."
-                    else -> { dialog.dismiss(); respond(chosen) }
+                    chosen == null -> error.text = "Choose a delay from 1 to 120 minutes."
+                    end != null && chosen >= end -> error.text = "Choose fewer minutes so the reminder is before this prayer's window ends."
+                    else -> respond(chosen)
                 }
             }
         }
@@ -143,9 +174,10 @@ class PrayerAlarmActivity : Activity() {
         responding = true
         val response = Intent(this, AlarmAudioService::class.java).setAction("respond")
             .putExtra("id", id).putExtra("confirm", remindAt == null)
+            .putExtra("testSession", testSession)
         if (remindAt != null) response.putExtra("remindAt", remindAt)
         startService(response)
-        finish()
+        // Stay visible and keep ringing until the native layer accepts and saves it.
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }

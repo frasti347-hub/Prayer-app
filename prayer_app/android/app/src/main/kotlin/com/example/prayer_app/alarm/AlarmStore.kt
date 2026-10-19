@@ -12,7 +12,7 @@ import org.json.JSONObject
  * Before-unlock responses are journaled there and applied before the next SQLite read.
  * Account IDs, credentials and location are never copied into the projection. */
 object AlarmStore {
-    private val fields = listOf("status", "next_alarm_at", "fire_count", "first_fired_at",
+    private val fields = listOf("status", "next_alarm_at", "fire_count", "delay_count", "first_fired_at",
         "confirmed_at", "response_bucket", "follow_up_at", "effective_time", "history_upload_failed")
     fun storage(context: Context): Context = if (Build.VERSION.SDK_INT >= 24)
         context.createDeviceProtectedStorageContext() else context
@@ -24,7 +24,10 @@ object AlarmStore {
         if (!unlocked(context)) return null
         val file = context.getDatabasePath("prayer_app.db")
         if (!file.exists()) return null
-        return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).also {
+        val database = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
+        // Dart owns upgrades. Journal responses until the upgraded schema is open.
+        if (database.version < 5) { database.close(); return null }
+        return database.also {
             it.rawQuery("PRAGMA busy_timeout=5000", null).use { cursor -> cursor.moveToFirst() }
             it.execSQL("PRAGMA foreign_keys=ON")
         }
@@ -76,6 +79,7 @@ object AlarmStore {
                         rows.add(row)
                     }
                 }
+                rows.forEach { if (!it.has("delay_count")) it.put("delay_count", delays(it)) }
                 val result = action(rows)
                 rows.forEach { update(db, it) }
                 db.setTransactionSuccessful()
@@ -88,6 +92,7 @@ object AlarmStore {
                 db.close()
             }
         }
+        rows.forEach { if (!it.has("delay_count")) it.put("delay_count", delays(it)) }
         val result = action(rows)
         rows.forEach { it.put("dirty", true) }
         writeMirror(context, rows, true)
@@ -95,6 +100,7 @@ object AlarmStore {
     }
 
     private fun update(db: SQLiteDatabase, row: JSONObject) {
+        if (!row.has("delay_count")) row.put("delay_count", delays(row))
         val values = ContentValues()
         for (field in fields) {
             if (row.isNull(field)) values.putNull(field)
@@ -103,6 +109,10 @@ object AlarmStore {
         }
         db.update("prayer_instances", values, "id=?", arrayOf(row.getLong("id").toString()))
     }
+
+    fun delays(row: JSONObject): Int = row.optInt("delay_count",
+        if (row.optString("status") == "pending") row.optInt("fire_count")
+        else maxOf(0, row.optInt("fire_count") - 1))
 
     private fun writeMirror(context: Context, rows: List<JSONObject>, dirty: Boolean) {
         val projection = JSONArray()

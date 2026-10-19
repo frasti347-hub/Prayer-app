@@ -62,14 +62,13 @@ object AlarmRuntime {
                         if (status != "firing" || AlarmAudioService.currentId != id) desired["prayer/$id"] = due
                     }
                 }
-                row.longOrNull("follow_up_at")?.let {
-                    if (config.enabled && now - it <= 5 * 60_000 && !AlarmRules.expired(it, end)) desired["followup/$id"] = it
-                    else row.put("follow_up_at", JSONObject.NULL)
-                }
+                // Confirmation completes the chain, including legacy follow-ups.
+                row.put("follow_up_at", JSONObject.NULL)
             }
         }
         val test = test(context)
-        if (test != null && test.getString("status") == "pending" && isDebug(context))
+        if (test != null && isDebug(context) && (test.getString("status") == "pending" ||
+                (test.getString("status") == "firing" && AlarmAudioService.currentId != TEST_ID)))
             desired["test/-1"] = test.getLong("next_alarm_at")
         val manager = context.getSystemService(AlarmManager::class.java)
         val preferences = AlarmStore.prefs(context)
@@ -121,8 +120,16 @@ object AlarmRuntime {
         if (key.startsWith("test/")) {
             if (!isDebug(context)) return null to uploads
             val row = test(context) ?: return null to uploads
-            if (!AlarmRules.mayFire(row.getString("status"), row.longOrNull("next_alarm_at"), expected, now, null)) return null to uploads
-            row.put("status", "firing").put("fire_count", row.optInt("fire_count") + 1)
+            val recovering = row.getString("status") == "firing" && row.longOrNull("next_alarm_at") == expected &&
+                AlarmAudioService.currentId != TEST_ID
+            if (!recovering && !AlarmRules.mayFire(row.getString("status"), row.longOrNull("next_alarm_at"), expected, now, null)) return null to uploads
+            if (AlarmAudioService.currentId != null && AlarmAudioService.currentId != TEST_ID) {
+                saveTest(context, row.put("status", "cancelled").put("next_alarm_at", JSONObject.NULL))
+                changed(context)
+                return null to uploads
+            }
+            row.put("status", "firing")
+            if (!recovering) row.put("fire_count", row.optInt("fire_count") + 1)
             saveTest(context, row)
             return row to uploads
         }
@@ -132,12 +139,8 @@ object AlarmRuntime {
             if (index < 0) return@change
             val row = rows[index]
             if (!PrayerAlarmPreferences.get(context, row.getString("prayer_name")).enabled) return@change
-            if (key.startsWith("followup/")) {
-                if (row.getString("status") == "confirmed" && row.longOrNull("follow_up_at") == expected && !AlarmRules.expired(now, PrayerAlarmPreferences.end(row))) {
-                    row.put("follow_up_at", JSONObject.NULL)
-                    ringing = JSONObject(row.toString()).put("followup", true)
-                }
-            } else if (AlarmStore.cutoff(rows, index) != null && AlarmRules.mayFire(row.getString("status"), row.longOrNull("next_alarm_at"), expected, now, PrayerAlarmPreferences.end(row))) {
+            if (key.startsWith("followup/")) return@change
+            if (AlarmStore.cutoff(rows, index) != null && AlarmRules.mayFire(row.getString("status"), row.longOrNull("next_alarm_at"), expected, now, PrayerAlarmPreferences.end(row))) {
                 row.put("status", "firing").put("fire_count", row.getInt("fire_count") + 1)
                 if (row.isNull("first_fired_at")) row.put("first_fired_at", now)
                 ringing = JSONObject(row.toString())
@@ -149,7 +152,7 @@ object AlarmRuntime {
     }
 
     @Synchronized
-    fun respond(context: Context, id: Long, remindAt: Long?, requestedAt: Long = System.currentTimeMillis()): List<Long> {
+    fun respond(context: Context, id: Long, remindAt: Long?, requestedAt: Long = System.currentTimeMillis(), testSession: String? = null): List<Long> {
         if (remindAt != null) require(ReminderChoices.valid(requestedAt, remindAt))
         val now = System.currentTimeMillis()
         val uploads = mutableListOf<Long>()
@@ -157,20 +160,35 @@ object AlarmRuntime {
             if (row.getString("status") != "firing") return
             when {
                 AlarmRules.expired(now, cutoff) -> { missed(row); if (id > 0) uploads.add(id) }
-                remindAt != null -> row.put("status", "pending").put("next_alarm_at", minOf(remindAt, cutoff ?: Long.MAX_VALUE))
+                remindAt != null -> {
+                    require(cutoff == null || remindAt < cutoff) { "Choose a time before this prayer's window ends." }
+                    check(canSchedule(context) && canNotify(context)) { "Allow notifications and exact alarms before delaying." }
+                    val key = if (id == TEST_ID) "test/-1" else "prayer/$id"
+                    // Register first: failed scheduling must not silence the current alarm
+                    // or consume a delay. Audio stops only after this response is saved.
+                    context.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(
+                        AlarmManager.RTC_WAKEUP, maxOf(now + 100, remindAt), pending(context, key, remindAt))
+                    val prefs = AlarmStore.prefs(context)
+                    val registered = JSONObject(prefs.getString("registered", "{}"))
+                    check(prefs.edit().putString("registered", registered.put(key, remindAt).toString()).commit())
+                    row.put("delay_count", AlarmStore.delays(row) + 1)
+                        .put("status", "pending").put("next_alarm_at", remindAt)
+                }
                 else -> {
                     row.put("status", "confirmed").put("confirmed_at", now)
-                        .put("response_bucket", AlarmRules.bucket(row.getInt("fire_count")))
+                        .put("response_bucket", AlarmRules.bucket(AlarmStore.delays(row) + 1))
                         .put("next_alarm_at", JSONObject.NULL).put("history_upload_failed", 1)
-                    if (id > 0) { row.put("follow_up_at", now + 20 * 60_000); uploads.add(id) }
+                    row.put("follow_up_at", JSONObject.NULL)
+                    if (id > 0) uploads.add(id)
                 }
             }
         }
         if (id == TEST_ID && isDebug(context)) {
             test(context)?.let { row ->
+                check(testSession == null || row.optString("session") == testSession) { "This test alarm has been restarted." }
                 apply(row, null)
                 saveTest(context, row)
-                if (row.getString("status") == "confirmed")
+                if (row.getString("status") == "confirmed" && !row.optBoolean("standalone"))
                     AlarmStore.writeTest(context, row.getString("date"), row.getString("prayer_name"), row.getString("response_bucket"))
             }
         } else AlarmStore.change(context) { rows ->
@@ -180,7 +198,7 @@ object AlarmRuntime {
                 // Sunrise ends Fajr delivery; history still uses the next prayer's cutoff.
                 if (remindAt != null && AlarmRules.expired(now, PrayerAlarmPreferences.end(row))) {
                     row.put("status", "pending").put("next_alarm_at", JSONObject.NULL)
-                } else if (remindAt != null) apply(row, PrayerAlarmPreferences.end(row)?.minus(1_000))
+                } else if (remindAt != null) apply(row, PrayerAlarmPreferences.end(row))
                 else apply(row, AlarmStore.cutoff(rows, index))
             }
         }
@@ -219,18 +237,85 @@ object AlarmRuntime {
     private fun saveTest(context: Context, row: JSONObject) {
         check(AlarmStore.prefs(context).edit().putString("test", row.toString()).commit())
     }
+    fun debugAlarmStatus(context: Context): Map<String, Any?> {
+        check(isDebug(context))
+        val row = test(context)
+        val registered = JSONObject(AlarmStore.prefs(context).getString("registered", "{}"))
+        return mapOf("status" to (row?.optString("status") ?: "off"),
+            "due" to row?.longOrNull("next_alarm_at"),
+            "active" to (row != null && row.optString("status") in listOf("pending", "firing") && row.optInt("fire_count") > 0),
+            "delays" to (row?.let { AlarmStore.delays(it) } ?: 0),
+            "scheduled" to registered.has("test/-1"),
+            "error" to if (!canNotify(context)) "Allow notifications in Settings to ring test alarms."
+                else if (!canSchedule(context)) "Allow exact alarms in Settings to ring test alarms."
+                else if (Build.VERSION.SDK_INT >= 34 && !context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent())
+                    "Allow full-screen alarms in Settings to show the ringing screen over the lock screen." else null)
+    }
+
+    /** Claims delivery under the same lock as cancellation and replacement. */
+    @Synchronized
+    fun claimTestDelivery(context: Context, delivered: JSONObject): Boolean {
+        if (!isDebug(context)) return false
+        val saved = test(context) ?: return false
+        if (saved.optString("status") != "firing" ||
+            saved.optString("session") != delivered.optString("session") ||
+            saved.longOrNull("next_alarm_at") != delivered.longOrNull("next_alarm_at")) return false
+        if (AlarmAudioService.currentId != null && AlarmAudioService.currentId != TEST_ID) {
+            saveTest(context, saved.put("status", "cancelled").put("next_alarm_at", JSONObject.NULL))
+            changed(context)
+            return false
+        }
+        AlarmAudioService.currentId = TEST_ID
+        return true
+    }
+
+    @Synchronized
+    fun ringDebugAlarm(context: Context) {
+        scheduleDebugAlarm(context, System.currentTimeMillis() + 1_000, openPreview = true, restartTest = true)
+    }
+
+    @Synchronized
+    fun scheduleDebugAlarm(context: Context, at: Long, openPreview: Boolean = false, restartTest: Boolean = false) {
+        check(isDebug(context))
+        val now = System.currentTimeMillis()
+        require(at > now && at - now <= 26 * 3_600_000L) { "Choose a future time within the next day." }
+        check(canSchedule(context) && canNotify(context)) { "Allow notifications and exact alarms in Settings first." }
+        check(AlarmAudioService.currentId == null || AlarmAudioService.currentId == TEST_ID) {
+            "Respond to the active prayer alarm before starting a test alarm."
+        }
+        // Only the explicit debug Ring now command can restart an active test chain.
+        if (!restartTest) checkTestCanBeReplaced(context)
+        AlarmAudioService.stop(context, TEST_ID)
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(at))
+        saveTest(context, JSONObject().put("id", TEST_ID).put("prayer_name", "Fajr").put("date", date)
+            .put("session", java.util.UUID.randomUUID().toString())
+            .put("open_preview", openPreview)
+            .put("standalone", true).put("status", "pending").put("fire_count", 0).put("delay_count", 0).put("next_alarm_at", at))
+        reconcile(context)
+    }
+    @Synchronized
     fun scheduleTest(context: Context, prayer: String, date: String, seconds: Int) {
         check(isDebug(context)); require(prayer in AlarmRules.prayers); require(seconds in 5..60)
         check(AlarmAudioService.currentId == null || AlarmAudioService.currentId == TEST_ID) {
             "An active prayer alarm must be handled before starting a test alarm"
         }
+        checkTestCanBeReplaced(context)
         AlarmAudioService.stop(context, TEST_ID)
         saveTest(context, JSONObject().put("id", TEST_ID).put("prayer_name", prayer).put("date", date)
-            .put("status", "pending").put("fire_count", 0).put("next_alarm_at", System.currentTimeMillis() + seconds * 1000))
+            .put("session", java.util.UUID.randomUUID().toString())
+            .put("status", "pending").put("fire_count", 0).put("delay_count", 0).put("next_alarm_at", System.currentTimeMillis() + seconds * 1000))
         reconcile(context)
     }
+    @Synchronized
     fun cancelTest(context: Context) {
         check(isDebug(context)); AlarmStore.prefs(context).edit().remove("test").commit()
         AlarmAudioService.stop(context, TEST_ID); reconcile(context)
+    }
+
+    fun checkTestCanBeReplaced(context: Context) {
+        val row = test(context) ?: return
+        check(row.optInt("fire_count") == 0 || row.optString("status") !in listOf("pending", "firing")) {
+            "Use I'm praying or choose a reminder on the active alarm screen."
+        }
     }
 }

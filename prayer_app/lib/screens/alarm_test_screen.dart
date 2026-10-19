@@ -198,12 +198,6 @@ class _AlarmTestScreenState extends State<AlarmTestScreen> {
                             'Test alarm scheduled. Lock the phone to check the alarm screen.',
                           ),
                   ),
-                  TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _act(_service.cancel, 'Test alarm stopped.'),
-                    child: const Text('Cancel test alarm'),
-                  ),
                   const SizedBox(height: 24),
                   Text(
                     'Add a test response',

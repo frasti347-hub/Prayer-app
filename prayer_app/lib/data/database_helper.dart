@@ -17,7 +17,7 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper();
   static const databaseName = 'prayer_app.db';
-  static const schemaVersion = 4;
+  static const schemaVersion = 5;
   static const scheduleTable = 'prayer_schedule';
   static const instancesTable = 'prayer_instances';
 
@@ -86,6 +86,14 @@ class DatabaseHelper {
       await db.execute(
         'ALTER TABLE prayer_schedule ADD COLUMN sunrise_time INTEGER',
       );
+    }
+    if (from < 5 && to >= 5) {
+      await db.execute(
+        'ALTER TABLE prayer_instances ADD COLUMN delay_count INTEGER NOT NULL DEFAULT 0 CHECK (delay_count >= 0)',
+      );
+      await db.execute('''UPDATE prayer_instances SET delay_count = CASE
+        WHEN status='pending' AND fire_count>0 THEN fire_count
+        ELSE MAX(fire_count-1, 0) END, follow_up_at=NULL''');
     }
   }
 

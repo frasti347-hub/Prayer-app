@@ -12,6 +12,7 @@ class AlarmDeliveryStatus {
     this.exact = false,
     this.notifications = false,
     this.fullScreen = false,
+    this.overlay = false,
     this.scheduled = 0,
     this.error,
   });
@@ -20,10 +21,11 @@ class AlarmDeliveryStatus {
         exact: map['exact'] == true,
         notifications: map['notifications'] == true,
         fullScreen: map['fullScreen'] == true,
+        overlay: map['overlay'] == true,
         scheduled: (map['scheduled'] as num?)?.toInt() ?? 0,
         error: map['error'] as String?,
       );
-  final bool exact, notifications, fullScreen;
+  final bool exact, notifications, fullScreen, overlay;
   final int scheduled;
   final String? error;
   bool get ready => exact && notifications && error == null;

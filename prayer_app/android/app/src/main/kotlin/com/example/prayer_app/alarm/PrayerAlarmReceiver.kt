@@ -20,6 +20,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         val id = intent.getLongExtra("id", 0)
                         val action = Intent(context, AlarmAudioService::class.java).setAction("respond")
                             .putExtra("id", id).putExtra("confirm", true)
+                            .putExtra("testSession", intent.getStringExtra("testSession"))
                         // Notification and activity response actions are user initiated.
                         context.startService(action)
                     }

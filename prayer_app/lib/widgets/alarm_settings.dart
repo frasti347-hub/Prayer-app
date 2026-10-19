@@ -65,6 +65,10 @@ class _AlarmSettingsState extends State<AlarmSettings>
         await AndroidDeviceSettingsService().open(
           DeviceSetting.fullScreenAlarms,
         );
+      } else if (!status.overlay) {
+        await AndroidDeviceSettingsService().open(
+          DeviceSetting.displayOverApps,
+        );
       }
       await _refresh();
     } catch (_) {
@@ -109,7 +113,8 @@ class _AlarmSettingsState extends State<AlarmSettings>
           ),
           if (_busy)
             const LinearProgressIndicator(semanticsLabel: 'Enabling reminders'),
-          if (status != null && (!status.ready || !status.fullScreen))
+          if (status != null &&
+              (!status.ready || !status.fullScreen || !status.overlay))
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -121,9 +126,15 @@ class _AlarmSettingsState extends State<AlarmSettings>
                       ? 'Allow exact alarms'
                       : !status.fullScreen
                       ? 'Allow full-screen alarms'
+                      : !status.overlay
+                      ? 'Allow display over other apps'
                       : 'Refresh reminders',
                 ),
               ),
+            ),
+          if (status != null && !status.overlay)
+            const Text(
+              'Allow display over other apps for the alarm screen to appear while you are using another app.',
             ),
           if (_error != null)
             TextButton(onPressed: _refresh, child: const Text('Retry')),

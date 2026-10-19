@@ -114,11 +114,20 @@ object AlarmBridge {
                             val manager = context.getSystemService(NotificationManager::class.java)
                             mapOf("exact" to AlarmRuntime.canSchedule(context), "notifications" to AlarmRuntime.canNotify(context),
                                 "fullScreen" to (Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent()),
+                                "overlay" to Settings.canDrawOverlays(context),
                                 "error" to AlarmStore.prefs(context).getString("error", null),
                                 "scheduled" to org.json.JSONObject(AlarmStore.prefs(context).getString("registered", "{}"))
                                     .keys().asSequence().count { it.startsWith("prayer/") })
                         }
                         "unlockTests" -> { check(AlarmRuntime.isDebug(context)); testUnlocked = true; null }
+                        "debugAlarmStatus" -> AlarmRuntime.debugAlarmStatus(context)
+                        "scheduleDebugAlarm" -> {
+                            AlarmRuntime.scheduleDebugAlarm(context, call.argument<Number>("at")!!.toLong()); null
+                        }
+                        "ringDebugAlarm" -> {
+                            AlarmRuntime.ringDebugAlarm(context); null
+                        }
+                        "cancelDebugAlarm" -> { AlarmRuntime.checkTestCanBeReplaced(context); AlarmRuntime.cancelTest(context); null }
                         "lockTests" -> { testUnlocked = false; null }
                         "scheduleTest", "cancelTest", "recordTest", "clearTests" -> {
                             check(AlarmRuntime.isDebug(context) && testUnlocked) { "Unlock test tools first" }
@@ -128,10 +137,11 @@ object AlarmBridge {
                                     AlarmRuntime.scheduleTest(context, call.argument<String>("prayer")!!,
                                         call.argument<String>("date")!!, call.argument<Int>("seconds") ?: 10)
                                 }
-                                "cancelTest" -> AlarmRuntime.cancelTest(context)
+                                "cancelTest" -> { AlarmRuntime.checkTestCanBeReplaced(context); AlarmRuntime.cancelTest(context) }
                                 "recordTest" -> AlarmStore.writeTest(context, call.argument<String>("date")!!,
                                     call.argument<String>("prayer")!!, call.argument<String>("bucket"))
                                 "clearTests" -> {
+                                    AlarmRuntime.checkTestCanBeReplaced(context)
                                     AlarmRuntime.cancelTest(context)
                                     val file = context.getDatabasePath("prayer_app.db")
                                     android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, 0).use { it.delete("prayer_test_records", null, null) }

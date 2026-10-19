@@ -33,6 +33,9 @@ object PrayerAlarmPreferences {
         require(prayer in AlarmRules.prayers)
         require(value.offset in -120..120)
         val previous = get(context, prayer)
+        check(value.enabled || AlarmStore.change(context) { rows -> rows.none {
+            it.getString("prayer_name") == prayer && it.getInt("fire_count") > 0 && !AlarmRules.terminal(it.getString("status"))
+        } }) { "Respond to the ringing alarm before disabling this prayer." }
         val selected = if (value.ringtone.isEmpty()) null else ringtones(context).firstOrNull { it["uri"] == value.ringtone }
         require(value.ringtone.isEmpty() || selected != null || value.ringtone == previous.ringtone) {
             "This sound is no longer available. Choose another ringtone."
