@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../config/home_artwork_settings.dart';
 import '../data/hijri_date.dart';
 import '../data/sky_cycle.dart';
 import '../state/home_controller.dart';
@@ -35,6 +36,8 @@ class PrayerSkyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final artworkAsset = HomeArtworkSettings.selectAsset(asset);
+    final artworkLayout = HomeArtworkSettings.forAsset(artworkAsset);
     final hijri = HijriDate.fromLocalDate(now, sunset: cycle.sunsetToday);
     final nextAt = prayer?.effectiveTime;
     final tomorrow =
@@ -48,11 +51,41 @@ class PrayerSkyHero extends StatelessWidget {
       children: [
         Positioned.fill(
           child: ExcludeSemantics(
-            child: Image.asset(
-              asset,
-              key: const Key('home-artwork'),
-              fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
+            child: ClipRect(
+              child: Transform.translate(
+                offset: Offset(0, -artworkLayout.moveUp),
+                child: Transform.scale(
+                  scale: artworkLayout.scale,
+                  alignment: Alignment.bottomCenter,
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (bounds) {
+                      final fadeHeight = HomeArtworkSettings.bottomFadeHeight
+                          .clamp(0.0, bounds.height);
+                      return LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white,
+                          fadeHeight > 0 ? Colors.transparent : Colors.white,
+                        ],
+                        stops: [
+                          bounds.height > 0
+                              ? 1 - fadeHeight / bounds.height
+                              : 1.0,
+                          1.0,
+                        ],
+                      ).createShader(bounds);
+                    },
+                    child: Image.asset(
+                      artworkAsset,
+                      key: const Key('home-artwork'),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.bottomCenter,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

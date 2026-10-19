@@ -69,7 +69,7 @@ void main() {
       );
       expect(find.text('Not recorded'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('missed-prayer-meters')));
-      expect(find.text('Room to grow'), findsOneWidget);
+      expect(find.text('Missed prayers in the last 30 days'), findsOneWidget);
       for (final prayer in PrayerName.values) {
         expect(find.byKey(Key('missed-bar-${prayer.name}')), findsOneWidget);
       }
@@ -93,6 +93,7 @@ void main() {
     var pages = 0;
     final controller = HeatmapController(
       clock: () => DateTime(2026, 10, 16),
+      loadMissedCounts: () async => {PrayerName.fajr: 99},
       loadPage: (_, through) async {
         pages++;
         return PrayerHistoryPage(
@@ -120,6 +121,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(pages, 1);
+    expect(find.text('Missed prayers in the last 30 days'), findsOneWidget);
     final todayCell = tester.widget<Container>(
       find.byKey(const Key('history-cell-2026-10-16-fajr')),
     );
@@ -142,10 +144,18 @@ void main() {
       headingPosition,
     );
     expect(controller.days.length, 60);
-    expect(controller.missedCounts[PrayerName.fajr], 2);
-    expect(controller.missedCounts[PrayerName.dhuhr], 0);
+    expect(find.text('Missed prayers in the last 60 days'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('missed-bar-fajr')));
     expect(find.byKey(const Key('missed-bar-fajr')), findsOneWidget);
+    final meters = find.byKey(const Key('missed-prayer-meters'));
+    expect(
+      find.descendant(of: meters, matching: find.text('2')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: meters, matching: find.text('99')),
+      findsNothing,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
