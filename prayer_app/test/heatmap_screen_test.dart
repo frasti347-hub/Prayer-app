@@ -68,8 +68,15 @@ void main() {
         greaterThanOrEqualTo(headings.bottom),
       );
       expect(find.text('Not recorded'), findsOneWidget);
+      final missedMeters = find.byKey(const Key('missed-prayer-meters'));
+      expect(
+        tester.getTopLeft(missedMeters).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byType(SingleChildScrollView)).dy,
+        ),
+      );
       await tester.ensureVisible(find.byKey(const Key('missed-prayer-meters')));
-      expect(find.text('Room to grow'), findsOneWidget);
+      expect(missedMeters.hitTestable(), findsOneWidget);
       for (final prayer in PrayerName.values) {
         expect(find.byKey(Key('missed-bar-${prayer.name}')), findsOneWidget);
       }
