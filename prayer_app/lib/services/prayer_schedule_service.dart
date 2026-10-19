@@ -11,17 +11,24 @@ class PrayerScheduleService {
   PrayerScheduleService({
     required this.database,
     PrayerLocationService? location,
+    this.scheduleDays = 2,
   }) : location = location ?? PhonePrayerLocationService();
 
   static final instance = PrayerScheduleService(
     database: DatabaseHelper.instance,
+    scheduleDays: 7,
   );
+  final int scheduleDays;
   final DatabaseHelper database;
   final PrayerLocationService location;
   Future<PrayerCalculationSettings?>? _refreshing;
   Future<void> _operations = Future.value();
   Object? locationError;
   bool _requestedPermission = false;
+
+  /// Registered by the Android app, absent in isolated calculation tests.
+  Future<void> Function()? beforeScheduleChange;
+  Future<void> Function()? onSchedulesChanged;
 
   Future<PrayerCalculationSettings?> refresh(
     DateTime now, {
@@ -71,16 +78,24 @@ class PrayerScheduleService {
   /// Uses the real instant and location calendar, never the debug preview clock.
   Future<void> buildSchedules(
     DateTime now,
-    PrayerCalculationSettings settings,
-  ) async {
+    PrayerCalculationSettings settings, {
+    int? daysAhead,
+  }) async {
+    await beforeScheduleChange?.call();
     final local = settings.atLocation(now);
-    // Calculate both complete days before writing any rows.
+    // Calculate the complete window before writing any rows.
     final days = <String, Map<PrayerName, DateTime>>{};
-    for (var offset = 0; offset < 2; offset++) {
+    final sunrises = <String, DateTime>{};
+    for (var offset = 0; offset < (daysAhead ?? scheduleDays); offset++) {
       final date = DateTime.utc(local.year, local.month, local.day + offset);
       days[historyDateKey(date)] = calculate(date, settings);
+      sunrises[historyDateKey(date)] = _calculateTimes(
+        date,
+        settings,
+      ).sunrise.toUtc();
     }
-    await database.saveCalculatedSchedules(days);
+    await database.saveCalculatedSchedules(days, sunrises: sunrises);
+    await onSchedulesChanged?.call();
   }
 
   static Map<PrayerName, DateTime> calculate(

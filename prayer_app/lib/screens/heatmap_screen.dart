@@ -10,10 +10,18 @@ import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
+import '../widgets/history_upload_notice.dart';
+import '../services/prayer_alarm_service.dart';
 import 'settings_screen.dart';
 
 class HeatmapScreen extends StatefulWidget {
-  const HeatmapScreen({this.controller, this.onOpenSettings, super.key});
+  const HeatmapScreen({
+    this.controller,
+    this.onOpenSettings,
+    this.isTestHistory = false,
+    super.key,
+  });
+  final bool isTestHistory;
 
   final HeatmapController? controller;
   final VoidCallback? onOpenSettings;
@@ -91,6 +99,9 @@ class _HeatmapScreenState extends State<HeatmapScreen>
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, _) => Scaffold(
+      appBar: widget.isTestHistory
+          ? AppBar(title: const Text('Test history'))
+          : null,
       body: SafeArea(
         bottom: false,
         child: PrayerContent(
@@ -102,14 +113,20 @@ class _HeatmapScreenState extends State<HeatmapScreen>
               children: [
                 PrayerPageHeader(
                   eyebrow: 'One prayer at a time',
-                  title: 'Your prayer journey',
-                  subtitle: 'A quiet space to reflect on your daily rhythm.',
+                  title: widget.isTestHistory
+                      ? 'Your test responses'
+                      : 'Your prayer journey',
+                  subtitle: widget.isTestHistory
+                      ? 'Local test entries only. Your account history is unchanged.'
+                      : 'A quiet space to reflect on your daily rhythm.',
                   trailing: IconButton.outlined(
                     tooltip: 'Refresh history',
                     onPressed: _controller.isLoading ? null : _reload,
                     icon: const Icon(Icons.refresh_rounded),
                   ),
                 ),
+                if (!widget.isTestHistory && PrayerAlarmService.supported)
+                  HistoryUploadNotice(onUploaded: _reload),
                 if (_controller.loadError != null) ...[
                   PrayerPanel(
                     child: Column(
@@ -232,12 +249,14 @@ class _HeatmapScreenState extends State<HeatmapScreen>
           ),
         ),
       ),
-      bottomNavigationBar: PrayerNavigationBar(
-        activeTab: PrayerTab.grid,
-        onHome: () => Navigator.of(context).maybePop(),
-        onGrid: () {},
-        onSettings: _openSettings,
-      ),
+      bottomNavigationBar: widget.isTestHistory
+          ? null
+          : PrayerNavigationBar(
+              activeTab: PrayerTab.grid,
+              onHome: () => Navigator.of(context).maybePop(),
+              onGrid: () {},
+              onSettings: _openSettings,
+            ),
     ),
   );
 

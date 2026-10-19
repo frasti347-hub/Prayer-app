@@ -18,8 +18,18 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        com.example.prayer_app.alarm.AlarmBridge.notificationPermissionResult(this, requestCode)
+    }
+
+    override fun onDestroy() {
+        com.example.prayer_app.alarm.AlarmBridge.detachActivity(this)
+        super.onDestroy()
+    }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        com.example.prayer_app.alarm.AlarmBridge.install(this, flutterEngine, this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "prayer_app/device_settings")
             .setMethodCallHandler { call, result ->
                 try {
@@ -43,14 +53,11 @@ class MainActivity : FlutterActivity() {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         val location = getSystemService(LOCATION_SERVICE) as LocationManager
         val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        val notificationPermission = Build.VERSION.SDK_INT < 33 ||
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val notificationsEnabled = Build.VERSION.SDK_INT < 24 || notifications.areNotificationsEnabled()
         val locationEnabled = if (Build.VERSION.SDK_INT >= 28) location.isLocationEnabled else
             location.isProviderEnabled(LocationManager.GPS_PROVIDER) || location.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
         val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
         return mapOf(
-            "notifications" to (notificationPermission && notificationsEnabled),
+            "notifications" to com.example.prayer_app.alarm.AlarmRuntime.canNotify(this),
             "exactAlarms" to (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()),
             "fullScreenAlarms" to (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()),
             "batteryOptimisation" to (Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(packageName)),
@@ -69,9 +76,7 @@ class MainActivity : FlutterActivity() {
             "locationServices" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             "alarmVolume" -> Intent(Settings.ACTION_SOUND_SETTINGS)
             "dateTime" -> Intent(Settings.ACTION_DATE_SETTINGS)
-            "notifications" -> if (Build.VERSION.SDK_INT >= 26)
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                else appDetails()
+            "notifications" -> com.example.prayer_app.alarm.AlarmBridge.notificationSettingsIntent(this)
             "exactAlarms" -> if (Build.VERSION.SDK_INT >= 31)
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri) else appDetails()
             "fullScreenAlarms" -> if (Build.VERSION.SDK_INT >= 34)

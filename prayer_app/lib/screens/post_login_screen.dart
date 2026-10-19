@@ -12,6 +12,8 @@ import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
+import '../widgets/history_upload_notice.dart';
+import '../services/prayer_alarm_service.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -135,6 +137,8 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (PrayerAlarmService.supported)
+                        HistoryUploadNotice(onUploaded: _controller.refresh),
                       if (_controller.scheduleError != null ||
                           _controller.loadError != null)
                         Padding(

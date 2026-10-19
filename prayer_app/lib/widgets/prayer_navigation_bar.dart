@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme/prayer_theme.dart';
+import '../screens/alarms_screen.dart';
 
-enum PrayerTab { home, grid, settings }
+enum PrayerTab { home, grid, alarms, settings }
 
 class PrayerNavigationBar extends StatelessWidget {
   const PrayerNavigationBar({
@@ -10,12 +11,14 @@ class PrayerNavigationBar extends StatelessWidget {
     required this.onHome,
     required this.onGrid,
     this.onSettings,
+    this.onAlarms,
     super.key,
   });
   final PrayerTab activeTab;
   final VoidCallback onHome;
   final VoidCallback onGrid;
   final VoidCallback? onSettings;
+  final VoidCallback? onAlarms;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -46,6 +49,18 @@ class PrayerNavigationBar extends StatelessWidget {
                   'History',
                   'Prayer grid',
                   onGrid,
+                ),
+                _item(
+                  PrayerTab.alarms,
+                  Icons.alarm_outlined,
+                  'Alarms',
+                  'Alarms',
+                  onAlarms ??
+                      () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AlarmsScreen(),
+                        ),
+                      ),
                 ),
                 _item(
                   PrayerTab.settings,

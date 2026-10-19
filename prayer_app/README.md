@@ -2,6 +2,20 @@
 
 A Flutter prayer reminder app for Android.
 
+On the configured Windows development machine, start the app with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run-android.ps1
+```
+
+The script uses a connected Android device, or starts the `Pixel_API_36`
+emulator if none is connected. It loads Supabase settings from `.env` and
+disables desktop targets only for that invocation, so Android testing does not
+require Windows Developer Mode. Use `-DeviceId <id>` to select a specific device.
+The launcher also disables Kotlin incremental compilation for that invocation
+to avoid cache failures when the project and Pub cache are on different drives.
+Reopen terminals after installing Flutter so they pick up its user PATH entry.
+
 ## Local prayer schedules
 
 The home screen requests foreground location permission when opened. GPS

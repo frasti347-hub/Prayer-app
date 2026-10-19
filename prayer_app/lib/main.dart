@@ -12,6 +12,14 @@ import 'config/supabase_config.dart';
 import 'services/auth_service.dart';
 import 'services/backend_services.dart';
 import 'theme/prayer_theme.dart';
+import 'data/database_helper.dart';
+import 'services/alarm_background.dart';
+import 'services/app_clock.dart';
+import 'services/prayer_alarm_service.dart';
+import 'services/prayer_schedule_service.dart';
+
+@pragma('vm:entry-point')
+Future<void> alarmBackgroundMain() => runAlarmBackground();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +42,30 @@ Future<void> main() async {
     ),
   );
   await BackendServices.initialize(SupabaseConfig.fromEnvironment);
+  if (PrayerAlarmService.supported) {
+    final alarms = PrayerAlarmService.instance;
+    PrayerScheduleService.instance.beforeScheduleChange = alarms.flush;
+    PrayerScheduleService.instance.onSchedulesChanged = () async {
+      await alarms.reconcile();
+    };
+    try {
+      await DatabaseHelper.instance.database;
+      await alarms.syncUser();
+      await alarms.flush();
+      // Populate a rolling week before displaying the app, without requesting GPS.
+      final settings = await DatabaseHelper.instance.getCalculationSettings();
+      if (settings != null) {
+        await PrayerScheduleService.instance.buildSchedules(
+          AppClock.instance.now(),
+          settings,
+          daysAhead: 7,
+        );
+      }
+    } catch (_) {
+      // A platform delivery problem must not leave the app on its launch screen.
+      // Settings reports delivery status and offers a retry.
+    }
+  }
   runApp(const MyApp());
 }
 
@@ -85,6 +117,7 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _onSession(SessionEvent event) {
+    unawaited(PrayerAlarmService.instance.syncUser());
     if (event == SessionEvent.passwordRecovery) {
       _recovering = true;
       _replace(

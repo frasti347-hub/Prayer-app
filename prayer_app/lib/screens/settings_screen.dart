@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../services/device_settings_service.dart';
 import '../data/prayer_calculation_settings.dart';
@@ -11,6 +12,9 @@ import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
 import 'intro_screen.dart';
+import 'alarm_test_screen.dart';
+import '../services/prayer_alarm_service.dart';
+import '../widgets/alarm_settings.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -227,6 +231,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                       ),
                     ),
                   ]),
+                if (PrayerAlarmService.supported)
+                  AlarmSettings(onChanged: _controller.refresh),
                 _section('Prayer & alarms', [
                   _setting(
                     DeviceSetting.locationServices,
@@ -280,6 +286,24 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                 ]),
                 _section('App', [
+                  if (kDebugMode)
+                    ListTile(
+                      key: const Key('open-alarm-test-tools'),
+                      leading: const Icon(
+                        Icons.science_outlined,
+                        color: PrayerColors.gold,
+                      ),
+                      title: const Text('Alarm test tools'),
+                      subtitle: const Text(
+                        'Password required. Separate test history.',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AlarmTestScreen(),
+                        ),
+                      ),
+                    ),
                   ListTile(
                     leading: const Icon(
                       Icons.info_outline,
