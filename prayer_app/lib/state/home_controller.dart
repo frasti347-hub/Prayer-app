@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/debug_time.dart';
 import '../data/database_helper.dart';
+import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/home_artwork.dart';
 import '../data/prayer_values.dart';
@@ -15,6 +16,7 @@ class HomePrayer {
     this.calculatedTime,
     this.effectiveTime,
     this.nextAlarmAt,
+    this.configuredAlarmTime,
     this.status = PrayerStatus.pending,
     this.responseBucket,
   });
@@ -23,10 +25,12 @@ class HomePrayer {
   final DateTime? calculatedTime;
   final DateTime? effectiveTime;
   final DateTime? nextAlarmAt;
+  final DateTime? configuredAlarmTime;
   final PrayerStatus status;
   final ResponseBucket? responseBucket;
 
-  DateTime? get displayedAlarmTime => nextAlarmAt ?? effectiveTime;
+  DateTime? get displayedAlarmTime =>
+      nextAlarmAt ?? configuredAlarmTime ?? effectiveTime;
 
   ResponseBucket? bucketAt(DateTime now) {
     if (effectiveTime == null || effectiveTime!.isAfter(now)) return null;
@@ -40,6 +44,7 @@ class HomeController extends ChangeNotifier {
   HomeController({
     this.database,
     this.scheduleService,
+    this.loadAlarmPreferences,
     DateTime Function()? clock,
   }) : _clock = clock ?? _appTime,
        _usesAppClock = clock == null {
@@ -48,6 +53,7 @@ class HomeController extends ChangeNotifier {
 
   final DatabaseHelper? database;
   final PrayerScheduleService? scheduleService;
+  final Future<List<PrayerAlarmConfig>> Function()? loadAlarmPreferences;
   final DateTime Function() _clock;
   final bool _usesAppClock;
   static DateTime _appTime() => AppClock.instance.now();
@@ -61,8 +67,11 @@ class HomeController extends ChangeNotifier {
   Object? scheduleError;
   DateTime? _lastLoadedDay;
   PrayerCalculationSettings? _locationSettings;
+  List<HomePrayer> _previous = [];
   List<HomePrayer> _tomorrow = [];
+  Map<PrayerName, PrayerAlarmConfig> _alarmPreferences = {};
   bool _loading = false;
+  Future<void>? _refreshing;
   bool get isLoading => _loading;
   bool _disposed = false;
 
@@ -86,7 +95,7 @@ class HomeController extends ChangeNotifier {
   }
 
   int? get _countdownMinutes {
-    final seconds = nextPrayer?.effectiveTime?.difference(now).inSeconds;
+    final seconds = nextPrayer?.displayedAlarmTime?.difference(now).inSeconds;
     return seconds == null
         ? null
         : seconds <= 0
@@ -105,6 +114,7 @@ class HomeController extends ChangeNotifier {
         loadedDay.month,
         loadedDay.day + 1,
       );
+      _previous = _date(day) == _date(nextDay) ? today : [];
       today = _date(day) == _date(nextDay) && _tomorrow.isNotEmpty
           ? _tomorrow
           : [for (final prayer in PrayerName.values) HomePrayer(name: prayer)];
@@ -118,13 +128,16 @@ class HomeController extends ChangeNotifier {
         daylight = null;
       }
     }
-    final upcoming = [...today, ..._tomorrow].where((prayer) {
-      final due = prayer.effectiveTime;
-      return due != null &&
-          !due.isBefore(now) &&
-          prayer.status != PrayerStatus.confirmed &&
-          prayer.status != PrayerStatus.missed;
-    }).toList()..sort((a, b) => a.effectiveTime!.compareTo(b.effectiveTime!));
+    final upcoming =
+        [..._previous, ...today, ..._tomorrow].where((prayer) {
+          final due = prayer.displayedAlarmTime;
+          return due != null &&
+              !due.isBefore(now) &&
+              prayer.status != PrayerStatus.confirmed &&
+              prayer.status != PrayerStatus.missed;
+        }).toList()..sort(
+          (a, b) => a.displayedAlarmTime!.compareTo(b.displayedAlarmTime!),
+        );
     nextPrayer = upcoming.isEmpty ? null : upcoming.first;
   }
 
@@ -156,8 +169,19 @@ class HomeController extends ChangeNotifier {
     );
   }
 
-  Future<void> refresh({bool updateLocation = false}) async {
-    if (_loading || _disposed) return;
+  Future<void> refresh({bool updateLocation = false}) {
+    if (_disposed) return Future.value();
+    final active = _refreshing;
+    if (active != null) {
+      // A save can finish after an active read took its snapshot. Reload once
+      // that read finishes so returning home never drops the newer request.
+      return active.then((_) => refresh(updateLocation: updateLocation));
+    }
+    return _refreshing = _refresh(updateLocation: updateLocation)
+        .whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _refresh({required bool updateLocation}) async {
     _loading = true;
     _updateTime();
     notifyListeners();
@@ -198,19 +222,62 @@ class HomeController extends ChangeNotifier {
         daylight = null;
       }
       final tomorrow = DateTime(day.year, day.month, day.day + 1);
+      final previous = DateTime(day.year, day.month, day.day - 1);
       final source = database ?? scheduler?.database ?? DatabaseHelper.instance;
+      Object? preferencesError;
+      final loadPreferences = loadAlarmPreferences;
+      if (loadPreferences != null) {
+        try {
+          final preferences = await loadPreferences();
+          _alarmPreferences = {
+            for (final value in preferences) value.prayer: value,
+          };
+        } catch (error) {
+          // Keep readable prayer rows and the last known offsets on a bridge error.
+          preferencesError = error;
+        }
+      }
       final rows = await Future.wait([
         source.getPrayerSchedule(_date(day)),
         source.getPrayerInstances(_date(day)),
         source.getPrayerSchedule(_date(tomorrow)),
         source.getPrayerInstances(_date(tomorrow)),
+        source.getPrayerSchedule(_date(previous)),
+        source.getPrayerInstances(_date(previous)),
       ]);
       if (_disposed) return;
       _locationSettings = locationSettings;
-      today = _prayers(rows[0], rows[1], locationSettings);
-      _tomorrow = _prayers(rows[2], rows[3], locationSettings);
+      final prayerTimes = {
+        for (final day in [rows[0], rows[2], rows[4]])
+          for (final row in day)
+            '${row['date']}/${row['prayer_name']}': _time(
+              row['effective_time'],
+              locationSettings,
+            ),
+      };
+      today = _prayers(
+        rows[0],
+        rows[1],
+        locationSettings,
+        _alarmPreferences,
+        prayerTimes,
+      );
+      _tomorrow = _prayers(
+        rows[2],
+        rows[3],
+        locationSettings,
+        _alarmPreferences,
+        prayerTimes,
+      );
+      _previous = _prayers(
+        rows[4],
+        rows[5],
+        locationSettings,
+        _alarmPreferences,
+        prayerTimes,
+      );
       _lastLoadedDay = day;
-      loadError = null;
+      loadError = preferencesError;
     } catch (error) {
       // Retain the last readable data; the home design has no error-message UI.
       if (_disposed) return;
@@ -233,6 +300,8 @@ class HomeController extends ChangeNotifier {
     List<Map<String, Object?>> schedule,
     List<Map<String, Object?>> instances,
     PrayerCalculationSettings? locationSettings,
+    Map<PrayerName, PrayerAlarmConfig> preferences,
+    Map<String, DateTime?> prayerTimes,
   ) {
     final times = {for (final row in schedule) row['prayer_name']: row};
     final outcomes = {for (final row in instances) row['prayer_name']: row};
@@ -252,6 +321,13 @@ class HomeController extends ChangeNotifier {
             outcomes[name.storedValue]?['next_alarm_at'],
             locationSettings,
           ),
+          configuredAlarmTime: _configuredTime(
+            times[name.storedValue],
+            name,
+            preferences[name],
+            prayerTimes,
+            locationSettings,
+          ),
           status: PrayerStatus.values.firstWhere(
             (status) => status.name == outcomes[name.storedValue]?['status'],
             orElse: () => PrayerStatus.pending,
@@ -261,6 +337,38 @@ class HomeController extends ChangeNotifier {
           ),
         ),
     ];
+  }
+
+  /// A processed instance has no pending alarm, but today's row still reflects
+  /// the current setting. This display value never rewrites the saved outcome.
+  static DateTime? _configuredTime(
+    Map<String, Object?>? row,
+    PrayerName prayer,
+    PrayerAlarmConfig? config,
+    Map<String, DateTime?> prayerTimes,
+    PrayerCalculationSettings? settings,
+  ) {
+    if (row == null || config == null) return null;
+    final base = _time(row['effective_time'], settings);
+    if (base == null) return null;
+    final date = DateTime.parse(row['date'] as String);
+    final nextDate = prayer == PrayerName.isha
+        ? _date(DateTime.utc(date.year, date.month, date.day + 1))
+        : row['date'];
+    final nextPrayer =
+        PrayerName.values[(prayer.index + 1) % PrayerName.values.length];
+    var end = prayerTimes['$nextDate/${nextPrayer.storedValue}'];
+    if (prayer == PrayerName.fajr) {
+      final sunrise = _time(row['sunrise_time'], settings);
+      if (sunrise != null && (end == null || sunrise.isBefore(end))) {
+        end = sunrise;
+      }
+    }
+    final requested = base.add(Duration(minutes: config.offset));
+    if (end == null) return requested;
+    final beforeEnd = end.subtract(const Duration(minutes: 1));
+    final limit = beforeEnd.isBefore(base) ? base : beforeEnd;
+    return requested.isAfter(limit) ? limit : requested;
   }
 
   static DateTime? _time(Object? value, PrayerCalculationSettings? settings) {

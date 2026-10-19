@@ -1,11 +1,15 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/data/prayer_values.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/screens/settings_screen.dart';
+import 'package:prayer_app/screens/alarms_screen.dart';
+import 'package:prayer_app/services/app_route_observer.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/prayer_sky_hero.dart';
@@ -19,7 +23,197 @@ class CachedHomeController extends HomeController {
   Future<void> refresh({bool updateLocation = false}) async {}
 }
 
+class SavedAlarmHomeController extends HomeController {
+  SavedAlarmHomeController() : super(clock: () => DateTime(2026, 10, 20, 4));
+
+  DateTime saved = DateTime(2026, 10, 20, 5, 16);
+  int refreshes = 0;
+
+  @override
+  Future<void> refresh({bool updateLocation = false}) async {
+    refreshes++;
+    today = [
+      HomePrayer(
+        name: PrayerName.fajr,
+        effectiveTime: DateTime(2026, 10, 20, 5, 16),
+        nextAlarmAt: saved,
+      ),
+    ];
+    tick();
+    notifyListeners();
+  }
+}
+
 void main() {
+  testWidgets('a missed Fajr row displays its newly configured 5:20 time', (
+    tester,
+  ) async {
+    final controller = CachedHomeController(
+      clock: () => DateTime(2026, 10, 20, 17),
+    );
+    controller.today = [
+      HomePrayer(
+        name: PrayerName.fajr,
+        effectiveTime: DateTime(2026, 10, 20, 5, 16),
+        configuredAlarmTime: DateTime(2026, 10, 20, 5, 20),
+        status: PrayerStatus.missed,
+        responseBucket: ResponseBucket.red,
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.byKey(const Key('prayer-time-button-fajr'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: row, matching: find.text('5:20 AM')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('Missed')),
+      findsOneWidget,
+    );
+    expect(controller.nextPrayer, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('home header and countdown show Fajr at its custom 5:20 time', (
+    tester,
+  ) async {
+    final controller = SavedAlarmHomeController()
+      ..saved = DateTime(2026, 10, 20, 5, 20);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('next-prayer-time'))).data,
+      '5:20',
+    );
+    expect(find.text('In 1h 20m'), findsOneWidget);
+    final row = find.byKey(const Key('prayer-time-button-fajr'));
+    expect(
+      find.descendant(of: row, matching: find.text('5:20 AM')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  for (final throughHistory in [false, true]) {
+    testWidgets(
+      'returning home reloads saved alarms (history: $throughHistory)',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final controller = SavedAlarmHomeController();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: PrayerTheme.dark,
+            navigatorObservers: [appRouteObserver],
+            home: PostLoginScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (throughHistory) {
+          await tester.tap(find.byIcon(Icons.grid_view_rounded));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byIcon(Icons.alarm_outlined));
+        await tester.pumpAndSettle();
+        final before = controller.refreshes;
+        controller.saved = DateTime(2026, 10, 20, 5, 20);
+        await tester.tap(find.byIcon(Icons.home_outlined));
+        await tester.pumpAndSettle();
+        expect(controller.refreshes, greaterThan(before));
+        final row = find.byKey(const Key('prayer-time-button-fajr'));
+        expect(
+          find.descendant(of: row, matching: find.text('5:20 AM')),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  }
+
+  testWidgets('home reloads after Alarms replaces its route with Settings', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final controller = SavedAlarmHomeController();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        navigatorObservers: [appRouteObserver],
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.alarm_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.alarm_outlined).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlarmsScreen), findsOneWidget);
+    final before = controller.refreshes;
+    controller.saved = DateTime(2026, 10, 20, 5, 20);
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+    expect(controller.refreshes, greaterThan(before));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('next-prayer-time'))).data,
+      '5:20',
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('tomorrow label follows an alarm delayed across midnight', (
+    tester,
+  ) async {
+    final controller = CachedHomeController(
+      clock: () => DateTime(2026, 10, 20, 23, 55),
+    );
+    controller.today = [
+      HomePrayer(
+        name: PrayerName.isha,
+        effectiveTime: DateTime(2026, 10, 20, 23, 50),
+        nextAlarmAt: DateTime(2026, 10, 21, 0, 10),
+      ),
+    ];
+    controller.tick();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('NEXT PRAYER, TOMORROW'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('next-prayer-time'))).data,
+      '12:10',
+    );
+    expect(find.text('In 15m'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('bundled day, evening and night artwork can all be decoded', (
     tester,
   ) async {

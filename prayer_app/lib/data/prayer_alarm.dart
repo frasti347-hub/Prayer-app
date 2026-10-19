@@ -1,11 +1,38 @@
 import 'prayer_values.dart';
 
+const maxAlarmOffsetMinutes = 120;
+
+/// Resolve a clock selection to elapsed minutes in the prayer's timezone.
+/// Searching instants handles midnight, skipped hours and repeated DST hours.
+/// A repeated clock time keeps the existing offset when possible.
+int? alarmOffsetMinutes(
+  DateTime prayerTime,
+  DateTime alarmTime, {
+  int? preferredOffset,
+}) {
+  bool matches(int offset) {
+    if (offset.abs() > maxAlarmOffsetMinutes) return false;
+    final candidate = prayerTime.add(Duration(minutes: offset));
+    return candidate.hour == alarmTime.hour &&
+        candidate.minute == alarmTime.minute;
+  }
+
+  if (preferredOffset != null && matches(preferredOffset)) {
+    return preferredOffset;
+  }
+  for (var minutes = 0; minutes <= maxAlarmOffsetMinutes; minutes++) {
+    if (matches(minutes)) return minutes;
+    if (minutes > 0 && matches(-minutes)) return -minutes;
+  }
+  // No supported offset reaches this clock time, including a skipped DST hour.
+  return null;
+}
+
 class PrayerAlarmConfig {
   const PrayerAlarmConfig({
     required this.prayer,
     this.enabled = true,
     this.offset = 0,
-    this.snooze = 10,
     this.ringtone = '',
     this.ringtoneName = 'Default alarm sound',
   });
@@ -16,13 +43,12 @@ class PrayerAlarmConfig {
         ),
         enabled: map['enabled'] != false,
         offset: (map['offset'] as num?)?.toInt() ?? 0,
-        snooze: (map['snooze'] as num?)?.toInt() ?? 10,
         ringtone: map['ringtone'] as String? ?? '',
         ringtoneName: map['ringtoneName'] as String? ?? 'Default alarm sound',
       );
   final PrayerName prayer;
   final bool enabled;
-  final int offset, snooze;
+  final int offset;
   final String ringtone, ringtoneName;
   String get timingLabel => offset == 0
       ? 'At prayer time'
@@ -31,20 +57,17 @@ class PrayerAlarmConfig {
     'prayer': prayer.storedValue,
     'enabled': enabled,
     'offset': offset,
-    'snooze': snooze,
     'ringtone': ringtone,
   };
   PrayerAlarmConfig copyWith({
     bool? enabled,
     int? offset,
-    int? snooze,
     String? ringtone,
     String? ringtoneName,
   }) => PrayerAlarmConfig(
     prayer: prayer,
     enabled: enabled ?? this.enabled,
     offset: offset ?? this.offset,
-    snooze: snooze ?? this.snooze,
     ringtone: ringtone ?? this.ringtone,
     ringtoneName: ringtoneName ?? this.ringtoneName,
   );

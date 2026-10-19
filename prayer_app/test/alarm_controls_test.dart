@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/prayer_alarm.dart';
+import 'package:prayer_app/data/prayer_calculation_settings.dart';
 import 'package:prayer_app/data/prayer_values.dart';
 import 'package:prayer_app/screens/alarms_screen.dart';
 import 'package:prayer_app/services/prayer_alarm_service.dart';
@@ -46,6 +48,25 @@ void main() {
   );
 
   Widget app(Widget child) => MaterialApp(theme: PrayerTheme.dark, home: child);
+  (int, int) initialClock(WidgetTester tester) => (
+    tester
+        .widget<CupertinoPicker>(find.byType(CupertinoPicker).first)
+        .scrollController!
+        .initialItem,
+    tester
+        .widget<CupertinoPicker>(find.byType(CupertinoPicker).last)
+        .scrollController!
+        .initialItem,
+  );
+  void selectClock(WidgetTester tester, int hour, int minute) {
+    tester
+        .widget<CupertinoPicker>(find.byType(CupertinoPicker).first)
+        .onSelectedItemChanged!(hour);
+    tester
+        .widget<CupertinoPicker>(find.byType(CupertinoPicker).last)
+        .onSelectedItemChanged!(minute);
+  }
+
   Future<AlarmOverview> load() async =>
       AlarmOverview(preferences: configs, upcoming: [next]);
   Future<void> save(PrayerAlarmConfig value) async {
@@ -65,7 +86,11 @@ void main() {
       expect(configs.first.offset, 10);
       await tester.tap(find.byTooltip('Edit Fajr alarm'));
       await tester.pumpAndSettle();
-      expect(find.text('After prayer time'), findsOneWidget);
+      expect(find.text('Change alarm time'), findsOneWidget);
+      expect(find.text('Ring time'), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.text('Snooze duration'), findsNothing);
+      expect(find.byType(DropdownButtonFormField<int>), findsNothing);
       expect(
         tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
         isFalse,
@@ -74,7 +99,82 @@ void main() {
     },
   );
 
-  testWidgets('relative delay preview follows Fajr and caps at sunrise', (
+  testWidgets(
+    'wheel time selection saves a relative offset and caps at sunrise',
+    (tester) async {
+      PrayerAlarmConfig? saved;
+      await tester.pumpWidget(
+        app(
+          PrayerAlarmEditor(
+            config: configs.first,
+            next: next,
+            formatTime: time,
+            save: (value) async {
+              saved = value;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Alarm at 4:01'), findsOneWidget);
+      await tester.tap(find.text('Change alarm time'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoPicker), findsNWidgets(2));
+      expect(initialClock(tester), (4, 1));
+      selectClock(tester, 5, 51);
+      await tester.tap(find.text('Set time'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Alarm at 4:59'), findsOneWidget);
+      await tester.tap(find.text('Save alarm'));
+      await tester.pumpAndSettle();
+      expect(saved!.offset, 120);
+      expect(saved!.prayer, PrayerName.fajr);
+    },
+  );
+
+  testWidgets(
+    'out-of-range time cannot apply and failed save keeps the chosen time',
+    (tester) async {
+      var saves = 0;
+      await tester.pumpWidget(
+        app(
+          PrayerAlarmEditor(
+            config: configs.first,
+            next: next,
+            formatTime: time,
+            save: (_) async {
+              saves++;
+              throw Exception('offline');
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change alarm time'));
+      await tester.pumpAndSettle();
+      selectClock(tester, 10, 0);
+      await tester.tap(find.text('Set time'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Choose a time within 2 hours of the prayer time.'),
+        findsOneWidget,
+      );
+      expect(saves, 0);
+      selectClock(tester, 4, 16);
+      await tester.tap(find.text('Set time'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save alarm'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not save this alarm. Please try again.'),
+        findsOneWidget,
+      );
+      expect(saves, 1);
+      expect(find.textContaining('Alarm at 4:16'), findsOneWidget);
+    },
+  );
+
+  testWidgets('cancelling the wheel leaves the saved offset unchanged', (
     tester,
   ) async {
     PrayerAlarmConfig? saved;
@@ -84,53 +184,19 @@ void main() {
           config: configs.first,
           next: next,
           formatTime: time,
-          save: (value) async {
-            saved = value;
-          },
+          save: (value) async => saved = value,
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Alarm at 4:01'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '120');
-    await tester.pump();
-    expect(find.textContaining('Alarm at 4:59'), findsOneWidget);
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    selectClock(tester, 3, 36);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save alarm'));
     await tester.pumpAndSettle();
-    expect(saved!.offset, 120);
-    expect(saved!.prayer, PrayerName.fajr);
-  });
-
-  testWidgets('invalid delay cannot save and failed save keeps edits', (
-    tester,
-  ) async {
-    var saves = 0;
-    await tester.pumpWidget(
-      app(
-        PrayerAlarmEditor(
-          config: configs.first,
-          next: next,
-          formatTime: time,
-          save: (_) async {
-            saves++;
-            throw Exception('offline');
-          },
-        ),
-      ),
-    );
-    await tester.enterText(find.byType(TextFormField), '0');
-    await tester.tap(find.text('Save alarm'));
-    await tester.pumpAndSettle();
-    expect(find.text('Enter 1 to 120 minutes.'), findsOneWidget);
-    expect(saves, 0);
-    await tester.enterText(find.byType(TextFormField), '25');
-    await tester.tap(find.text('Save alarm'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Could not save this alarm. Please try again.'),
-      findsOneWidget,
-    );
-    expect(saves, 1);
+    expect(saved!.offset, 10);
   });
 
   testWidgets('ringtone preview stops on leaving the picker', (tester) async {
@@ -145,8 +211,162 @@ void main() {
     expect(calls.last.method, 'stopRingtonePreview');
   });
 
+  testWidgets('picker uses the prayer timezone and saves a negative offset', (
+    tester,
+  ) async {
+    final location = PrayerCalculationSettings(
+      latitude: 24.8607,
+      longitude: 67.0011,
+      timeZone: 'Asia/Karachi',
+    );
+    final maghrib = UpcomingPrayerAlarm(
+      prayer: PrayerName.maghrib,
+      date: '2026-10-19',
+      prayerTime: DateTime.utc(2026, 10, 19, 13, 2),
+      due: DateTime.utc(2026, 10, 19, 13, 12),
+    );
+    PrayerAlarmConfig? saved;
+    await tester.pumpWidget(
+      app(
+        PrayerAlarmEditor(
+          config: const PrayerAlarmConfig(
+            prayer: PrayerName.maghrib,
+            offset: 10,
+          ),
+          next: maghrib,
+          toLocal: location.atLocation,
+          formatTime: (value) => time(location.atLocation(value)),
+          save: (value) async => saved = value,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    expect(initialClock(tester), (18, 12));
+    selectClock(tester, 17, 47);
+    await tester.tap(find.text('Set time'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Alarm at 17:47'), findsOneWidget);
+    await tester.tap(find.text('Save alarm'));
+    await tester.pumpAndSettle();
+    expect(saved!.offset, -15);
+    expect(saved!.prayer, PrayerName.maghrib);
+  });
+
+  testWidgets('confirming and changing the time across a DST transition', (
+    tester,
+  ) async {
+    final location = PrayerCalculationSettings(
+      latitude: 60.1699,
+      longitude: 24.9384,
+      timeZone: 'Europe/Helsinki',
+    );
+    final prayer = DateTime.utc(2026, 3, 29, 1, 30);
+    PrayerAlarmConfig? saved;
+    await tester.pumpWidget(
+      app(
+        PrayerAlarmEditor(
+          config: const PrayerAlarmConfig(
+            prayer: PrayerName.fajr,
+            offset: -120,
+          ),
+          next: UpcomingPrayerAlarm(
+            prayer: PrayerName.fajr,
+            date: '2026-03-29',
+            prayerTime: prayer,
+            due: prayer.subtract(const Duration(minutes: 120)),
+          ),
+          toLocal: location.atLocation,
+          formatTime: (value) => time(location.atLocation(value)),
+          save: (value) async => saved = value,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    expect(initialClock(tester), (1, 30));
+    await tester.tap(find.text('Set time'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CupertinoPicker), findsNothing);
+    expect(find.textContaining('Alarm at 1:30'), findsOneWidget);
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    selectClock(tester, 2, 30);
+    await tester.tap(find.text('Set time'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Alarm at 2:30'), findsOneWidget);
+    await tester.tap(find.text('Save alarm'));
+    await tester.pumpAndSettle();
+    expect(saved!.offset, -60);
+  });
+
   testWidgets(
-    'editor saves its chosen snooze and ringtone with the relative offset',
+    'clock wheels preserve times on another timezone transition date',
+    (tester) async {
+      final location = PrayerCalculationSettings(
+        latitude: 24.8607,
+        longitude: 67.0011,
+        timeZone: 'Asia/Karachi',
+      );
+      final prayer = DateTime.utc(2026, 3, 28, 23, 30);
+      PrayerAlarmConfig? saved;
+      await tester.pumpWidget(
+        app(
+          PrayerAlarmEditor(
+            config: const PrayerAlarmConfig(
+              prayer: PrayerName.fajr,
+              offset: -60,
+            ),
+            next: UpcomingPrayerAlarm(
+              prayer: PrayerName.fajr,
+              date: '2026-03-29',
+              prayerTime: prayer,
+              due: prayer.subtract(const Duration(minutes: 60)),
+            ),
+            toLocal: location.atLocation,
+            formatTime: (value) => time(location.atLocation(value)),
+            save: (value) async => saved = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change alarm time'));
+      await tester.pumpAndSettle();
+      // 03:30 exists in Karachi, even when skipped on this date in Helsinki.
+      // The wheels contain only clock fields and never construct a device date.
+      expect(initialClock(tester), (3, 30));
+      await tester.tap(find.text('Set time'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Alarm at 3:30'), findsOneWidget);
+      await tester.tap(find.text('Save alarm'));
+      await tester.pumpAndSettle();
+      expect(saved!.offset, -60);
+    },
+  );
+
+  testWidgets('alarm time is unavailable until a prayer time is calculated', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        PrayerAlarmEditor(config: configs.first, formatTime: time, save: save),
+      ),
+    );
+    final button = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Change alarm time'),
+    );
+    expect(button.onPressed, isNull);
+    expect(
+      find.textContaining('after your prayer location is set'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'editor has no snooze setting and saves ringtone with the relative offset',
     (tester) async {
       PrayerAlarmConfig? saved;
       await tester.pumpWidget(
@@ -162,19 +382,11 @@ void main() {
         ),
       );
       await tester.scrollUntilVisible(
-        find.text('10 minutes'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('10 minutes'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('15 minutes').last);
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
         find.text('Ringtone'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      expect(find.byType(DropdownButtonFormField<int>), findsNothing);
       await tester.tap(find.text('Ringtone'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Morning light'));
@@ -182,7 +394,7 @@ void main() {
       await tester.tap(find.text('Save alarm'));
       await tester.pumpAndSettle();
       expect(saved!.offset, 10);
-      expect(saved!.snooze, 15);
+      expect(saved!.toMap(), isNot(contains('snooze')));
       expect(saved!.ringtone, 'content://alarms/1');
       expect(saved!.ringtoneName, 'Morning light');
     },
@@ -228,6 +440,20 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
+        find.widgetWithText(OutlinedButton, 'Change alarm time'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change alarm time'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoPicker), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
         find.text('Ringtone'),
         200,
         scrollable: find.byType(Scrollable).first,
@@ -236,4 +462,34 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('the minute wheel scrolls and saves the selected alarm time', (
+    tester,
+  ) async {
+    PrayerAlarmConfig? saved;
+    await tester.pumpWidget(
+      app(
+        PrayerAlarmEditor(
+          config: configs.first,
+          next: next,
+          formatTime: time,
+          save: (value) async => saved = value,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    await tester.timedDrag(
+      find.byType(CupertinoPicker).last,
+      const Offset(0, -64),
+      const Duration(seconds: 1),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save alarm'));
+    await tester.pumpAndSettle();
+    expect(saved!.offset, greaterThan(10));
+  });
 }

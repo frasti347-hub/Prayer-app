@@ -24,7 +24,7 @@ class PrayerSkyHero extends StatelessWidget {
   final SkyCycle cycle;
 
   String get countdown {
-    final due = prayer?.effectiveTime;
+    final due = prayer?.displayedAlarmTime;
     if (due == null) return 'Set your location in Settings';
     final seconds = due.difference(now).inSeconds;
     if (seconds <= 0) return 'Time to pause and pray';
@@ -39,7 +39,7 @@ class PrayerSkyHero extends StatelessWidget {
     final artworkAsset = HomeArtworkSettings.selectAsset(asset);
     final artworkLayout = HomeArtworkSettings.forAsset(artworkAsset);
     final hijri = HijriDate.fromLocalDate(now, sunset: cycle.sunsetToday);
-    final nextAt = prayer?.effectiveTime;
+    final nextAt = prayer?.displayedAlarmTime;
     final tomorrow =
         nextAt != null &&
         DateTime(

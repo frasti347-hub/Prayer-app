@@ -86,6 +86,7 @@ object AlarmBridge {
             }
             executor.execute {
                 try {
+                    PrayerAlarmPreferences.removeLegacyDefaults(context)
                     val value: Any? = when (call.method) {
                         "flush" -> { AlarmStore.change(context) { }; null }
                         "syncUser" -> {
@@ -95,12 +96,14 @@ object AlarmBridge {
                         "currentUser" -> context.getSharedPreferences("prayer_alarm_account", Context.MODE_PRIVATE).getString("user", null)
                         "reconcile" -> AlarmRuntime.reconcile(context)
                         "overview" -> AlarmRuntime.overview(context)
+                        "prayerAlarmPreferences" -> AlarmRules.prayers.map {
+                            PrayerAlarmPreferences.get(context, it).asMap(it)
+                        }
                         "savePrayerAlarm" -> {
                             val prayer = call.argument<String>("prayer")!!
                             PrayerAlarmPreferences.save(context, prayer, PrayerAlarmPreference(
                                 enabled = call.argument<Boolean>("enabled") ?: true,
                                 offset = call.argument<Int>("offset") ?: 0,
-                                snooze = call.argument<Int>("snooze") ?: 10,
                                 ringtone = call.argument<String>("ringtone") ?: ""))
                             AlarmRuntime.reconcile(context)
                         }
@@ -111,15 +114,9 @@ object AlarmBridge {
                             val manager = context.getSystemService(NotificationManager::class.java)
                             mapOf("exact" to AlarmRuntime.canSchedule(context), "notifications" to AlarmRuntime.canNotify(context),
                                 "fullScreen" to (Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent()),
-                                "snooze" to AlarmStore.prefs(context).getInt("snooze", 10),
                                 "error" to AlarmStore.prefs(context).getString("error", null),
                                 "scheduled" to org.json.JSONObject(AlarmStore.prefs(context).getString("registered", "{}"))
                                     .keys().asSequence().count { it.startsWith("prayer/") })
-                        }
-                        "setSnooze" -> {
-                            val minutes = call.argument<Int>("minutes") ?: 10
-                            require(minutes in 1..120)
-                            AlarmStore.prefs(context).edit().putInt("snooze", minutes).commit(); null
                         }
                         "unlockTests" -> { check(AlarmRuntime.isDebug(context)); testUnlocked = true; null }
                         "lockTests" -> { testUnlocked = false; null }

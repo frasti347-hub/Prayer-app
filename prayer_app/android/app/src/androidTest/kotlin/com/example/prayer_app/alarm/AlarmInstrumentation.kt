@@ -76,9 +76,10 @@ class AlarmInstrumentation : Instrumentation() {
             count++
 
             val firstFired = row(id).getLong("first_fired_at")
-            AlarmRuntime.respond(isolated, id, 10)
+            val chosenReminder = now + 600_000
+            AlarmRuntime.respond(isolated, id, chosenReminder)
             check(row(id).getString("status") == "pending")
-            check(row(id).getLong("next_alarm_at") >= now + 590_000)
+            check(row(id).getLong("next_alarm_at") == chosenReminder) { "The explicitly chosen reminder time changed" }
             check(row(id).getLong("first_fired_at") == firstFired)
             val snoozed = row(id).getLong("next_alarm_at")
             AlarmRuntime.reconcile(isolated)
@@ -162,12 +163,11 @@ class AlarmInstrumentation : Instrumentation() {
 
             reset(Triple(id, "Fajr", now + 600_000), Triple(id + 1, "Dhuhr", now + 14_400_000))
             database().use { it.execSQL("UPDATE prayer_schedule SET sunrise_time=? WHERE prayer_name='Fajr'", arrayOf(now + 3_600_000)) }
-            PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=10, snooze=7))
+            PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=10))
             AlarmRuntime.reconcile(isolated)
             check(row(id).getLong("next_alarm_at") == now + 1_200_000) { "Relative delay was not applied" }
             check(row(id).getLong("effective_time") == now + 600_000) { "Alarm offset changed prayer time" }
-            check(PrayerAlarmPreferences.get(isolated, "Fajr").snooze == 7)
-            check(PrayerAlarmPreferences.get(isolated, "Dhuhr").snooze == 10)
+            check(!PrayerAlarmPreferences.get(isolated, "Fajr").asMap("Fajr").containsKey("snooze"))
             // Simulate recalculation on another day. The offset must follow the new prayer time.
             database().use { it.execSQL("UPDATE prayer_instances SET effective_time=? WHERE id=?", arrayOf(now + 300_000, id)) }
             AlarmRuntime.reconcile(isolated)
@@ -175,6 +175,18 @@ class AlarmInstrumentation : Instrumentation() {
             PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=-10))
             AlarmRuntime.reconcile(isolated)
             check(row(id).getLong("next_alarm_at") == now - 300_000) { "Early reminder was not applied" }
+            count++
+
+            PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=23))
+            AlarmRuntime.reconcile(isolated)
+            val customDue = row(id).getLong("next_alarm_at")
+            database().use { it.execSQL("UPDATE prayer_instances SET effective_time=effective_time+60000 WHERE id=?", arrayOf(id)) }
+            AlarmRuntime.reconcile(isolated)
+            check(row(id).getLong("next_alarm_at") == customDue + 60_000) { "Custom alarm did not follow a one-minute prayer shift" }
+            check(PrayerAlarmPreferences.get(isolated, "Fajr").offset == 23) { "Custom offset did not persist" }
+            PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=-15))
+            AlarmRuntime.reconcile(isolated)
+            check(row(id).getLong("next_alarm_at") == row(id).getLong("effective_time") - 900_000) { "Negative custom offset was not applied" }
             count++
 
             PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=120))
@@ -194,11 +206,11 @@ class AlarmInstrumentation : Instrumentation() {
 
             val savedSnooze = now + 120_000
             database().use { it.execSQL("UPDATE prayer_instances SET fire_count=2, next_alarm_at=? WHERE id=?", arrayOf(savedSnooze, id)) }
-            PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=20, snooze=15))
+            PrayerAlarmPreferences.save(isolated, "Fajr", PrayerAlarmPreference(offset=20))
             AlarmRuntime.reconcile(isolated)
             check(row(id).getLong("next_alarm_at") == savedSnooze) { "Editing an offset overwrote an active snooze" }
             database().use { it.execSQL("UPDATE prayer_instances SET status='firing' WHERE id=?", arrayOf(id)) }
-            AlarmRuntime.respond(isolated, id, 120)
+            AlarmRuntime.respond(isolated, id, now + 7_200_000)
             check(row(id).getLong("next_alarm_at") == now + 3_599_000) { "Snooze passed sunrise" }
             count++
 
@@ -217,6 +229,32 @@ class AlarmInstrumentation : Instrumentation() {
             check(row(id).getString("status") == "pending") { "Sunrise changed the existing history cutoff" }
             register(id, now - 7_200_000)
             check(AlarmRuntime.fire(isolated, "prayer/$id", now - 7_200_000).first == null) { "A late Fajr callback rang after sunrise" }
+            count++
+            val utc = java.util.TimeZone.getTimeZone("UTC")
+            fun instant(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int = 0): Long =
+                java.util.Calendar.getInstance(utc).apply { clear(); set(year, month - 1, day, hour, minute, second) }.timeInMillis
+            val midnight = instant(2026, 10, 19, 23, 55, 30)
+            check(ReminderChoices.at(midnight, 0, 10, utc) == instant(2026, 10, 20, 0, 10))
+            check(ReminderChoices.at(midnight, 23, 55, utc) == null) { "An unchanged picker accepted a default delay" }
+            check(ReminderChoices.at(midnight, 23, 50, utc) == null)
+            check(ReminderChoices.at(midnight, 3, 0, utc) == null)
+            check(!ReminderChoices.valid(midnight, 0)) { "A missing reminder time was accepted" }
+            check(!ReminderChoices.valid(midnight, midnight))
+            check(ReminderChoices.valid(midnight, midnight + 60_000))
+            count++
+            val helsinki = java.util.TimeZone.getTimeZone("Europe/Helsinki")
+            val beforeGap = instant(2026, 3, 29, 0, 50)
+            check(ReminderChoices.at(beforeGap, 3, 10, helsinki) == null)
+            check(ReminderChoices.at(beforeGap, 4, 10, helsinki) == instant(2026, 3, 29, 1, 10))
+            val newYork = java.util.TimeZone.getTimeZone("America/New_York")
+            check(ReminderChoices.at(instant(2026, 11, 1, 5, 50), 1, 20, newYork) == instant(2026, 11, 1, 6, 20))
+            count++
+            AlarmStore.prefs(isolated).edit().putInt("snooze", 37).putString("config/Fajr",
+                JSONObject().put("enabled", true).put("offset", 23).put("snooze", 7).toString()).commit()
+            PrayerAlarmPreferences.removeLegacyDefaults(isolated)
+            check(!AlarmStore.prefs(isolated).contains("snooze"))
+            check(!JSONObject(AlarmStore.prefs(isolated).getString("config/Fajr", "{}")).has("snooze"))
+            check(PrayerAlarmPreferences.get(isolated, "Fajr").offset == 23) { "Removing defaults changed the prayer offset" }
             count++
             results.putString("stream", "\n$count native alarm integration checks passed.\n")
             resultCode = Activity.RESULT_OK

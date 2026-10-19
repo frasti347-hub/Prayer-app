@@ -62,12 +62,19 @@ class AlarmAudioService : Service() {
         if (intent?.action == "respond") {
             val id = intent.getLongExtra("id", 0)
             if (id != currentId) return START_NOT_STICKY
+            val requestedAt = System.currentTimeMillis()
+            val confirm = intent.getBooleanExtra("confirm", false)
+            val remindAt = if (confirm) null else {
+                val chosen = intent.getLongExtra("remindAt", 0)
+                // Missing/stale actions must never silence an alarm with a default delay.
+                if (!ReminderChoices.valid(requestedAt, chosen)) return START_NOT_STICKY
+                chosen
+            }
             silence()
             val mine = ++generation
             AlarmBridge.executor.execute {
                 try {
-                    val minutes = if (intent.getBooleanExtra("confirm", false)) null else intent.getIntExtra("minutes", 10)
-                    val uploads = AlarmRuntime.respond(this, id, minutes)
+                    val uploads = AlarmRuntime.respond(this, id, remindAt, requestedAt)
                     AlarmRuntime.reconcile(this)
                     AlarmBackground.run(this, uploads, false) {
                         if (generation == mine) stopSelf(startId)
@@ -88,7 +95,12 @@ class AlarmAudioService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         PrayerAlarmPreferences.stopPreview()
         val prayer = row.getString("prayer_name")
-        val snooze = PrayerAlarmPreferences.get(this, prayer).snooze
+        val chooseReminder = PendingIntent.getActivity(this, 0,
+            Intent(this, PrayerAlarmActivity::class.java).setAction("chooseReminder")
+                .setData(android.net.Uri.parse("prayer-reminder://$id"))
+                .putExtra("id", id).putExtra("chooseReminder", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this))
             .setSmallIcon(com.example.prayer_app.R.drawable.ic_prayer_alarm)
             .setContentTitle(if (id == AlarmRuntime.TEST_ID) "Test alarm · ${row.getString("prayer_name")}" else row.getString("prayer_name"))
@@ -98,7 +110,7 @@ class AlarmAudioService : Service() {
         if (!followup) {
             notification.setFullScreenIntent(open, true)
                 .addAction(action(id, "confirm", "I'm praying"))
-                .addAction(action(id, "snooze", "Snooze ${snooze}m"))
+                .addAction(Notification.Action.Builder(null, "Choose prayer time", chooseReminder).build())
         }
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(NOTIFICATION_ID, notification.build())

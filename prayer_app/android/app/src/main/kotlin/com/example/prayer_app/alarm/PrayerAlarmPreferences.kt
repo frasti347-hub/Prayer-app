@@ -12,12 +12,11 @@ import org.json.JSONObject
 data class PrayerAlarmPreference(
     val enabled: Boolean = true,
     val offset: Int = 0,
-    val snooze: Int = 10,
     val ringtone: String = "",
     val ringtoneName: String = "Default alarm sound"
 ) {
     fun asMap(prayer: String) = mapOf("prayer" to prayer, "enabled" to enabled,
-        "offset" to offset, "snooze" to snooze, "ringtone" to ringtone, "ringtoneName" to ringtoneName)
+        "offset" to offset, "ringtone" to ringtone, "ringtoneName" to ringtoneName)
 }
 
 /** Device-protected preferences are available to the alarm before first unlock. */
@@ -26,13 +25,13 @@ object PrayerAlarmPreferences {
         val prefs = AlarmStore.prefs(context)
         val row = JSONObject(prefs.getString("config/$prayer", "{}"))
         return PrayerAlarmPreference(row.optBoolean("enabled", true), row.optInt("offset", 0),
-            row.optInt("snooze", prefs.getInt("snooze", 10)), row.optString("ringtone", ""),
+            row.optString("ringtone", ""),
             row.optString("ringtoneName", "Default alarm sound"))
     }
 
     fun save(context: Context, prayer: String, value: PrayerAlarmPreference) {
         require(prayer in AlarmRules.prayers)
-        require(value.offset in -120..120 && value.snooze in 1..120)
+        require(value.offset in -120..120)
         val previous = get(context, prayer)
         val selected = if (value.ringtone.isEmpty()) null else ringtones(context).firstOrNull { it["uri"] == value.ringtone }
         require(value.ringtone.isEmpty() || selected != null || value.ringtone == previous.ringtone) {
@@ -40,7 +39,7 @@ object PrayerAlarmPreferences {
         }
         val title = if (value.ringtone.isEmpty()) "Default alarm sound" else selected?.getValue("name") ?: previous.ringtoneName
         check(AlarmStore.prefs(context).edit().putString("config/$prayer", JSONObject()
-            .put("enabled", value.enabled).put("offset", value.offset).put("snooze", value.snooze)
+            .put("enabled", value.enabled).put("offset", value.offset)
             .put("ringtone", value.ringtone).put("ringtoneName", title).toString()).commit())
         if (!value.enabled) {
             AlarmStore.change(context) { rows -> rows.filter { it.getString("prayer_name") == prayer }.forEach {
@@ -48,6 +47,22 @@ object PrayerAlarmPreferences {
                 if (AlarmAudioService.currentId == it.getLong("id")) AlarmAudioService.stop(context, it.getLong("id"))
             } }
         }
+    }
+
+    fun removeLegacyDefaults(context: Context) {
+        val prefs = AlarmStore.prefs(context)
+        if (prefs.getBoolean("explicit_reminder_choice_v1", false)) return
+        val edit = prefs.edit().remove("snooze")
+        AlarmRules.prayers.forEach { prayer ->
+            prefs.getString("config/$prayer", null)?.let { raw ->
+                val value = JSONObject(raw)
+                if (value.has("snooze")) {
+                    value.remove("snooze")
+                    edit.putString("config/$prayer", value.toString())
+                }
+            }
+        }
+        check(edit.putBoolean("explicit_reminder_choice_v1", true).commit())
     }
 
     fun end(row: JSONObject): Long? = listOfNotNull(row.longOrNull("cutoff"), row.longOrNull("alarm_end_at")).minOrNull()
@@ -78,7 +93,7 @@ object PrayerAlarmPreferences {
     }
     @Synchronized fun preview(context: Context, uri: String) {
         stopPreview()
-        check(AlarmAudioService.currentId == null) { "Stop or snooze the active alarm before previewing sounds." }
+        check(AlarmAudioService.currentId == null) { "Respond to the active alarm before previewing sounds." }
         require(ringtones(context).any { it["uri"] == uri })
         preview = RingtoneManager.getRingtone(context, if (uri.isEmpty())
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(uri)).apply {

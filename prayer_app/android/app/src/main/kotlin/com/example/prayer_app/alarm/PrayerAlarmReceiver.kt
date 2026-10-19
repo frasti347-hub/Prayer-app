@@ -16,12 +16,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         AlarmBridge.executor.execute {
             try {
                 when (intent.action) {
-                    "confirm", "snooze" -> {
+                    "confirm" -> {
                         val id = intent.getLongExtra("id", 0)
                         val action = Intent(context, AlarmAudioService::class.java).setAction("respond")
-                            .putExtra("id", id).putExtra("confirm", intent.action == "confirm")
-                            .putExtra("minutes", intent.getIntExtra("minutes", PrayerAlarmPreferences.get(context,
-                                AlarmRuntime.prayerFor(context, id) ?: "Fajr").snooze))
+                            .putExtra("id", id).putExtra("confirm", true)
                         // Notification and activity response actions are user initiated.
                         context.startService(action)
                     }

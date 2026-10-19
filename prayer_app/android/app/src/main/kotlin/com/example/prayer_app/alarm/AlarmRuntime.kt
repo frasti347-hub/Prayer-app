@@ -149,15 +149,15 @@ object AlarmRuntime {
     }
 
     @Synchronized
-    fun respond(context: Context, id: Long, minutes: Int?): List<Long> {
-        if (minutes != null) require(minutes in 1..120)
+    fun respond(context: Context, id: Long, remindAt: Long?, requestedAt: Long = System.currentTimeMillis()): List<Long> {
+        if (remindAt != null) require(ReminderChoices.valid(requestedAt, remindAt))
         val now = System.currentTimeMillis()
         val uploads = mutableListOf<Long>()
         fun apply(row: JSONObject, cutoff: Long?) {
             if (row.getString("status") != "firing") return
             when {
                 AlarmRules.expired(now, cutoff) -> { missed(row); if (id > 0) uploads.add(id) }
-                minutes != null -> row.put("status", "pending").put("next_alarm_at", minOf(now + minutes * 60_000L, cutoff ?: Long.MAX_VALUE))
+                remindAt != null -> row.put("status", "pending").put("next_alarm_at", minOf(remindAt, cutoff ?: Long.MAX_VALUE))
                 else -> {
                     row.put("status", "confirmed").put("confirmed_at", now)
                         .put("response_bucket", AlarmRules.bucket(row.getInt("fire_count")))
@@ -178,9 +178,9 @@ object AlarmRuntime {
             if (index >= 0) {
                 val row = rows[index]
                 // Sunrise ends Fajr delivery; history still uses the next prayer's cutoff.
-                if (minutes != null && AlarmRules.expired(now, PrayerAlarmPreferences.end(row))) {
+                if (remindAt != null && AlarmRules.expired(now, PrayerAlarmPreferences.end(row))) {
                     row.put("status", "pending").put("next_alarm_at", JSONObject.NULL)
-                } else if (minutes != null) apply(row, PrayerAlarmPreferences.end(row)?.minus(1_000))
+                } else if (remindAt != null) apply(row, PrayerAlarmPreferences.end(row)?.minus(1_000))
                 else apply(row, AlarmStore.cutoff(rows, index))
             }
         }
@@ -189,9 +189,6 @@ object AlarmRuntime {
     }
 
     fun test(context: Context): JSONObject? = AlarmStore.prefs(context).getString("test", null)?.let { JSONObject(it) }
-
-    fun prayerFor(context: Context, id: Long): String? = if (id == TEST_ID) test(context)?.optString("prayer_name") else
-        AlarmStore.change(context) { rows -> rows.firstOrNull { it.getLong("id") == id }?.getString("prayer_name") }
 
     fun overview(context: Context): Map<String, Any> {
         val registered = JSONObject(AlarmStore.prefs(context).getString("registered", "{}"))
