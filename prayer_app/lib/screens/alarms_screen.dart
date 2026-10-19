@@ -8,11 +8,13 @@ import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/prayer_values.dart';
 import '../services/prayer_alarm_service.dart';
+import '../services/debug_alarm_service.dart';
 import '../services/prayer_schedule_service.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/alarm_time_picker.dart';
+import '../widgets/debug_alarm_card.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -227,8 +229,11 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                 ],
                 if (overview == null && _error == null)
                   const Center(child: CircularProgressIndicator()),
-                if (overview != null) ...[
+                if (overview != null)
                   for (final config in overview.preferences) _prayerRow(config),
+                if (DebugAlarmService.available)
+                  DebugAlarmCard(onOpenSettings: _openSettings),
+                if (overview != null) ...[
                   const SizedBox(height: 32),
                   Text(
                     'Upcoming alarms',

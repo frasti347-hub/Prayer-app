@@ -273,6 +273,12 @@ class _SettingsScreenState extends State<SettingsScreen>
                     'Allow alarms over the lock screen',
                   ),
                   _setting(
+                    DeviceSetting.displayOverApps,
+                    Icons.layers_outlined,
+                    'Display over other apps',
+                    'Show the alarm screen while using another app',
+                  ),
+                  _setting(
                     DeviceSetting.batteryOptimisation,
                     Icons.battery_saver_outlined,
                     'Battery optimisation',

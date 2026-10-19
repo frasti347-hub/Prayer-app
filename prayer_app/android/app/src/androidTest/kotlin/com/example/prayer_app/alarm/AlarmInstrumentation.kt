@@ -13,7 +13,12 @@ import java.io.File
 
 /** Runs against a disposable database and preferences, never the account database. */
 class AlarmInstrumentation : Instrumentation() {
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var previewAfterChecks = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        previewAfterChecks = arguments?.getString("previewAfterChecks") == "true"
+        start()
+    }
     override fun onStart() {
         val results = Bundle()
         var count = 0
@@ -49,9 +54,10 @@ class AlarmInstrumentation : Instrumentation() {
             database().use { db ->
                 db.execSQL("""CREATE TABLE prayer_instances (
                     id INTEGER PRIMARY KEY, date TEXT, prayer_name TEXT, effective_time INTEGER,
-                    next_alarm_at INTEGER, status TEXT DEFAULT 'pending', fire_count INTEGER DEFAULT 0,
+                    next_alarm_at INTEGER, status TEXT DEFAULT 'pending', fire_count INTEGER DEFAULT 0, delay_count INTEGER NOT NULL DEFAULT 0,
                     first_fired_at INTEGER, confirmed_at INTEGER, response_bucket TEXT,
                     follow_up_at INTEGER, history_upload_failed INTEGER DEFAULT 0, history_user_id TEXT)""")
+                db.version = 5
                 db.execSQL("CREATE TABLE prayer_schedule (date TEXT, prayer_name TEXT, effective_time INTEGER, sunrise_time INTEGER)")
                 rows.forEach { (id, prayer, due) ->
                     val date = if (prayer == "Isha") "2026-10-18" else "2026-10-19"
@@ -80,6 +86,9 @@ class AlarmInstrumentation : Instrumentation() {
             AlarmRuntime.respond(isolated, id, chosenReminder)
             check(row(id).getString("status") == "pending")
             check(row(id).getLong("next_alarm_at") == chosenReminder) { "The explicitly chosen reminder time changed" }
+            check(row(id).getInt("delay_count") == 1)
+            AlarmRuntime.respond(isolated, id, chosenReminder)
+            check(row(id).getInt("delay_count") == 1) { "A duplicate response counted twice" }
             check(row(id).getLong("first_fired_at") == firstFired)
             val snoozed = row(id).getLong("next_alarm_at")
             AlarmRuntime.reconcile(isolated)
@@ -94,10 +103,10 @@ class AlarmInstrumentation : Instrumentation() {
             val confirmed = row(id)
             check(confirmed.getString("response_bucket") == "green_yellow")
             check(confirmed.isNull("next_alarm_at"))
-            check(confirmed.getLong("follow_up_at") >= now + 1_190_000)
+            check(confirmed.isNull("follow_up_at")) { "Confirmation scheduled an unwanted alarm" }
             check(confirmed.getInt("history_upload_failed") == 1)
             AlarmRuntime.respond(isolated, id, null)
-            check(row(id).getLong("follow_up_at") == confirmed.getLong("follow_up_at")) { "Confirmation duplicated follow-up" }
+            check(row(id).isNull("follow_up_at")) { "Confirmation duplicated follow-up" }
             count++
 
             reset(Triple(id, "Isha", now - 7_200_000), Triple(id + 1, "Fajr", now - 1000), Triple(id + 2, "Dhuhr", now + 3_600_000))
@@ -210,8 +219,9 @@ class AlarmInstrumentation : Instrumentation() {
             AlarmRuntime.reconcile(isolated)
             check(row(id).getLong("next_alarm_at") == savedSnooze) { "Editing an offset overwrote an active snooze" }
             database().use { it.execSQL("UPDATE prayer_instances SET status='firing' WHERE id=?", arrayOf(id)) }
-            AlarmRuntime.respond(isolated, id, now + 7_200_000)
-            check(row(id).getLong("next_alarm_at") == now + 3_599_000) { "Snooze passed sunrise" }
+            check(runCatching { AlarmRuntime.respond(isolated, id, now + 7_200_000) }.isFailure)
+            check(row(id).getLong("next_alarm_at") == savedSnooze) { "An invalid delay changed the alarm time" }
+            check(row(id).getInt("delay_count") == 0) { "An invalid delay consumed a count" }
             count++
 
             val sounds = PrayerAlarmPreferences.ringtones(isolated)
@@ -234,20 +244,19 @@ class AlarmInstrumentation : Instrumentation() {
             fun instant(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int = 0): Long =
                 java.util.Calendar.getInstance(utc).apply { clear(); set(year, month - 1, day, hour, minute, second) }.timeInMillis
             val midnight = instant(2026, 10, 19, 23, 55, 30)
-            check(ReminderChoices.at(midnight, 0, 10, utc) == instant(2026, 10, 20, 0, 10))
-            check(ReminderChoices.at(midnight, 23, 55, utc) == null) { "An unchanged picker accepted a default delay" }
-            check(ReminderChoices.at(midnight, 23, 50, utc) == null)
-            check(ReminderChoices.at(midnight, 3, 0, utc) == null)
+            check(ReminderChoices.afterMinutes(midnight, 15) == instant(2026, 10, 20, 0, 10, 30))
+            check(ReminderChoices.afterMinutes(midnight, 0) == null) { "An unchanged picker accepted a default delay" }
+            check(ReminderChoices.afterMinutes(midnight, -1) == null)
+            check(ReminderChoices.afterMinutes(midnight, 121) == null)
+            check(ReminderChoices.afterMinutes(midnight, 120) == midnight + ReminderChoices.MAX_DELAY)
+            check(ReminderChoices.afterMinutes(Long.MAX_VALUE, 1) == null)
             check(!ReminderChoices.valid(midnight, 0)) { "A missing reminder time was accepted" }
             check(!ReminderChoices.valid(midnight, midnight))
             check(ReminderChoices.valid(midnight, midnight + 60_000))
             count++
-            val helsinki = java.util.TimeZone.getTimeZone("Europe/Helsinki")
             val beforeGap = instant(2026, 3, 29, 0, 50)
-            check(ReminderChoices.at(beforeGap, 3, 10, helsinki) == null)
-            check(ReminderChoices.at(beforeGap, 4, 10, helsinki) == instant(2026, 3, 29, 1, 10))
-            val newYork = java.util.TimeZone.getTimeZone("America/New_York")
-            check(ReminderChoices.at(instant(2026, 11, 1, 5, 50), 1, 20, newYork) == instant(2026, 11, 1, 6, 20))
+            check(ReminderChoices.afterMinutes(beforeGap, 20) == instant(2026, 3, 29, 1, 10))
+            check(ReminderChoices.afterMinutes(instant(2026, 11, 1, 5, 50), 30) == instant(2026, 11, 1, 6, 20))
             count++
             AlarmStore.prefs(isolated).edit().putInt("snooze", 37).putString("config/Fajr",
                 JSONObject().put("enabled", true).put("offset", 23).put("snooze", 7).toString()).commit()
@@ -256,17 +265,144 @@ class AlarmInstrumentation : Instrumentation() {
             check(!JSONObject(AlarmStore.prefs(isolated).getString("config/Fajr", "{}")).has("snooze"))
             check(PrayerAlarmPreferences.get(isolated, "Fajr").offset == 23) { "Removing defaults changed the prayer offset" }
             count++
+            reset(Triple(id, "Fajr", now - 1_000), Triple(id + 1, "Dhuhr", now + 3_600_000))
+            database().use { it.execSQL("UPDATE prayer_instances SET status='firing',fire_count=99 WHERE id=?", arrayOf(id)) }
+            for (delay in 1..3) {
+                val chosen = System.currentTimeMillis() + 120_000
+                AlarmRuntime.respond(isolated, id, chosen)
+                check(row(id).getInt("delay_count") == delay) { "An accepted delay did not increment exactly once" }
+                check(JSONObject(AlarmStore.prefs(isolated).getString("registered", "{}")).getLong("prayer/$id") == chosen)
+                AlarmRuntime.respond(isolated, id, chosen)
+                check(row(id).getInt("delay_count") == delay)
+                database().use { it.execSQL("UPDATE prayer_instances SET status='firing' WHERE id=?", arrayOf(id)) }
+            }
+            AlarmRuntime.respond(isolated, id, null)
+            check(row(id).getString("response_bucket") == "yellow") { "History color did not use the delay counter" }
+            check(row(id).isNull("follow_up_at"))
+            count++
+            val testDue = System.currentTimeMillis() + 3_600_000
+            AlarmRuntime.scheduleDebugAlarm(isolated, testDue)
+            check(AlarmRuntime.test(isolated)!!.getLong("next_alarm_at") == testDue) { "Test alarm changed the selected time" }
+            check(AlarmRuntime.debugAlarmStatus(isolated)["scheduled"] == true) { "Test alarm was not registered" }
+            val replacementDue = testDue + 60_000
+            AlarmRuntime.scheduleDebugAlarm(isolated, replacementDue)
+            check(AlarmRuntime.fire(isolated, "test/-1", testDue).first == null) { "Replaced test alarm still fired" }
+            check(AlarmRuntime.test(isolated)!!.getLong("next_alarm_at") == replacementDue)
+            check(runCatching { AlarmRuntime.scheduleDebugAlarm(isolated, 0) }.isFailure)
+            check(AlarmRuntime.test(isolated)!!.getLong("next_alarm_at") == replacementDue) { "Invalid time overwrote the test alarm" }
+            count++
+            val standalone = AlarmRuntime.test(isolated)!!.put("status", "firing").put("fire_count", 1)
+            AlarmStore.prefs(isolated).edit().putString("test", standalone.toString()).commit()
+            // There is deliberately no test-history table in this fixture: a standalone
+            // alarm confirmation must not attempt to record a prayer or test-prayer result.
+            AlarmRuntime.respond(isolated, AlarmRuntime.TEST_ID, null)
+            check(AlarmRuntime.test(isolated)!!.getString("status") == "confirmed")
+            AlarmRuntime.cancelTest(isolated)
+            check(AlarmRuntime.test(isolated) == null)
+            check(AlarmRuntime.debugAlarmStatus(isolated)["scheduled"] == false)
+            count++
+            check(!AlarmRuntime.claimTestDelivery(isolated, standalone)) { "A cancelled delivery was accepted" }
+            AlarmRuntime.scheduleDebugAlarm(isolated, replacementDue)
+            val newer = AlarmRuntime.test(isolated)!!.put("status", "firing")
+            AlarmStore.prefs(isolated).edit().putString("test", newer.toString()).commit()
+            check(!AlarmRuntime.claimTestDelivery(isolated, standalone)) { "An old alarm session replaced a new one" }
+            check(AlarmRuntime.claimTestDelivery(isolated, newer)) { "A current delivery was rejected" }
+            AlarmAudioService.currentId = null
+            count++
+            val beforeRecovery = AlarmRuntime.test(isolated)!!
+            AlarmRuntime.reconcile(isolated)
+            val recoveredTest = AlarmRuntime.fire(isolated, "test/-1", beforeRecovery.getLong("next_alarm_at")).first
+            check(recoveredTest != null) { "A ringing test alarm was not restored after process death" }
+            check(recoveredTest.getInt("fire_count") == beforeRecovery.getInt("fire_count"))
+            check(AlarmStore.delays(recoveredTest) == AlarmStore.delays(beforeRecovery)) { "Restoration consumed a delay" }
+            count++
+            val previousSession = recoveredTest.getString("session")
+            AlarmRuntime.ringDebugAlarm(isolated)
+            val restarted = AlarmRuntime.test(isolated)!!
+            check(restarted.getString("session") != previousSession)
+            check(restarted.getInt("fire_count") == 0 && AlarmStore.delays(restarted) == 0)
+            check(restarted.getLong("next_alarm_at") - System.currentTimeMillis() in 1..1_000)
+            check(!AlarmRuntime.claimTestDelivery(isolated, recoveredTest)) { "Restart accepted the previous test delivery" }
+            restarted.put("status", "firing").put("fire_count", 1)
+            AlarmStore.prefs(isolated).edit().putString("test", restarted.toString()).commit()
+            check(runCatching { AlarmRuntime.respond(isolated, AlarmRuntime.TEST_ID, null, testSession = previousSession) }.isFailure)
+            check(AlarmRuntime.test(isolated)!!.getString("status") == "firing") { "An old response completed the restarted test" }
+            val delayStartedAt = System.currentTimeMillis()
+            val minutesDue = ReminderChoices.afterMinutes(delayStartedAt, 23)!!
+            AlarmRuntime.respond(isolated, AlarmRuntime.TEST_ID, minutesDue, delayStartedAt, restarted.getString("session"))
+            check(AlarmRuntime.test(isolated)!!.getLong("next_alarm_at") == delayStartedAt + 23 * 60_000)
+            check(AlarmRuntime.test(isolated)!!.getInt("delay_count") == 1)
+            AlarmRuntime.ringDebugAlarm(isolated)
+            check(AlarmRuntime.test(isolated)!!.getString("session") != restarted.getString("session")) { "A delayed test could not be restarted" }
+            count++
+            try {
+                AlarmAudioService.currentId = id
+                val beforeBlockedRestart = AlarmRuntime.test(isolated)!!.toString()
+                check(runCatching { AlarmRuntime.ringDebugAlarm(isolated) }.isFailure)
+                check(AlarmRuntime.test(isolated)!!.toString() == beforeBlockedRestart) { "A real prayer allowed test replacement" }
+                check(!AlarmRuntime.claimTestDelivery(isolated, newer)) { "Test delivery interrupted a real prayer alarm" }
+                check(AlarmAudioService.currentId == id)
+                val dueNow = System.currentTimeMillis() - 1_000
+                newer.put("status", "pending").put("next_alarm_at", dueNow)
+                AlarmStore.prefs(isolated).edit().putString("test", newer.toString())
+                    .putString("registered", JSONObject().put("test/-1", dueNow).toString()).commit()
+                check(AlarmRuntime.fire(isolated, "test/-1", dueNow).first == null) { "A test fired over an active prayer" }
+                check(AlarmRuntime.test(isolated)!!.getString("status") == "cancelled")
+                check(AlarmAudioService.currentId == id)
+            } finally {
+                AlarmAudioService.currentId = null
+                AlarmRuntime.cancelTest(isolated)
+            }
+            count++
+            lateinit var playback: AlarmPlayback
+            fun awaitPlayback(message: String) {
+                val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+                var playing = false
+                do {
+                    Thread.sleep(100)
+                    runOnMainSync { playing = playback.isPlaying }
+                } while (!playing && android.os.SystemClock.elapsedRealtime() < deadline)
+                check(playing) { message }
+            }
+            try {
+                runOnMainSync {
+                    playback = AlarmPlayback(base, android.net.Uri.parse("content://missing.alarm.test/deleted-sound"))
+                    playback.start()
+                }
+                check(playback.isPlaying) { "An unavailable selected ringtone left the alarm silent" }
+                count++
+                val playerField = AlarmPlayback::class.java.getDeclaredField("player").apply { isAccessible = true }
+                runOnMainSync { (playerField.get(playback) as android.media.MediaPlayer).pause() }
+                awaitPlayback("Playback did not recover from an unexpected pause")
+                count++
+                runOnMainSync { (playerField.get(playback) as android.media.MediaPlayer).reset() }
+                awaitPlayback("Playback did not recreate a failed media player")
+                count++
+            } finally {
+                runOnMainSync { playback.stop() }
+            }
+            check(!playback.isActive && !playback.isPlaying) { "Playback continued after explicit stop" }
+            Thread.sleep(2_500)
+            check(!playback.isPlaying) { "A queued recovery callback restarted a stopped alarm" }
+            count++
             results.putString("stream", "\n$count native alarm integration checks passed.\n")
             resultCode = Activity.RESULT_OK
         } catch (error: Throwable) {
             results.putString("stream", "\nNative alarm check failed after $count checks: ${error.stackTraceToString()}\n")
         } finally {
             try {
+                AlarmRuntime.cancelTest(isolated)
                 if (file.exists()) database().use { it.execSQL("UPDATE prayer_instances SET status='confirmed', next_alarm_at=NULL, follow_up_at=NULL") }
                 AlarmRuntime.reconcile(isolated)
                 AlarmStore.prefs(isolated).edit().clear().commit()
                 file.delete()
             } catch (_: Exception) { }
+        }
+        if (resultCode == Activity.RESULT_OK && previewAfterChecks) {
+            // Use only in a disposable Android user: opens the actual ringing UI
+            // without needing an account or changing anyone's prayer schedule.
+            AlarmRuntime.scheduleDebugAlarm(base, System.currentTimeMillis() + 10_000, openPreview = true)
+            results.putString("stream", results.getString("stream") + "Interactive test alarm scheduled in 10 seconds.\n")
         }
         finish(resultCode, results)
     }

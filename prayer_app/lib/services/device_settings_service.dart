@@ -7,6 +7,7 @@ enum DeviceSetting {
   notifications,
   exactAlarms,
   fullScreenAlarms,
+  displayOverApps,
   batteryOptimisation,
   appPermissions,
 }
@@ -35,6 +36,7 @@ class AndroidDeviceSettingsService implements DeviceSettingsService {
       DeviceSetting.notifications,
       DeviceSetting.exactAlarms,
       DeviceSetting.fullScreenAlarms,
+      DeviceSetting.displayOverApps,
     ]) {
       final value = data[setting.name];
       if (value is bool) statuses[setting] = value ? 'Allowed' : 'Not allowed';

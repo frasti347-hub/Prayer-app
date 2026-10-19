@@ -17,6 +17,7 @@ class HomePrayer {
     this.effectiveTime,
     this.nextAlarmAt,
     this.configuredAlarmTime,
+    this.hasStarted = false,
     this.status = PrayerStatus.pending,
     this.responseBucket,
   });
@@ -26,11 +27,13 @@ class HomePrayer {
   final DateTime? effectiveTime;
   final DateTime? nextAlarmAt;
   final DateTime? configuredAlarmTime;
+  final bool hasStarted;
   final PrayerStatus status;
   final ResponseBucket? responseBucket;
 
-  DateTime? get displayedAlarmTime =>
-      nextAlarmAt ?? configuredAlarmTime ?? effectiveTime;
+  DateTime? get displayedAlarmTime => hasStarted
+      ? configuredAlarmTime ?? effectiveTime
+      : nextAlarmAt ?? configuredAlarmTime ?? effectiveTime;
 
   ResponseBucket? bucketAt(DateTime now) {
     if (effectiveTime == null || effectiveTime!.isAfter(now)) return null;
@@ -321,6 +324,10 @@ class HomeController extends ChangeNotifier {
             outcomes[name.storedValue]?['next_alarm_at'],
             locationSettings,
           ),
+          hasStarted:
+              ((outcomes[name.storedValue]?['fire_count'] as num?)?.toInt() ??
+                  0) >
+              0,
           configuredAlarmTime: _configuredTime(
             times[name.storedValue],
             name,

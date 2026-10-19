@@ -444,6 +444,7 @@ void main() {
         await db.execute(
           'ALTER TABLE prayer_instances DROP COLUMN follow_up_at',
         );
+        await db.execute('ALTER TABLE prayer_instances DROP COLUMN delay_count');
         await db.setVersion(1);
         await disk.close();
         expect(await disk.getCalculationSettings(), isNull);

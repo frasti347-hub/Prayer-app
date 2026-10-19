@@ -58,6 +58,7 @@ class MainActivity : FlutterActivity() {
         val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
         return mapOf(
             "notifications" to com.example.prayer_app.alarm.AlarmRuntime.canNotify(this),
+            "displayOverApps" to Settings.canDrawOverlays(this),
             "exactAlarms" to (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()),
             "fullScreenAlarms" to (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()),
             "batteryOptimisation" to (Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(packageName)),
@@ -81,6 +82,7 @@ class MainActivity : FlutterActivity() {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri) else appDetails()
             "fullScreenAlarms" -> if (Build.VERSION.SDK_INT >= 34)
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri) else appDetails()
+            "displayOverApps" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             "batteryOptimisation" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             "appPermissions" -> appDetails()
             else -> throw IllegalArgumentException("Unknown device setting")
