@@ -205,7 +205,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                 const PrayerPageHeader(
                   eyebrow: 'YOUR DAILY SCHEDULE',
                   title: 'Prayer alarms',
-                  subtitle: 'A reminder for every prayer.',
                 ),
                 if (_error != null) ...[
                   AlarmPanel(child: AlarmNotice(_error!, error: true)),
@@ -234,12 +233,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                         '$active of ${overview.preferences.length} enabled. Tap a prayer to edit.',
                   ),
                   for (final config in overview.preferences) _prayerRow(config),
-                  AlarmSectionHeading(
-                    'Upcoming alarms',
-                    detail: _location == null
-                        ? 'Your queued reminders, in order.'
-                        : 'Times in ${_location!.timeZone}',
-                  ),
+                  const AlarmSectionHeading('Upcoming alarms'),
                   if (queued.isEmpty)
                     AlarmPanel(
                       child: Column(
@@ -269,12 +263,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                       ),
                     )
                   else ...[
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 16),
-                      child: AlarmNotice(
-                        'Your schedule covers the coming week and renews automatically.',
-                      ),
-                    ),
                     for (var i = 0; i < queued.length; i++)
                       if (i == 0 || !_sameDay(queued[i].due, queued[i - 1].due))
                         _upcomingDay(
@@ -364,13 +352,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
             ),
             const SizedBox(height: 4),
             Text(_nextLabel(next)),
-            if (_location != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Times in ${_location!.timeZone}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
             const SizedBox(height: 20),
             const Divider(),
             const SizedBox(height: 16),
