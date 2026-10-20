@@ -78,7 +78,8 @@ void main() {
     (tester) async {
       await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
       await tester.pumpAndSettle();
-      expect(find.text('Fajr'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byTooltip('Edit Fajr alarm'), 200);
+      expect(find.text('Fajr'), findsWidgets);
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(configs.first.enabled, isFalse);
@@ -404,6 +405,7 @@ void main() {
     (const Size(375, 812), 1.0),
     (const Size(320, 568), 2.0),
     (const Size(844, 390), 1.5),
+    (const Size(1024, 768), 1.0),
     (const Size(390, 844), 3.2),
   ]) {
     testWidgets('alarm controls fit ${scenario.$1} with text ${scenario.$2}', (
@@ -458,6 +460,10 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ringtone'));
+      await tester.pumpAndSettle();
+      expect(find.text('Find your sound'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -492,4 +498,117 @@ void main() {
     await tester.pumpAndSettle();
     expect(saved!.offset, greaterThan(10));
   });
+
+  testWidgets('time shortcut saves the offset across midnight', (tester) async {
+    PrayerAlarmConfig? saved;
+    final prayer = DateTime(2026, 10, 20, 0, 5);
+    await tester.pumpWidget(
+      app(
+        PrayerAlarmEditor(
+          config: const PrayerAlarmConfig(prayer: PrayerName.isha),
+          next: UpcomingPrayerAlarm(
+            prayer: PrayerName.isha,
+            date: '2026-10-20',
+            due: prayer,
+            prayerTime: prayer,
+          ),
+          formatTime: time,
+          save: (value) async => saved = value,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10 min before'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '10 min before'))
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.text('Set time'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alarm at 23:55'), findsOneWidget);
+    await tester.tap(find.text('Save alarm'));
+    await tester.pumpAndSettle();
+    expect(saved!.offset, -10);
+  });
+
+  testWidgets('at prayer time shortcut resolves a repeated DST clock time', (
+    tester,
+  ) async {
+    final location = PrayerCalculationSettings(
+      latitude: 60.1699,
+      longitude: 24.9384,
+      timeZone: 'Europe/Helsinki',
+    );
+    // Both instants show 03:30 when the clock falls back. An explicit preset
+    // must override the offset remembered by the wheel's clock-only selection.
+    final prayer = DateTime.utc(2026, 10, 25, 1, 30);
+    PrayerAlarmConfig? saved;
+    await tester.pumpWidget(
+      app(
+        PrayerAlarmEditor(
+          config: const PrayerAlarmConfig(prayer: PrayerName.fajr, offset: -60),
+          next: UpcomingPrayerAlarm(
+            prayer: PrayerName.fajr,
+            date: '2026-10-25',
+            due: prayer.subtract(const Duration(minutes: 60)),
+            prayerTime: prayer,
+          ),
+          toLocal: location.atLocation,
+          formatTime: (value) => time(location.atLocation(value)),
+          save: (value) async => saved = value,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Change alarm time'));
+    await tester.pumpAndSettle();
+    expect(initialClock(tester), (3, 30));
+    await tester.tap(find.text('At prayer time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set time'));
+    await tester.pumpAndSettle();
+    expect(find.text('At prayer time'), findsOneWidget);
+    await tester.tap(find.text('Save alarm'));
+    await tester.pumpAndSettle();
+    expect(saved!.offset, 0);
+  });
+
+  testWidgets(
+    'next alarm shows earliest queued time and ignores planned times',
+    (tester) async {
+      UpcomingPrayerAlarm alarm(
+        int hour,
+        int minute, {
+        bool scheduled = true,
+      }) => UpcomingPrayerAlarm(
+        prayer: PrayerName.fajr,
+        date: '2030-01-05',
+        prayerTime: DateTime(2030, 1, 5, hour, minute),
+        due: DateTime(2030, 1, 5, hour, minute),
+        scheduled: scheduled,
+      );
+      await tester.pumpWidget(
+        app(
+          AlarmsScreen(
+            load: () async => AlarmOverview(
+              preferences: const [],
+              upcoming: [
+                alarm(7, 30),
+                alarm(5, 0, scheduled: false),
+                alarm(6, 15),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('6:15 AM'), findsOneWidget);
+      expect(find.text('7:30 AM'), findsNothing);
+      expect(find.text('5:00 AM'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
