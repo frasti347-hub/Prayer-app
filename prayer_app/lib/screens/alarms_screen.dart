@@ -386,9 +386,10 @@ class _AlarmsScreenState extends State<AlarmsScreen>
       padding: EdgeInsets.zero,
       child: ExpansionTile(
         initiallyExpanded: expanded,
+        minTileHeight: 56,
         shape: const Border(),
         collapsedShape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
         childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
         title: Text(
           _date(alarms.first.due),
@@ -398,7 +399,8 @@ class _AlarmsScreenState extends State<AlarmsScreen>
         children: [
           for (final alarm in alarms)
             ListTile(
-              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 64,
               leading: AlarmPrayerIcon(alarm.prayer),
               title: Text(
                 '${alarm.prayer.storedValue}${alarm.followup ? ' follow-up' : ''} · ${_time(alarm.due)}',
