@@ -10,12 +10,14 @@ A Flutter app for Android that helps you keep track of the five daily prayers. I
 - Displays a calculated Hijri date over the Kaaba artwork and advances it at local sunset.
 - Saves your location, calculation preferences, and schedules locally so prayer times remain available offline.
 - Offers calculation-method and Asr choices, plus shortcuts to Android location, alarm, and permission settings.
+- Schedules Android prayer alarms with a separate on/off switch, timing offset, and ringtone for each prayer.
+- Opens a prayer response screen with "I'm praying" and a delay chooser, and saves outcomes locally before uploading them to the signed-in account.
 - Supports email accounts, session restoration, password recovery, and account history through Supabase.
 - Displays recorded account history in a dated prayer grid, with outcome labels and missed-prayer summaries.
 
 ## Screenshots
 
-These are renders of the actual Flutter screens using sample data. The history shown below is illustrative, not live account data.
+Fresh renders from the current app on `main`, updated 20 October 2026. These use the actual Flutter screens with sample schedules, history, and device permissions, not live account data.
 
 <table>
   <tr>
@@ -38,6 +40,16 @@ These are renders of the actual Flutter screens using sample data. The history s
     <td><img src="docs/screenshots/settings.png" alt="Location, prayer calculation, and Android settings controls" width="240"></td>
     <td><img src="docs/screenshots/sign-in.png" alt="Email and password sign-in form" width="240"></td>
   </tr>
+  <tr>
+    <th>Prayer alarms</th>
+    <th>Alarm editor</th>
+    <th>Upcoming alarms</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/alarms.png" alt="Five prayer alarms with independent on/off switches and next ring times" width="240"></td>
+    <td><img src="docs/screenshots/alarm-editor.png" alt="Fajr alarm editor with timing offset, sunrise deadline, and ringtone selection" width="240"></td>
+    <td><img src="docs/screenshots/upcoming-alarms.png" alt="Dated list of queued prayer alarms with their ring times and original prayer times" width="240"></td>
+  </tr>
 </table>
 
 ## How prayer times work
@@ -50,16 +62,14 @@ Sunrise and sunset use the saved location. The moon's path is a visual indicatio
 
 ## Current development status
 
-Prayer-time calculation, local persistence, the redesigned interface, and account/history integration are implemented. Android location has been checked in the emulator.
+Prayer-time calculation, local persistence, the redesigned interface, and account/history integration are implemented. Android alarms include a rolling week of schedules, per-prayer controls, lock-screen responses, chosen delays, and restoration after reboot. Outcomes save locally before upload, with a Retry action for failed history uploads. Android location and alarm flows have been checked in the emulator.
 
 The following work remains:
 
-- Background alarm delivery, repeating reminders, and the full-screen prayer response flow.
-- Connecting prayer-response handlers to local outcomes and cloud uploads, including manual upload recovery.
 - Configuring the Google sign-in provider before its sign-in option can be used.
-- Completing physical Android device checks for location, account callbacks, session restoration, and password recovery.
+- Completing physical Android device checks for alarm delivery and permissions, location, account callbacks, session restoration, and password recovery.
 
-The app is under development. The presence of an alarm or permission setting does not mean background alarms are already implemented.
+The app is under development. Alarm delivery depends on Android permissions and device behavior. After force-stopping the app, open it again to restore alarms.
 
 ## Run locally
 
@@ -102,7 +112,7 @@ To render fresh UI previews:
 flutter test --no-pub tool/render_home_preview.dart tool/render_ui_rehaul.dart
 ```
 
-The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account.
+The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. Copy the day/night home renders and the schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
 
 ## Project notes
 
