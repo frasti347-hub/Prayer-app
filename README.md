@@ -17,7 +17,7 @@ A Flutter app for Android that helps you keep track of the five daily prayers. I
 
 ## Screenshots
 
-Fresh renders from the current app on `main`, updated 20 October 2026. These use the actual Flutter screens with sample schedules, history, and device permissions, not live account data.
+Fresh renders from the app on `main`, updated 20 October 2026, including the redesigned alarm screens and compact upcoming-alarm cards. These use the actual Flutter screens with sample schedules, history, device permissions, and ringtone names, not live account data.
 
 <table>
   <tr>
@@ -56,9 +56,19 @@ Fresh renders from the current app on `main`, updated 20 October 2026. These use
     <th>Upcoming alarms</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/alarms.png" alt="Five prayer alarms with independent on/off switches and next ring times" width="240"></td>
-    <td><img src="docs/screenshots/alarm-editor.png" alt="Fajr alarm editor with timing offset, sunrise deadline, and ringtone selection" width="240"></td>
-    <td><img src="docs/screenshots/upcoming-alarms.png" alt="Dated list of queued prayer alarms with their ring times and original prayer times" width="240"></td>
+    <td><img src="docs/screenshots/alarms.png" alt="Next scheduled alarm highlighted above the daily prayer alarm cards" width="240"></td>
+    <td><img src="docs/screenshots/alarm-editor.png" alt="Fajr alarm editor with enabled switch, timing preview, sunrise guidance, and save button" width="240"></td>
+    <td><img src="docs/screenshots/upcoming-alarms.png" alt="Compact date cards with queued prayer alarms and collapsible upcoming days" width="240"></td>
+  </tr>
+  <tr>
+    <th>Daily alarm controls</th>
+    <th>Alarm time picker</th>
+    <th>Alarm ringtone</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/daily-alarms.png" alt="Asr, Maghrib, and Isha alarm cards with individual switches and ring times" width="240"></td>
+    <td><img src="docs/screenshots/alarm-time-picker.png" alt="Alarm time sheet with timing shortcuts, hour and minute wheels, and persistent action buttons" width="240"></td>
+    <td><img src="docs/screenshots/alarm-ringtone.png" alt="Ringtone picker with the selected alarm sound and buttons to preview each sound" width="240"></td>
   </tr>
 </table>
 
@@ -122,7 +132,7 @@ To render fresh UI previews:
 flutter test --no-pub tool/render_home_preview.dart tool/render_ui_rehaul.dart
 ```
 
-The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. Copy the onboarding, day/night home, schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
+The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. The alarm renders include the overview, daily controls, upcoming dates, editor, time picker, and ringtone picker. Copy the onboarding, day/night home, schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
 
 ## Project notes
 

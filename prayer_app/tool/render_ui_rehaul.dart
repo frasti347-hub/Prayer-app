@@ -49,6 +49,12 @@ void main() {
           'scheduled': 35,
         },
         'debugAlarmStatus' => {'status': 'off'},
+        'ringtones' => [
+          {'uri': '', 'name': 'Default alarm sound'},
+          {'uri': 'preview:morning', 'name': 'Morning light'},
+          {'uri': 'preview:chimes', 'name': 'Soft chimes'},
+          {'uri': 'preview:dawn', 'name': 'Dawn'},
+        ],
         _ => null,
       },
     );
@@ -116,34 +122,35 @@ void main() {
           ),
       ],
       upcoming: [
-        for (final (index, time) in [
-          (5, 3),
-          (14, 12),
-          (16, 20),
-          (18, 3),
-          (20, 0),
-        ].indexed)
-          UpcomingPrayerAlarm(
-            prayer: PrayerName.values[index],
-            date:
-                '${tomorrow.year}-${tomorrow.month.toString().padLeft(2, '0')}-${tomorrow.day.toString().padLeft(2, '0')}',
-            prayerTime: tomorrow.add(
-              Duration(hours: time.$1, minutes: time.$2),
-            ),
-            due: tomorrow.add(
-              Duration(
-                hours: time.$1,
-                minutes: time.$2 + (index == 0 ? 10 : 0),
+        for (var day = 0; day < 7; day++)
+          for (final (index, time) in [
+            (5, 3),
+            (14, 12),
+            (16, 20),
+            (18, 3),
+            (20, 0),
+          ].indexed)
+            UpcomingPrayerAlarm(
+              prayer: PrayerName.values[index],
+              date: historyDateKey(tomorrow.add(Duration(days: day))),
+              prayerTime: tomorrow.add(
+                Duration(days: day, hours: time.$1, minutes: time.$2),
               ),
+              due: tomorrow.add(
+                Duration(
+                  days: day,
+                  hours: time.$1,
+                  minutes: time.$2 + (index == 0 ? 10 : 0),
+                ),
+              ),
+              sunrise: index == 0
+                  ? tomorrow.add(Duration(days: day, hours: 6, minutes: 12))
+                  : null,
+              end: index == 0
+                  ? tomorrow.add(Duration(days: day, hours: 6, minutes: 12))
+                  : null,
+              scheduled: true,
             ),
-            sunrise: index == 0
-                ? tomorrow.add(const Duration(hours: 6, minutes: 12))
-                : null,
-            end: index == 0
-                ? tomorrow.add(const Duration(hours: 6, minutes: 12))
-                : null,
-            scheduled: true,
-          ),
       ],
     );
     String formatTime(DateTime time) =>
@@ -213,11 +220,27 @@ void main() {
         }
       });
       await capture(entry.key);
+      if (entry.key == 'alarms') {
+        await tester.scrollUntilVisible(find.byTooltip('Edit Asr alarm'), 240);
+        await capture('alarm_daily');
+      }
+      if (entry.key == 'alarm_editor') {
+        await tester.tap(find.text('Change alarm time'));
+        await capture('alarm_time_picker');
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text('Ringtone'), 200);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ringtone'));
+        await tester.pumpAndSettle();
+        expect(find.text('Find your sound'), findsOneWidget);
+        await capture('alarm_ringtone');
+      }
       final scrollTo = switch (entry.key) {
         'today' => find.byKey(const Key('prayer-time-button-isha')),
         'history' => find.byKey(const Key('missed-bar-isha')),
         'settings' => find.byKey(const Key('settings-logout')),
-        'alarms' => find.text('Prayer at 8:00 PM'),
+        'alarms' => find.text('Upcoming alarms'),
         _ => null,
       };
       if (scrollTo != null) {
