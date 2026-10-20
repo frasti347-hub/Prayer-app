@@ -21,6 +21,16 @@ Fresh renders from the current app on `main`, updated 20 October 2026. These use
 
 <table>
   <tr>
+    <th>Onboarding 1 of 3</th>
+    <th>Onboarding 2 of 3</th>
+    <th>Onboarding 3 of 3</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/onboarding-1.png" alt="First onboarding screen with daytime Kaaba artwork and an introduction to daily prayer" width="240"></td>
+    <td><img src="docs/screenshots/onboarding-2.png" alt="Second onboarding screen with evening Kaaba artwork and a message about prayer reminders" width="240"></td>
+    <td><img src="docs/screenshots/onboarding-3.png" alt="Third onboarding screen with nighttime Kaaba artwork and an introduction to the app as a prayer reminder" width="240"></td>
+  </tr>
+  <tr>
     <th>Daytime</th>
     <th>Night</th>
     <th>Prayer schedule</th>
@@ -112,7 +122,7 @@ To render fresh UI previews:
 flutter test --no-pub tool/render_home_preview.dart tool/render_ui_rehaul.dart
 ```
 
-The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. Copy the day/night home renders and the schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
+The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. Copy the onboarding, day/night home, schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
 
 ## Project notes
 
