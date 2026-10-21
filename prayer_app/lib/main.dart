@@ -43,35 +43,43 @@ Future<void> main() async {
     ),
   );
   await BackendServices.initialize(SupabaseConfig.fromEnvironment);
+  Future<void>? alarmReady;
   if (PrayerAlarmService.supported) {
     final alarms = PrayerAlarmService.instance;
-    PrayerScheduleService.instance.beforeScheduleChange = alarms.flush;
+    final ready = Completer<void>();
+    alarmReady = ready.future;
+    PrayerScheduleService.instance.beforeScheduleChange = () async {
+      await ready.future;
+      await alarms.flush();
+    };
     PrayerScheduleService.instance.onSchedulesChanged = () async {
       await alarms.reconcile();
     };
-    try {
-      await DatabaseHelper.instance.database;
-      await alarms.syncUser();
-      await alarms.flush();
-      // Populate a rolling week before displaying the app, without requesting GPS.
-      final settings = await DatabaseHelper.instance.getCalculationSettings();
-      if (settings != null) {
-        await PrayerScheduleService.instance.buildSchedules(
-          AppClock.instance.now(),
-          settings,
-          daysAhead: 7,
-        );
-      }
-    } catch (_) {
-      // A platform delivery problem must not leave the app on its launch screen.
-      // Settings reports delivery status and offers a retry.
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(() async {
+        try {
+          await DatabaseHelper.instance.database;
+          await alarms.syncUser();
+          await alarms.flush();
+        } catch (_) {
+          // Saved rows remain available when the platform bridge fails.
+        } finally {
+          ready.complete();
+        }
+        try {
+          await PrayerScheduleService.instance.refresh(AppClock.instance.now());
+        } catch (_) {
+          // Settings exposes platform delivery failures and retry controls.
+        }
+      }());
+    });
   }
-  runApp(const MyApp());
+  runApp(MyApp(alarmReady: alarmReady));
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({this.auth, super.key});
+  const MyApp({this.auth, this.alarmReady, super.key});
+  final Future<void>? alarmReady;
   final AuthService? auth;
 
   @override
@@ -118,7 +126,11 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _onSession(SessionEvent event) {
-    unawaited(PrayerAlarmService.instance.syncUser());
+    BackendServices.historyPages?.sessionChanged();
+    unawaited(() async {
+      await widget.alarmReady;
+      await PrayerAlarmService.instance.syncUser();
+    }());
     if (event == SessionEvent.passwordRecovery) {
       _recovering = true;
       _replace(

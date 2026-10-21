@@ -79,6 +79,33 @@ void main() {
   }
 
   test(
+    'saved rows publish before a slow alarm preference bridge returns',
+    () async {
+      await seed();
+      controller.dispose();
+      final preferences = Completer<List<PrayerAlarmConfig>>();
+      final visible = Completer<void>();
+      controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: () => preferences.future,
+      );
+      controller.addListener(() {
+        if (controller.today.every((prayer) => prayer.effectiveTime != null) &&
+            !visible.isCompleted) {
+          visible.complete();
+        }
+      });
+      final refresh = controller.refresh();
+      await visible.future;
+      expect(preferences.isCompleted, isFalse);
+      expect(controller.today.first.effectiveTime, DateTime(2026, 10, 8, 5));
+      preferences.complete([]);
+      await refresh;
+    },
+  );
+
+  test(
     'delaying a ringing prayer does not change its configured Home time',
     () async {
       await seed();
@@ -154,10 +181,7 @@ void main() {
         controller.nextPrayer!.displayedAlarmTime,
         DateTime(2026, 10, 8, 18, 3),
       );
-      expect(
-        controller.today[2].displayedAlarmTime,
-        DateTime(2026, 10, 8, 16),
-      );
+      expect(controller.today[2].displayedAlarmTime, DateTime(2026, 10, 8, 16));
       expect(controller.today[0].bucketAt(now), ResponseBucket.brightGreen);
       expect(controller.today[1].bucketAt(now), ResponseBucket.red);
       expect(controller.today[2].bucketAt(now), isNull);

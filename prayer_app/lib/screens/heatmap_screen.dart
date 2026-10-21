@@ -58,13 +58,9 @@ class _HeatmapScreenState extends State<HeatmapScreen>
   @override
   void initState() {
     super.initState();
-    final history = BackendServices.history;
     _controller =
         widget.controller ??
-        HeatmapController(
-          loadPage: history?.loadPage,
-          loadMissedCounts: history?.missedCounts,
-        );
+        HeatmapController(cache: BackendServices.historyPages);
     _scroll.addListener(_loadOlderNearTop);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_controller.refresh());
@@ -143,7 +139,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
                   ),
                   const SizedBox(height: 20),
                 ],
-                if (_controller.isLoading)
+                if (_controller.isLoading && !_controller.hasSnapshot)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 16),
                     child: LinearProgressIndicator(

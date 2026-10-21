@@ -332,6 +332,29 @@ class DatabaseHelper {
   Future<List<Map<String, Object?>>> getPrayerInstances(String date) =>
       _readDate(instancesTable, date);
 
+  Future<Set<String>> completeScheduleDates(List<String> dates) async {
+    if (dates.isEmpty) return {};
+    dates.forEach(_validateDate);
+    final placeholders = List.filled(dates.length, '?').join(',');
+    final rows = await (await database).rawQuery(
+      '''
+      SELECT s.date FROM $scheduleTable s
+      LEFT JOIN $instancesTable i ON i.schedule_id = s.id
+      WHERE s.date IN ($placeholders)
+      GROUP BY s.date
+      HAVING COUNT(DISTINCT s.prayer_name) = ? AND COUNT(i.id) = ?
+        AND MAX(CASE WHEN s.prayer_name = ? THEN s.sunrise_time END) IS NOT NULL
+    ''',
+      [
+        ...dates,
+        PrayerName.values.length,
+        PrayerName.values.length,
+        PrayerName.fajr.storedValue,
+      ],
+    );
+    return rows.map((row) => row['date'] as String).toSet();
+  }
+
   Future<List<Map<String, Object?>>> _readDate(
     String table,
     String date,
