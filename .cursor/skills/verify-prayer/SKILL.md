@@ -1,46 +1,127 @@
 ---
 name: verify-prayer
-description: Run Prayer app host checks and isolated Android emulator journeys for prayer times, alarm delivery, permissions, saved data, and authentication.
+description: Verify Prayer app's Android UI with isolated emulator journeys and host checks for schedules, alarms, permissions, saved data, authentication, and history. Use after changing a user flow or investigating device behavior.
 ---
 
 # Verify Prayer
 
-Read [the feature map](features/README.md) before choosing checks. Run commands from `prayer_app/`. Follow that directory's `AGENTS.md`.
+Read [the feature map](features/README.md) before choosing checks. Run commands from `prayer_app/`, under its `AGENTS.md`. Android is the primary app. The desktop and web folders are Flutter starter targets and cannot prove Android alarms.
 
 ## Launch
 
-Use the installed Flutter SDK, Python 3.10 or later, Java, Android SDK, and Node. Resolve packages with `flutter pub get` and `npm install --ignore-scripts` in `supabase/tests` if missing. No `.env` is needed for these checks.
+Use Flutter compatible with Dart `^3.13.1`, Python 3.10+, Java, Android SDK platform tools on PATH, and Node. This machine has Flutter 3.47.7, Dart 3.13.5, and `Pixel_API_36`. Resolve missing packages with `flutter pub get` and `npm ci --ignore-scripts` in `supabase/tests/`.
 
-Start an available Android emulator with `flutter emulators --launch Pixel_API_36`. On Windows, start background processes with hidden windows. Wait for `adb devices -l` to report a device and `adb -s emulator-5554 shell getprop sys.boot_completed` to return `1`.
+```powershell
+$env:FLUTTER_WINDOWS = 'false'
+$env:FLUTTER_LINUX = 'false'
+$env:ANDROID_USER_HOME = Join-Path $env:USERPROFILE '.android'
+adb devices -l
+$verifySession = Join-Path (Get-Location) ('build/verification-session/' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffffffZ'))
+New-Item -ItemType Directory -Path $verifySession -Force | Out-Null
+```
 
-Run `python tool/verify.py --android emulator-5554`. It runs host checks, builds the app and native test APK, creates a fresh Android user, drives the normal debug APK, and cleans up. Ready means three onboarding Next actions reach Log in. The native checks precede the UI journey.
+If no emulator is running, start the configured AVD in a hidden window and retain its process handle:
 
-The runner installs the debug APK globally on that emulator, preserving app data. Use a development emulator. Do not run two device journeys at once. Device-only reruns use `python tool/verify.py --android emulator-5554 --device-only` and report the reused APK hash. Rebuild after production changes before claiming those changes passed.
+```powershell
+$verifyEmulator = Start-Process -FilePath "$env:ANDROID_SDK_ROOT/emulator/emulator.exe" -ArgumentList @('-avd', 'Pixel_API_36', '-no-snapshot-save') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$verifySession/emulator.stdout.log" -RedirectStandardError "$verifySession/emulator.stderr.log"
+$verifyEmulator.Id | Set-Content "$verifySession/emulator.pid"
+```
+
+Wait in bounded intervals for `adb devices -l` to show `emulator-5554 device` and `adb -s emulator-5554 shell getprop sys.boot_completed` to return `1`. Use the actual assigned serial consistently if different. Never double-launch an AVD still booting.
+
+Use an idle development emulator exclusively. Two journeys cannot share its active user, installed APK, screen, or audio. Separate AVDs with distinct serials work with `verify.py` and `verify_doctor.py`; the older interactive helpers are fixed to `emulator-5554`. Never drive a phone with these helpers.
+
+The runner replaces the installed APK globally while preserving existing users' app data. Back up the current configuration before replacement:
+
+```powershell
+adb -s emulator-5554 shell am get-current-user | Set-Content "$verifySession/original-user.txt"
+adb -s emulator-5554 shell pm list users | Set-Content "$verifySession/original-users.txt"
+$verifyPackage = @(adb -s emulator-5554 shell pm path com.example.prayer_app)
+if ($verifyPackage.Count -eq 1 -and $verifyPackage[0].StartsWith('package:')) {
+    adb -s emulator-5554 pull $verifyPackage[0].Substring(8).Trim() "$verifySession/original-app.apk"
+    if ($LASTEXITCODE -ne 0) { throw 'APK backup failed. Stop before replacing the app.' }
+    Get-FileHash "$verifySession/original-app.apk" | Format-List | Out-File "$verifySession/original-apk-hash.txt"
+}
+```
+
+Stop if an existing installation uses split APKs or cannot be backed up. Then run:
+
+```powershell
+python tool/verify.py --android emulator-5554
+```
+
+This runs analysis, Flutter tests, local PostgreSQL checks, both APK builds, native instrumentation, and the UI journey. It creates an empty disposable Android user; normal app initialization creates SQLite and preferences. No `.env`, hosted credentials, signed-in account, GPS fix, or seed rows are needed for the test-alarm path. Ready means three `Next` actions reach `Log in`, the doctor matches the installed APK, and `Alarm test tools` unlocks. Boot readiness alone is insufficient.
+
+Cleanup below is required after success or failure. Host-only checks use `python tool/verify.py`. To prove the device feature independently after a host failure, preserve that failure, build current APKs, and run the full device journey:
+
+```powershell
+flutter build apk --debug --no-pub --android-project-arg=kotlin.incremental=false
+# Continue only after exit 0.
+.\android\gradlew.bat -p android :app:assembleDebugAndroidTest '-Pkotlin.incremental=false'
+# Continue only after exit 0.
+python tool/verify.py --android emulator-5554 --device-only
+```
+
+Retain both build logs. `--device-only` reuses APKs and records their hash. Rebuild after production changes. Never report a failed full suite as passing because the device-only command passed. The separate `.env` development launcher is `powershell -ExecutionPolicy Bypass -File .\run-android.ps1`.
 
 ## Doctor
 
-Run `adb devices -l`, `flutter --version`, and `adb -s emulator-5554 shell am get-current-user`. The runner verifies `ro.kernel.qemu=1`, waits for its new user to unlock, and guards UI actions against a changed current user. It rejects phones and user 0. If the device or native process crashes, inspect the run's `results.json` and `native.log`. A shell exit code of zero alone does not mean instrumentation passed.
+One read-only check verifies emulator identity, completed boot, API 33+, expected current user, installed package, and exact installed-versus-local APK SHA-256:
+
+```powershell
+$verifyUser = [int](adb -s emulator-5554 shell am get-current-user)
+python tool/verify_doctor.py --android emulator-5554 --user $verifyUser
+```
+
+Require exit 0 and JSON `status: PASS`. Reading the current user grants no drive ownership. For an interrupted journey, use its recorded `android.test_user` as the expected user instead. The runner calls this doctor after reaching `Log in` and saves its result in `results.json`. A hash mismatch identifies a stale or differently configured build. For a restored development APK, pass `--apk "$verifySession/original-app.apk"`.
+
+Run the doctor first whenever the instance looks wrong. Inspect `results.json`, `native.log`, and failure captures. Instrumentation must contain `native alarm integration checks passed.` without crash/failure markers. A zero shell exit alone is insufficient.
 
 ## Drive
 
-Host checks use `python tool/verify.py`. Android checks add `--android emulator-5554`. The test APK has no hosted credentials. Email sign-in and recovery use the real Flutter screens with a fake authentication boundary in `test/auth_flow_test.dart`. Do not call this hosted-account verification.
+The runner matches enabled, unambiguous Android accessibility `text` or `content-desc`, then taps bounds from the fresh accessibility tree. It drives the real debug APK, not a screenshot fixture.
 
-The Android runner follows Next, Alarm test tools, Unlock, Ring test alarm in 10 seconds, Delay, Delay alarm, I'm praying, and View test history. It tests denied notification permission, invalid delay, a saved one-minute delay, lock-screen audio, and a persisted result. It reads a copied SQLite database to verify the result and absence of real-prayer mutations.
+The [alarm recipe](features/alarms.md) follows `Next` three times, `Alarm test tools`, `Unlock`, and `Ring test alarm in 10 seconds`. It checks denied notifications, restores access, rings while locked, rejects an empty `Delay`, accepts `1 minute`, waits for another ring, confirms `I'm praying`, and opens `View test history`. The debug-tools password defaults to `prayer-test-2026` and can be overridden through `PRAYER_TEST_PASSWORD`. It is not an account password.
 
-For scoped diagnosis, `python tool/check_alarm_emulator.py --user <owned-user-id> --list` reads the current accessibility labels. The helper requires a disposable user. Never type real account credentials through it.
+The runner checks started, unmuted alarm-stream playback during both rings and stopped playback after confirmation. It copies SQLite after stopping its own user's app and requires one `Fajr / green_yellow` test response and zero real prayer instances.
+
+Use the matching map file for other entry points. Widget tests drive real screens at existing fake authentication/GPS/platform boundaries. Native fixtures test state rules. Neither proves one continuous GPS-to-real-prayer-to-cloud journey. Missing live accounts, location, or history preconditions remain explicit gaps.
 
 ## Evidence
 
-The runner prints its unique `build/verification/<UTC timestamp>/` path. Keep `results.json`, command logs, XML snapshots, PNGs, and `saved-data.db`. Exit 0 requires every requested check and cleanup to pass. A failed prerequisite is a failure, not a skipped pass.
+The runner prints `prayer_app/build/verification/<UTC timestamp>/`. Keep `results.json`, action timestamps, logs, XML, PNGs, `native.log`, and `saved-data.db`. Evidence is ignored by Git. Link the exact run directory in the handoff. The session directory above retains emulator ownership, backup, and restoration evidence outside disposable Android state.
 
-Drive real user controls and check their effects. Host tests may replace GPS and account network boundaries. Native fixtures are disposable state-rule tests. Debug alarm history is separate from real prayers and does not upload. These checks together do not prove one continuous GPS-to-real-prayer-to-cloud journey. Use the map's phone checks for that gap.
+Capture the user action and resulting state, not only a final screenshot. Verify mutations through a second read-only view, such as the copied SQLite database, and retain audio state for delivery claims. Use real controls, not internal setters or test-only endpoints. Mocks belong only at existing external-service boundaries and must be named in results.
+
+Debug test responses must remain separate from real prayers and hosted history. Physical audibility, manufacturer restrictions, actual reboot, and hosted callbacks/uploads are not proved by an emulator. There is no dry-run flag. `--device-only` still installs APKs, switches users, rings alarms, and writes data.
 
 ## Cleanup
 
-The runner stops only its test user's app, restores the original active Android user, and removes only the user it created. Evidence remains on the host. After a host interruption, inspect `results.json` and `adb shell pm list users`. Restore the recorded original user before stopping and removing the recorded test user. Never remove a user merely because its name resembles a test user.
+The runner's `finally` stops only its test user's app, restores the original active user, then stops and removes only the user it created. Require `android.cleanup: PASS`, empty `cleanup_errors`, and absence of its test user in `adb -s emulator-5554 shell pm list users`.
 
-If this session started an emulator solely for verification, stop that emulator after restoring its original user. Do not stop an emulator another session was already using.
+After interruption, read the exact run's `results.json`. Use its `android.serial`, `original_user`, and `test_user`. Restore and confirm the original user first, then force-stop the recorded test user's app, stop that user, and remove it. Never choose a user by a name prefix or remove user 0. Never remove an unrecorded user.
+
+Restore the existing APK even after a failed run:
+
+```powershell
+if (Test-Path -LiteralPath "$verifySession/original-app.apk") {
+    adb -s emulator-5554 install -r "$verifySession/original-app.apk"
+    if ($LASTEXITCODE -ne 0) { throw 'Restoration failed. Retain the backup and emulator.' }
+    $verifyOriginalUser = [int](Get-Content "$verifySession/original-user.txt")
+    python tool/verify_doctor.py --android emulator-5554 --user $verifyOriginalUser --apk "$verifySession/original-app.apk" | Tee-Object "$verifySession/restoration-doctor.json"
+    if ($LASTEXITCODE -ne 0) { throw 'Restored build or user did not match.' }
+}
+```
+
+If no app was installed originally, record that the verification APK remains globally installed. Do not uninstall a package used by other users. If this run started the emulator, stop its recorded serial with `adb -s emulator-5554 emu kill` after restoring its original user. Never kill by process name or stop a pre-existing emulator.
+
+Keep all evidence and recovery backups. After teardown, reopen the exact `results.json` and confirm its PNGs, XML, and `saved-data.db` still exist. Record host failures separately from device proof. See [proof.md](proof.md) for the executed recipe and its limits.
 
 ## Helpers
 
-`prayer_app/tool/verify.py` owns launch, checks, isolation, UI assertions, evidence, and cleanup. `tool/check_alarm_emulator.py` is a focused accessibility helper. `tool/check_alarm_audio.py --user <id> --seconds 30` observes an already-ringing alarm's unmuted Android playback. Maintain this map with `/maintain-verification-skill` when flows change.
+- `python tool/verify.py --help` documents the host/device runner and its automatic disposable-user cleanup.
+- `python tool/verify_doctor.py --android emulator-5554 --user $verifyUser` performs the read-only identity/build check.
+- `python tool/check_alarm_emulator.py --user $verifyUser --list` lists labels. A quoted label taps it; `--password` unlocks tools and `--back` navigates back. Use only a user this run created.
+- `python tool/check_alarm_audio.py --user $verifyUser --seconds 30` observes an already-ringing alarm's Android playback.
+
+Use `/maintain-verification-skill` to keep the map aligned with user flows as the app changes.

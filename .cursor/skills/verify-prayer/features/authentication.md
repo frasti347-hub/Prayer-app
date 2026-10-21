@@ -7,6 +7,7 @@ Users can sign in, restore a session, recover a password, and sign out without r
 - AU1 follows onboarding, rejected credentials, retry, Today, Settings, and Log out.
 - AU2 covers restored sessions, recovery event precedence, password update, and callback errors.
 - AU3 covers request validation, session changes during history requests, and account row isolation.
+- AU4 covers three-page onboarding, completion persistence, and intentional debug replay.
 
 ## How to get to it (user POV)
 
@@ -17,6 +18,8 @@ Use Log in or Sign up on the introduction, password recovery on sign-in, or Log 
 Preconditions: Flutter packages and the local PGlite dependency in `supabase/tests`.
 
 - Run `flutter test --no-pub test/auth_flow_test.dart test/services/supabase_auth_service_test.dart test/services/supabase_prayer_history_test.dart`. Expect UI, service requests, session restoration, and ownership checks to pass.
+- The sign-in widget journey taps `Next` three times, chooses `Log in`, fills `Key('email-field')` and `Key('password-field')`, and taps `Sign in`. It requires `The email or password is incorrect.` for rejected credentials, then retries successfully. It opens `Settings`, chooses `Log out`, presses Back, and requires the signed-out introduction with no private route restored.
+- Run `flutter test --no-pub test/onboarding_test.dart` for completion, debug replay, and persistence failures. The Android runner also proves the signed-out introduction can be reached from a new user, but does not sign in.
 - Run `npm test` from `supabase/tests`. Expect 14 PostgreSQL policy and constraint checks.
 
 ## Gotchas

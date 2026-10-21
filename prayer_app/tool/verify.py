@@ -14,6 +14,8 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
+from verify_doctor import doctor
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'com.example.prayer_app'
 
@@ -191,6 +193,8 @@ def device_journey(serial, directory, record, checkpoint):
         for _ in range(3):
             device.tap('Next')
         device.wait('Log in')
+        record['doctor'] = doctor(serial, created, apk)
+        checkpoint()
         device.capture(directory, 'onboarding-complete')
         device.tap('Alarm test tools')
         device.unlock_tools()

@@ -17,7 +17,9 @@ Location is requested on Today. Retry with Settings > Use current location. Sett
 Preconditions: the host SDK or a booted development emulator for the device command.
 
 - Run `flutter test --no-pub test/alarm_permission_flow_test.dart test/settings_screen_test.dart test/services/prayer_location_service_test.dart`. Expect each denied state and setting shortcut to behave correctly.
+- The widget recipe taps `Allow notifications`, `Allow exact alarms`, `Allow full-screen alarms`, and `Allow display over other apps`. After simulated resume with granted access, require `Reminders ready.` and disappearance of the resolved action. A denied notification request must retain `Allow notifications to see prayer alarms.`. `Key('setting-notifications')` identifies the separate Android settings shortcut.
 - Run `python tool/verify.py --android emulator-5554`. Expect notification denial to show an error without playback and granted access to deliver the subsequent alarm.
+- In that run, retain `notification-denied.png`, its XML, the denial/retry actions, and the later started-audio observation. A permission bit alone does not prove recovery.
 
 ## Gotchas
 

@@ -19,6 +19,8 @@ Preconditions: resolved packages and the optional booted development emulator.
 
 - Run `flutter test --no-pub test/data/database_helper_test.dart test/services/prayer_schedule_service_test.dart test/services/prayer_alarm_service_test.dart`. Expect all saved-state and ownership checks to pass.
 - Run `python tool/verify.py --android emulator-5554`. Expect the copied database to contain exactly one second-reminder test result and zero real prayer instances.
+- The device path chooses `View test history` after `I'm praying`, then stops its own app and reads a copied SQLite database. Require the visible response and `prayer_test_records` row to agree. `confirmed_at` must be non-null, and `prayer_instances` must remain empty. Evidence is `test-history.png`, `test-history.xml`, `saved-data.db`, and `persisted_test_response` in `results.json`.
+- The host ownership journey records a failed upload, changes accounts, requires the second account to be unable to retry it, switches back, and requires one successful upload with the original response timestamp. This is an external-service-boundary fixture, not a hosted upload.
 
 ## Gotchas
 
