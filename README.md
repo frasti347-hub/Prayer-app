@@ -126,6 +126,14 @@ flutter test
 
 The tests cover prayer calculation, location permissions and timeouts, local storage, timezone and date changes, Hijri conversion, sun/moon progress, account flows, history loading, and responsive layouts with enlarged text and reduced motion.
 
+Run the repeatable host checks with `python tool/verify.py`. For an available
+Android emulator, use `python tool/verify.py --android emulator-5554`. This also
+builds the APKs and runs native and UI journeys in a disposable Android user.
+Logs, screenshots, and persisted-data evidence stay in `build/verification/`.
+See the [testing workflow](docs/testing-workflow.md),
+[audit report](docs/testing-audit.md), and
+[verification feature map](.cursor/skills/verify-prayer/features/README.md).
+
 To render fresh UI previews:
 
 ```bash

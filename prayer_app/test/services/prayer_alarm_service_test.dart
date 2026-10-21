@@ -87,6 +87,51 @@ void main() {
     await uploader.upload([id]);
     expect(calls, 1);
   });
+
+  test(
+    'offline response survives account switches until its owner retries',
+    () async {
+      var account = 'owner-a';
+      var online = false;
+      final writes = <DateTime?>[];
+      final uploader = OutcomeUploader(
+        database: database,
+        userId: () => account,
+        platformUser: () async => account,
+        writer:
+            ({
+              required date,
+              required prayer,
+              required bucket,
+              required confirmedAt,
+            }) async {
+              if (!online) throw StateError('offline');
+              writes.add(confirmedAt);
+            },
+      );
+      await uploader.upload([id]);
+      final original = (await database.getPrayerInstances('2026-10-19')).single;
+      expect(await uploader.failedCount(), 1);
+      account = 'owner-b';
+      online = true;
+      await uploader.retry();
+      expect(await uploader.failedCount(), 0);
+      expect(writes, isEmpty);
+      expect(
+        (await database.getPrayerInstances('2026-10-19')).single,
+        original,
+      );
+      account = 'owner-a';
+      await uploader.retry();
+      await uploader.retry();
+      expect(writes, [confirmed]);
+      final saved = (await database.getPrayerInstances('2026-10-19')).single;
+      expect(saved['history_upload_failed'], 0);
+      expect(saved['confirmed_at'], original['confirmed_at']);
+      expect(saved['fire_count'], original['fire_count']);
+      expect(saved['next_alarm_at'], isNull);
+    },
+  );
   test('account changes cannot upload another user response', () async {
     var calls = 0;
     final uploader = OutcomeUploader(

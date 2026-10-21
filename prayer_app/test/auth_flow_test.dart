@@ -33,6 +33,64 @@ void main() {
       tester.pumpWidget(const SizedBox.shrink());
 
   testWidgets(
+    'sign-in journey retries bad credentials and signs out through Settings',
+    (tester) async {
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      for (var page = 0; page < 3; page++) {
+        await tester.ensureVisible(find.text('Next'));
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Log in'));
+      await tester.tap(find.text('Log in'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('email-field')),
+        'person@example.com',
+      );
+      await tester.enterText(
+        find.byKey(const Key('password-field')),
+        'incorrect-password',
+      );
+      auth.failure = const AuthException(
+        'invalid',
+        code: 'invalid_credentials',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text('Sign in'));
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('The email or password is incorrect.'), findsOneWidget);
+      expect(auth.userId, isNull);
+      auth.failure = null;
+      await tester.enterText(
+        find.byKey(const Key('password-field')),
+        'correct-password',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text('Sign in'));
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      expect(find.byType(LoginScreen), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Log out'), 400);
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+      expect(auth.userId, isNull);
+      expect(find.byType(IntroScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsNothing);
+      expect(find.byType(IntroScreen), findsOneWidget);
+      expect(auth.requests, 3);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
     'configured sign-in validates input and cannot use the debug bypass',
     (tester) async {
       await tester.pumpWidget(

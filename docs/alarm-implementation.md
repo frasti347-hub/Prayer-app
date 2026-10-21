@@ -11,12 +11,12 @@ In Settings, set the prayer location and calculation preferences, then review
 Full-screen alarm access allows the custom screen over the lock screen. While
 the phone is in use, Android can show an actionable notification instead.
 
-The alarm shows the app name, prayer, current time, **I'm praying**, the saved
-snooze duration, and another-duration chooser. Default snooze is 10 minutes and
-can be changed in Settings. Snoozing preserves the original prayer time.
+The alarm shows the app name, prayer, current time, **I'm praying**, and **Delay**.
+Delay opens a chooser for 1 to 120 minutes. The initial unselected value cannot
+silence the alarm. Delaying preserves the original prayer time.
 
 Open **Alarms** in the bottom navigation or **Settings > Manage prayer alarms**.
-Each namaz has an on/off switch and an editor for its snooze, Android alarm
+Each namaz has an on/off switch and an editor for its Android alarm
 ringtone, and a relative offset from 120 minutes before to 120 minutes after
 prayer time. A ten-minute offset follows daily recalculation: 03:51 becomes
 04:01, and a later day's 03:30 becomes 03:40. The original prayer schedule and
@@ -39,9 +39,9 @@ Android alarm sound. Ringtone previews stop on leaving the picker or backgroundi
 the app and time out after eight seconds. No media permission is required for
 the Android alarm tones listed by [RingtoneManager](https://developer.android.com/reference/android/media/RingtoneManager).
 
-Confirmation saves the response before attempting its account upload. It also
-schedules one short, self-stopping follow-up tone 20 minutes later. Confirmed
-colors describe the number of rings. A prayer becomes missed only when its next
+Confirmation saves the response before attempting its account upload and ends
+the alarm chain. Legacy follow-ups are cleared. Confirmed colors describe the
+accepted delays plus the final confirmation. A prayer becomes missed only when its next
 prayer begins. Old callbacks and repeated confirmation cannot duplicate outcomes.
 
 The app calculates a rolling week offline, renews it after alarm delivery, and

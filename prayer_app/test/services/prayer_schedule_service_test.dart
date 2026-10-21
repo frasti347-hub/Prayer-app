@@ -417,6 +417,138 @@ void main() {
   });
 
   test(
+    'a failed calculation save keeps the previous settings and timetable',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      final original = (await database.getCalculationSettings())!;
+      final schedules = await database.getPrayerSchedule('2026-10-18');
+      final instances = await database.getPrayerInstances('2026-10-18');
+      final db = await database.database;
+      await db.execute(
+        '''CREATE TRIGGER reject_recalculation BEFORE UPDATE ON prayer_schedule
+      WHEN NEW.prayer_name = 'Asr'
+      BEGIN SELECT RAISE(ABORT, 'simulated full disk'); END''',
+      );
+
+      await expectLater(
+        service.saveCalculation(
+          PrayerCalculationMethod.egyptian,
+          PrayerMadhab.shafi,
+          now,
+        ),
+        throwsA(isA<DatabaseException>()),
+      );
+      final saved = (await database.getCalculationSettings())!;
+      expect(saved.method, original.method);
+      expect(saved.madhab, original.madhab);
+      expect(await database.getPrayerSchedule('2026-10-18'), schedules);
+      expect(await database.getPrayerInstances('2026-10-18'), instances);
+
+      await db.execute('DROP TRIGGER reject_recalculation');
+      await service.saveCalculation(
+        PrayerCalculationMethod.egyptian,
+        PrayerMadhab.shafi,
+        now,
+      );
+      expect(
+        (await database.getCalculationSettings())!.method,
+        PrayerCalculationMethod.egyptian,
+      );
+      expect(await database.getPrayerSchedule('2026-10-18'), isNot(schedules));
+    },
+  );
+
+  test(
+    'a failed location save keeps the previous location and timetable',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      final schedules = await database.getPrayerSchedule('2026-10-18');
+      final original = location.settings;
+      location.settings = PrayerCalculationSettings(
+        latitude: 34.0522,
+        longitude: -118.2437,
+        timeZone: 'America/Los_Angeles',
+      );
+      await (await database.database).execute(
+        '''CREATE TRIGGER reject_relocation BEFORE UPDATE ON prayer_schedule
+      BEGIN SELECT RAISE(ABORT, 'simulated full disk'); END''',
+      );
+      await expectLater(
+        service.retryLocation(now),
+        throwsA(isA<DatabaseException>()),
+      );
+      final saved = (await database.getCalculationSettings())!;
+      expect(saved.timeZone, original.timeZone);
+      expect(saved.latitude, original.latitude);
+      expect(saved.longitude, original.longitude);
+      expect(await database.getPrayerSchedule('2026-10-18'), schedules);
+    },
+  );
+
+  test('travel across the date line retains responses and refreshes pending prayers offline', () async {
+    final instant = DateTime.utc(2026, 10, 18, 10);
+    location.settings = PrayerCalculationSettings(
+      latitude: -36.8485,
+      longitude: 174.7633,
+      timeZone: 'Pacific/Auckland',
+    );
+    await service.refresh(instant, updateLocation: true);
+    final rows = await database.getPrayerInstances('2026-10-18');
+    final db = await database.database;
+    await db.update(
+      'prayer_instances',
+      {
+        'status': 'confirmed',
+        'fire_count': 1,
+        'confirmed_at': instant.millisecondsSinceEpoch,
+        'response_bucket': ResponseBucket.brightGreen.storedValue,
+        'next_alarm_at': null,
+        'history_upload_failed': 1,
+        'history_user_id': 'traveler',
+      },
+      where: 'id=?',
+      whereArgs: [rows.first['id']],
+    );
+    final confirmed = (await database.getPrayerInstances('2026-10-18')).first;
+    final override = DateTime.utc(2026, 10, 18, 23);
+    expect(
+      await database.setOverride('2026-10-18', PrayerName.asr, override),
+      isTrue,
+    );
+    location.settings = PrayerCalculationSettings(
+      latitude: 21.3099,
+      longitude: -157.8581,
+      timeZone: 'Pacific/Honolulu',
+    );
+    final settings = (await service.retryLocation(instant))!;
+    expect(settings.atLocation(instant).hour, 0);
+    expect(settings.timeZone, 'Pacific/Honolulu');
+    final changed = await database.getPrayerSchedule('2026-10-18');
+    expect(changed[2]['effective_time'], override.millisecondsSinceEpoch);
+    final noon = DateTime.fromMillisecondsSinceEpoch(
+      changed[1]['effective_time'] as int,
+      isUtc: true,
+    );
+    expect(settings.atLocation(noon).hour, 12);
+    expect((await database.getPrayerInstances('2026-10-18')).first, confirmed);
+    expect(await database.getPrayerInstances('2026-10-19'), hasLength(5));
+
+    location.error = const PrayerLocationException(
+      PrayerLocationProblem.disabled,
+    );
+    await service.refresh(
+      instant.add(const Duration(days: 1)),
+      updateLocation: true,
+    );
+    expect(
+      (await database.getCalculationSettings())!.timeZone,
+      'Pacific/Honolulu',
+    );
+    expect(await database.getPrayerInstances('2026-10-20'), hasLength(5));
+    expect((await database.getPrayerInstances('2026-10-18')).first, confirmed);
+  });
+
+  test(
     'version-one migration preserves existing schedule and prayer state',
     () async {
       final temp = await Directory.systemTemp.createTemp('prayer-migration-');
@@ -444,7 +576,9 @@ void main() {
         await db.execute(
           'ALTER TABLE prayer_instances DROP COLUMN follow_up_at',
         );
-        await db.execute('ALTER TABLE prayer_instances DROP COLUMN delay_count');
+        await db.execute(
+          'ALTER TABLE prayer_instances DROP COLUMN delay_count',
+        );
         await db.setVersion(1);
         await disk.close();
         expect(await disk.getCalculationSettings(), isNull);

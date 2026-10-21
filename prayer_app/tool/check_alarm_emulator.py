@@ -1,28 +1,46 @@
 """Small emulator UI helper. Uses observed accessibility bounds, no account credentials.
 
-Example: python tool/check_alarm_emulator.py Next Next Next "Alarm test tools"
+Example: python tool/check_alarm_emulator.py --user 10 Next Next Next "Alarm test tools"
 Use --list, --password, --scroll, --back, --capture=NAME, or a visible label.
 Only the emulator is accepted; run under a separate Android test user.
 """
 import os
+import argparse
 from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+import uuid
 import xml.etree.ElementTree as ET
 
 SERIAL = "emulator-5554"
+parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+parser.add_argument('--user', type=int, required=True)
+arguments, actions = parser.parse_known_args()
+if arguments.user <= 0:
+    parser.error('Use a disposable Android user, never user 0.')
 
 
 def adb(*args):
+    current = subprocess.check_output(
+        ["adb", "-s", SERIAL, "shell", "am", "get-current-user"], text=True,
+    ).strip()
+    if current != str(arguments.user):
+        raise RuntimeError('Current Android user differs from --user. Refusing to drive it.')
     return subprocess.check_output(["adb", "-s", SERIAL, *args], text=True).strip()
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/prayer-alarm-ui.xml")
-    raw = adb("shell", "cat", "/sdcard/prayer-alarm-ui.xml")
-    return list(ET.fromstring(raw).iter("node"))
+    path = f'/sdcard/prayer-alarm-ui-{uuid.uuid4().hex}.xml'
+    try:
+        output = adb("shell", "uiautomator", "dump", path)
+        if 'dumped to:' not in output:
+            raise RuntimeError(f'Accessibility dump failed: {output}')
+        raw = adb("shell", "cat", path)
+        return list(ET.fromstring(raw).iter("node"))
+    finally:
+        adb("shell", "rm", "-f", path)
 
 
 def tap(node):
@@ -30,7 +48,7 @@ def tap(node):
     adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
 
 
-for action in sys.argv[1:]:
+for action in actions:
     if action == "--back":
         adb("shell", "input", "keyevent", "4")
     elif action in ("--scroll", "--scroll-up", "--scroll-small", "--scroll-up-small"):

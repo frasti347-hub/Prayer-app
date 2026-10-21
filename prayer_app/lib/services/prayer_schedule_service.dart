@@ -64,7 +64,6 @@ class PrayerScheduleService {
           settings?.method ?? found.method,
           settings?.madhab ?? found.madhab,
         );
-        await database.saveCalculationSettings(settings);
         locationError = null;
       } catch (error) {
         locationError = error;
@@ -97,6 +96,7 @@ class PrayerScheduleService {
     }
     await database.saveCalculatedSchedules(
       days,
+      settings: settings,
       sunrises: sunrises,
       forceRecalculation: forceRecalculation,
     );
@@ -177,7 +177,6 @@ class PrayerScheduleService {
     final updated = settings.withCalculation(method, madhab);
     final calculationChanged =
         settings.method != method || settings.madhab != madhab;
-    await database.saveCalculationSettings(updated);
     await buildSchedules(now, updated, forceRecalculation: calculationChanged);
   });
 

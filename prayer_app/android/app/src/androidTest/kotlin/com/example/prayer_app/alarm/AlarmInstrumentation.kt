@@ -355,31 +355,54 @@ class AlarmInstrumentation : Instrumentation() {
             }
             count++
             lateinit var playback: AlarmPlayback
+            val recoverySound = File(base.cacheDir, "alarm-instrumentation.wav")
+            fun onMain(action: () -> Unit) {
+                var failure: Throwable? = null
+                runOnMainSync { try { action() } catch (error: Throwable) { failure = error } }
+                failure?.let { throw it }
+            }
             fun awaitPlayback(message: String) {
                 val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
                 var playing = false
                 do {
                     Thread.sleep(100)
-                    runOnMainSync { playing = playback.isPlaying }
+                    onMain { playing = playback.isPlaying }
                 } while (!playing && android.os.SystemClock.elapsedRealtime() < deadline)
                 check(playing) { message }
             }
             try {
-                runOnMainSync {
+                onMain {
                     playback = AlarmPlayback(base, android.net.Uri.parse("content://missing.alarm.test/deleted-sound"))
                     playback.start()
                 }
                 check(playback.isPlaying) { "An unavailable selected ringtone left the alarm silent" }
                 count++
+                onMain { playback.stop() }
+                val samples = 8_000
+                val wav = java.nio.ByteBuffer.allocate(44 + samples * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                wav.put("RIFF".toByteArray()).putInt(36 + samples * 2).put("WAVEfmt ".toByteArray())
+                    .putInt(16).putShort(1).putShort(1).putInt(samples).putInt(samples * 2)
+                    .putShort(2).putShort(16).put("data".toByteArray()).putInt(samples * 2)
+                repeat(samples) { wav.putShort((kotlin.math.sin(2 * Math.PI * 880 * it / samples) * 10_000).toInt().toShort()) }
+                recoverySound.writeBytes(wav.array())
+                onMain {
+                    playback = AlarmPlayback(base, android.net.Uri.fromFile(recoverySound))
+                    playback.start()
+                }
                 val playerField = AlarmPlayback::class.java.getDeclaredField("player").apply { isAccessible = true }
-                runOnMainSync { (playerField.get(playback) as android.media.MediaPlayer).pause() }
+                onMain {
+                    val player = playerField.get(playback) as? android.media.MediaPlayer
+                    check(player != null) { "The test WAV did not start a media player" }
+                    player.pause()
+                }
                 awaitPlayback("Playback did not recover from an unexpected pause")
                 count++
-                runOnMainSync { (playerField.get(playback) as android.media.MediaPlayer).reset() }
+                onMain { (playerField.get(playback) as android.media.MediaPlayer).reset() }
                 awaitPlayback("Playback did not recreate a failed media player")
                 count++
             } finally {
-                runOnMainSync { playback.stop() }
+                onMain { playback.stop() }
+                recoverySound.delete()
             }
             check(!playback.isActive && !playback.isPlaying) { "Playback continued after explicit stop" }
             Thread.sleep(2_500)
