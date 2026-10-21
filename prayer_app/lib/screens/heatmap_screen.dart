@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/prayer_history.dart';
 import '../data/prayer_values.dart';
+import '../navigation/prayer_tab_route.dart';
 import '../state/heatmap_controller.dart';
 import '../services/backend_services.dart';
 import '../theme/prayer_response_colors.dart';
@@ -43,7 +44,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
     final navigator = Navigator.of(context);
     final gridRoute = ModalRoute.of(context)!;
     navigator.push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => SettingsScreen(
           onOpenHome: () {
             navigator.popUntil((route) => route == gridRoute);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../navigation/prayer_tab_route.dart';
 import '../theme/prayer_theme.dart';
 import '../screens/alarms_screen.dart';
 
@@ -57,7 +58,7 @@ class PrayerNavigationBar extends StatelessWidget {
                   'Alarms',
                   onAlarms ??
                       () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
+                        PrayerTabRoute<void>(
                           builder: (_) => const AlarmsScreen(),
                         ),
                       ),

@@ -7,6 +7,7 @@ import '../data/database_helper.dart';
 import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/prayer_values.dart';
+import '../navigation/prayer_tab_route.dart';
 import '../services/prayer_alarm_service.dart';
 import '../services/debug_alarm_service.dart';
 import '../services/prayer_schedule_service.dart';
@@ -154,7 +155,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     final navigator = Navigator.of(context);
     navigator.popUntil((route) => route.isFirst);
     navigator.push(
-      MaterialPageRoute<void>(builder: (_) => const HeatmapScreen()),
+      PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
     );
   }
 
@@ -164,13 +165,13 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     void history() {
       home();
       navigator.push(
-        MaterialPageRoute<void>(builder: (_) => const HeatmapScreen()),
+        PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
       );
     }
 
     home();
     navigator.push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => SettingsScreen(onOpenHome: home, onOpenGrid: history),
       ),
     );
