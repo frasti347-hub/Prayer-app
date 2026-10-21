@@ -1,13 +1,38 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/supabase_config.dart';
 import 'auth_service.dart';
 import 'prayer_history_service.dart';
+import 'history_page_cache.dart';
 
 abstract final class BackendServices {
   static AuthService? auth;
   static PrayerHistoryService? history;
   static bool initializationFailed = false;
+  static HistoryPageCache? _historyPages;
+  static PrayerHistoryService? _cachedService;
+  static AuthService? _cachedAuth;
+  static SharedPreferences? _preferences;
+
+  static HistoryPageCache? get historyPages {
+    final service = history;
+    if (service == null) {
+      _historyPages = null;
+      _cachedService = null;
+      return null;
+    }
+    if (!identical(_cachedService, service) || !identical(_cachedAuth, auth)) {
+      _cachedService = service;
+      _cachedAuth = auth;
+      _historyPages = HistoryPageCache(
+        loadPage: service.loadPage,
+        userId: () => auth?.userId,
+        preferences: _preferences,
+      );
+    }
+    return _historyPages;
+  }
 
   static Future<void> initialize(SupabaseConfig config) async {
     auth = null;
@@ -30,6 +55,11 @@ abstract final class BackendServices {
       );
       auth = SupabaseAuthService(instance.client);
       history = SupabasePrayerHistoryService(instance.client);
+      try {
+        _preferences = await SharedPreferences.getInstance();
+      } catch (_) {
+        _preferences = null;
+      }
       initializationFailed = false;
     } catch (_) {
       // Never log configuration values, credentials, or session tokens.

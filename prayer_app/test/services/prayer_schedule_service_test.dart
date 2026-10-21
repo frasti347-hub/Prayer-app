@@ -47,6 +47,110 @@ void main() {
   });
   tearDown(() => database.close());
 
+  test(
+    'a queued location request runs after a failed maintenance refresh',
+    () async {
+      var builds = 0;
+      service.beforeScheduleChange = () async {
+        if (++builds == 1) throw StateError('temporary maintenance failure');
+      };
+      final first = service.refresh(now);
+      final failed = expectLater(first, throwsStateError);
+      final requested = service.refresh(
+        now,
+        updateLocation: true,
+        requestPermission: true,
+      );
+      await failed;
+      expect(await requested, isNotNull);
+      expect(location.requests, [false, true]);
+      expect(await database.getPrayerSchedule('2026-10-18'), hasLength(5));
+    },
+  );
+
+  test(
+    'persisted complete schedules skip writes and still reconcile alarms',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      final db = await database.database;
+      await db.execute(
+        '''CREATE TRIGGER reject_cached_update BEFORE UPDATE ON prayer_schedule
+      BEGIN SELECT RAISE(ABORT, 'complete schedules must not be rewritten'); END''',
+      );
+      await db.execute(
+        '''CREATE TRIGGER reject_cached_settings BEFORE INSERT ON prayer_calculation_settings
+      BEGIN SELECT RAISE(ABORT, 'unchanged settings must not be rewritten'); END''',
+      );
+      var flushed = 0;
+      var reconciled = 0;
+      final reopened =
+          PrayerScheduleService(database: database, location: location)
+            ..beforeScheduleChange = () async {
+              flushed++;
+            }
+            ..onSchedulesChanged = () async {
+              reconciled++;
+            };
+      await reopened.refresh(now);
+      expect(flushed, 1);
+      expect(reconciled, 1);
+      expect(location.requests, hasLength(1));
+    },
+  );
+
+  test(
+    'rolling the window writes the missing day and preserves complete days',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      await (await database.database).execute(
+        '''CREATE TRIGGER reject_existing_day BEFORE UPDATE ON prayer_schedule
+      WHEN NEW.date = '2026-10-19'
+      BEGIN SELECT RAISE(ABORT, 'the retained day must not be rewritten'); END''',
+      );
+      final retained = await database.getPrayerSchedule('2026-10-19');
+      await service.refresh(now.add(const Duration(days: 1)));
+      expect(await database.getPrayerSchedule('2026-10-19'), retained);
+      expect(await database.getPrayerSchedule('2026-10-20'), hasLength(5));
+      expect(await database.getPrayerInstances('2026-10-20'), hasLength(5));
+    },
+  );
+
+  for (final missing in ['schedule', 'instance', 'sunrise']) {
+    test(
+      'refills missing $missing coverage despite matching saved settings',
+      () async {
+        await service.refresh(now, updateLocation: true);
+        final db = await database.database;
+        if (missing == 'sunrise') {
+          await db.update(
+            DatabaseHelper.scheduleTable,
+            {'sunrise_time': null},
+            where: 'date = ?',
+            whereArgs: ['2026-10-18'],
+          );
+        } else {
+          await db.delete(
+            DatabaseHelper.instancesTable,
+            where: 'date = ? AND prayer_name = ?',
+            whereArgs: ['2026-10-18', 'Fajr'],
+          );
+          if (missing == 'schedule') {
+            await db.delete(
+              DatabaseHelper.scheduleTable,
+              where: 'date = ? AND prayer_name = ?',
+              whereArgs: ['2026-10-18', 'Fajr'],
+            );
+          }
+        }
+        await service.refresh(now);
+        expect(
+          await database.completeScheduleDates(['2026-10-18', '2026-10-19']),
+          {'2026-10-18', '2026-10-19'},
+        );
+      },
+    );
+  }
+
   test('calculation matches the published Adhan reference fixture', () {
     // adhan_dart 2.0.1 test/prayer_times_test.dart, sourced from:
     // https://github.com/batoulapps/adhan-js/blob/master/test/adhan.test.ts
