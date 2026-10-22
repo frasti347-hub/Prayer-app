@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../navigation/prayer_tab_route.dart';
 import '../services/device_settings_service.dart';
 import '../services/prayer_alarm_service.dart';
 import '../screens/alarms_screen.dart';
@@ -147,7 +148,7 @@ class _AlarmSettingsState extends State<AlarmSettings>
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AlarmsScreen()),
+              PrayerTabRoute<void>(builder: (_) => const AlarmsScreen()),
             ),
           ),
         ],

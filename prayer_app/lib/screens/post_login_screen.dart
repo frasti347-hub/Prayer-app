@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
+import '../navigation/prayer_tab_route.dart';
 import '../widgets/prayer_sky_hero.dart';
 import '../state/home_controller.dart';
 import '../services/prayer_schedule_service.dart';
@@ -55,7 +56,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => HeatmapScreen(onOpenSettings: widget.onOpenSettings),
       ),
     );
@@ -69,7 +70,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     final navigator = Navigator.of(context);
     final homeRoute = ModalRoute.of(context)!;
     navigator.push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => SettingsScreen(
           onOpenHome: () => navigator.popUntil((route) => route == homeRoute),
           onOpenGrid: () {
