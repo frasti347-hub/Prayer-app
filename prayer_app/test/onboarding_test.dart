@@ -1,14 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:prayer_app/main.dart';
+
+import 'support/fake_auth_service.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
-  setUp(
-    () => SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty(),
+  const device = MethodChannel('prayer_app/device_settings');
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          device,
+          (_) async => {
+            'locationPermission': false,
+            'locationServices': true,
+            'notifications': false,
+            'exactAlarms': false,
+            'fullScreenAlarms': false,
+            'displayOverApps': false,
+            'batteryOptimisation': false,
+          },
+        );
+  });
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(device, null),
   );
 
   Future<void> launch(
@@ -34,7 +56,7 @@ void main() {
   }
 
   testWidgets(
-    'Next advances all three pages and saves completion before debug replay',
+    'three pages lead to permission setup once and completion survives restart',
     (tester) async {
       await launch(tester);
       expectImage('Images/1.png');
@@ -51,6 +73,15 @@ void main() {
       await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
+      expect(find.text('Set up PrayerApp'), findsOneWidget);
+      expect(find.text('Sign up'), findsNothing);
+      expect(
+        await SharedPreferencesAsync().getBool('permission_setup_completed'),
+        isNot(true),
+      );
+      await tester.ensureVisible(find.text('Set up later'));
+      await tester.tap(find.text('Set up later'));
+      await tester.pumpAndSettle();
       expect(find.text('Sign up'), findsOneWidget);
       expect(find.text('Log in'), findsOneWidget);
       expect(
@@ -63,8 +94,8 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox.shrink());
       await launch(tester);
-      expectImage('Images/1.png');
-      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Sign up'), findsOneWidget);
+      expect(find.text('Next'), findsNothing);
     },
   );
 
@@ -80,24 +111,31 @@ void main() {
     expectImage('Images/1.png');
   });
 
-  testWidgets('default debug launch replays completed onboarding every time', (
+  testWidgets('restored account still receives unfinished permission setup', (
+    tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({'onboarding_completed': true});
+    final auth = FakeAuthService()..userId = 'restored-account';
+    await tester.pumpWidget(MyApp(auth: auth));
+    await tester.pumpAndSettle();
+    expect(find.text('Set up PrayerApp'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await auth.events.close();
+  });
+
+  testWidgets('unfinished permissions resume without replaying introduction', (
     tester,
   ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({'onboarding_completed': true});
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    expectImage('Images/1.png');
-    for (var page = 0; page < 3; page++) {
-      await tester.ensureVisible(find.text('Next'));
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('Sign up'), findsOneWidget);
+    expect(find.text('Set up PrayerApp'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    expectImage('Images/1.png');
+    expect(find.text('Set up PrayerApp'), findsOneWidget);
   });
 
   testWidgets(

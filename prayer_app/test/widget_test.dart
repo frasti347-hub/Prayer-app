@@ -8,7 +8,10 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 void main() {
   setUp(
     () => SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.withData({'onboarding_completed': true}),
+        InMemorySharedPreferencesAsync.withData({
+          'onboarding_completed': true,
+          'permission_setup_completed': true,
+        }),
   );
 
   Future<void> openApp(

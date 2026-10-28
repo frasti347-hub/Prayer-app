@@ -16,9 +16,23 @@ The launcher also disables Kotlin incremental compilation for that invocation
 to avoid cache failures when the project and Pub cache are on different drives.
 Reopen terminals after installing Flutter so they pick up its user PATH entry.
 
+## First-launch permission setup
+
+After the three introductory pages, Android users are guided through location
+access/services, notifications, exact alarms, full-screen alarms, display over
+other apps, and background battery settings. Existing grants are skipped; each
+missing permission has an Enable action and can be skipped. Returning from an
+Android settings page rechecks access without opening another page automatically.
+
+Introduction and permission-setup completion are saved separately. Interrupted
+setup resumes without repeating the introduction; completed setup does not replay
+in debug or release builds. Later changes are available under Settings → Permissions.
+Home refreshes do not repeat location permission prompts. Usage Access will be
+added with the social app blocker when that feature is implemented.
+
 ## Local prayer schedules
 
-The home screen requests foreground location permission when opened. GPS
+The first-launch flow requests foreground location permission. GPS
 coordinates resolve to an IANA timezone offline, and `adhan_dart` calculates
 today's and tomorrow's five prayer times. Both days and their prayer instances
 are saved in one SQLite transaction.
@@ -63,9 +77,11 @@ Run `flutter analyze` and `flutter test`. Schedule tests cover calculation
 reference values, permission outcomes, offline fallback, timezone/date rollover,
 daylight saving, database reopen, migration, and transaction rollback.
 
-An existing onboarding test expects completed onboarding to stay skipped on
-debug relaunch. `LaunchScreen` deliberately replays onboarding in debug builds,
-so that test currently fails independently of prayer scheduling.
+Onboarding tests cover saved completion, interrupted permission setup, restored
+sessions, and navigation through the three introduction pages. Permission setup
+tests cover denial, Settings return, skipping, existing grants, read errors, and
+small screens with large text. Android grant dialogs and manufacturer-specific
+settings still require device verification.
 
 ## Getting Started
 

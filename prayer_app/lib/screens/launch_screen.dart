@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'intro_screen.dart';
 import 'onboarding_screen.dart';
+import 'permission_setup_screen.dart';
+import '../services/permission_setup_service.dart';
 
 /// Checks local completion before displaying either opening flow.
 class LaunchScreen extends StatefulWidget {
-  const LaunchScreen({super.key});
+  const LaunchScreen({this.nextScreen = const IntroScreen(), super.key});
+  final Widget nextScreen;
 
   @override
   State<LaunchScreen> createState() => _LaunchScreenState();
@@ -15,7 +17,9 @@ class LaunchScreen extends StatefulWidget {
 
 class _LaunchScreenState extends State<LaunchScreen> {
   static const _completionKey = 'onboarding_completed';
-  SharedPreferencesWithCache? _preferences;
+  static const _permissionKey = 'permission_setup_completed';
+  final _preferences = SharedPreferencesAsync();
+  bool _permissionsCompleted = false;
   late Future<bool> _completion;
 
   @override
@@ -25,24 +29,32 @@ class _LaunchScreenState extends State<LaunchScreen> {
   }
 
   Future<bool> _loadCompletion() async {
-    _preferences = await SharedPreferencesWithCache.create(
-      cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: {_completionKey},
-      ),
-    );
-    // During development, always show onboarding so each non-release run can preview it.
-    // Release builds skip this branch and use the saved completion flag below.
-    if (!kReleaseMode) {
-      return false;
-    }
-    return _preferences!.getBool(_completionKey) ?? false;
+    _permissionsCompleted = await _preferences.getBool(_permissionKey) ?? false;
+    return await _preferences.getBool(_completionKey) ?? false;
   }
 
   Future<void> _finishIntroduction() async {
-    await _preferences!.setBool(_completionKey, true);
+    await _preferences.setBool(_completionKey, true);
     if (!mounted) return;
+    if (!AndroidPermissionSetupService().supported || _permissionsCompleted) {
+      await _finishPermissions(context);
+      return;
+    }
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const IntroScreen()),
+      MaterialPageRoute<void>(
+        builder: (context) => PermissionSetupScreen(
+          onCompleted: () => _finishPermissions(context),
+        ),
+      ),
+      (_) => false,
+    );
+  }
+
+  Future<void> _finishPermissions(BuildContext completionContext) async {
+    await _preferences.setBool(_permissionKey, true);
+    if (!completionContext.mounted) return;
+    Navigator.of(completionContext).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => widget.nextScreen),
       (_) => false,
     );
   }
@@ -51,7 +63,15 @@ class _LaunchScreenState extends State<LaunchScreen> {
   Widget build(BuildContext context) => FutureBuilder<bool>(
     future: _completion,
     builder: (context, snapshot) {
-      if (snapshot.data == true) return const IntroScreen();
+      if (snapshot.data == true) {
+        if (_permissionsCompleted ||
+            !AndroidPermissionSetupService().supported) {
+          return widget.nextScreen;
+        }
+        return PermissionSetupScreen(
+          onCompleted: () => _finishPermissions(context),
+        );
+      }
       if (snapshot.hasError) {
         return Scaffold(
           body: Center(

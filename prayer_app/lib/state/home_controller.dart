@@ -198,7 +198,8 @@ class HomeController extends ChangeNotifier {
           final settings = await scheduler.refresh(
             _usesAppClock ? AppClock.instance.now() : time,
             updateLocation: updateLocation,
-            requestPermission: updateLocation,
+            // First-launch setup and explicit Settings actions own permission prompts.
+            requestPermission: false,
           );
           scheduleError = scheduler.locationError;
           if (settings != null) {

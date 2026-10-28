@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1050" viewBox="0 0 1500 1050" role="img" aria-labelledby="title desc">
+  <title id="title">Prayer App local SQLite tables</title>
+  <desc id="desc">Diagram of four local SQLite tables and the relationship between prayer_schedule and prayer_instances.</desc>
+  <defs>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#172033}.title{font-size:34px;font-weight:700}.subtitle{font-size:17px;fill:#536078}.table{fill:#fff;stroke:#cbd5e1;stroke-width:2;rx:16}.head{fill:#173b62}.headText{fill:#fff;font-size:21px;font-weight:700}.row{font-size:16px}.key{font-weight:700;fill:#146c62}.note{font-size:15px;fill:#536078}.line{stroke:#438b9d;stroke-width:3;fill:none}.tag{font-size:13px;font-weight:700;fill:#438b9d}
+    </style>
+  </defs>
+  <rect width="1500" height="1050" fill="#f3f7fb"/>
+  <text x="54" y="64" class="title">Prayer App · local SQLite tables</text>
+  <text x="54" y="96" class="subtitle">Saved on the device in prayer_app.db · timestamps are UTC milliseconds · dates are YYYY-MM-DD</text>
+
+  <!-- schedule table -->
+  <rect x="60" y="145" width="620" height="370" class="table"/>
+  <path d="M60 161a16 16 0 0 1 16-16h588a16 16 0 0 1 16 16v47H60z" class="head"/>
+  <text x="88" y="184" class="headText">prayer_schedule</text>
+  <text x="88" y="239" class="row"><tspan class="key">id</tspan><tspan> — primary key</tspan></text>
+  <text x="88" y="275" class="row"><tspan class="key">date</tspan><tspan> — prayer-calendar date</tspan></text>
+  <text x="88" y="311" class="row"><tspan class="key">prayer_name</tspan><tspan> — Fajr, Dhuhr, Asr, Maghrib, Isha</tspan></text>
+  <text x="88" y="347" class="row"><tspan class="key">calculated_time</tspan><tspan> — time from prayer calculation</tspan></text>
+  <text x="88" y="383" class="row"><tspan class="key">override_time</tspan><tspan> — optional user-set time</tspan></text>
+  <text x="88" y="419" class="row"><tspan class="key">effective_time</tspan><tspan> — override, or calculated time</tspan></text>
+  <text x="88" y="455" class="row"><tspan class="key">sunrise_time</tspan><tspan> — sunrise for that date (on Fajr row)</tspan></text>
+  <text x="88" y="490" class="note">One row per date + prayer. Unique key: (date, prayer_name).</text>
+
+  <!-- instance table -->
+  <rect x="820" y="145" width="620" height="550" class="table"/>
+  <path d="M820 161a16 16 0 0 1 16-16h588a16 16 0 0 1 16 16v47H820z" class="head"/>
+  <text x="848" y="184" class="headText">prayer_instances</text>
+  <text x="848" y="239" class="row"><tspan class="key">id</tspan><tspan> — primary key</tspan></text>
+  <text x="848" y="275" class="row"><tspan class="key">schedule_id</tspan><tspan> — linked schedule row</tspan></text>
+  <text x="848" y="311" class="row"><tspan class="key">date, prayer_name</tspan><tspan> — which prayer instance</tspan></text>
+  <text x="848" y="347" class="row"><tspan class="key">effective_time</tspan><tspan> — time used by this alarm</tspan></text>
+  <text x="848" y="383" class="row"><tspan class="key">next_alarm_at</tspan><tspan> — next planned alarm firing</tspan></text>
+  <text x="848" y="419" class="row"><tspan class="key">status</tspan><tspan> — pending / firing / confirmed / missed</tspan></text>
+  <text x="848" y="455" class="row"><tspan class="key">fire_count, first_fired_at</tspan><tspan> — alarm attempts</tspan></text>
+  <text x="848" y="491" class="row"><tspan class="key">confirmed_at, response_bucket</tspan><tspan> — saved outcome</tspan></text>
+  <text x="848" y="527" class="row"><tspan class="key">delay_count, follow_up_at</tspan><tspan> — delay/follow-up state</tspan></text>
+  <text x="848" y="563" class="row"><tspan class="key">history_user_id</tspan><tspan> — account owning upload</tspan></text>
+  <text x="848" y="599" class="row"><tspan class="key">history_upload_failed</tspan><tspan> — local cloud-upload retry flag</tspan></text>
+  <text x="848" y="652" class="note">One row per date + prayer; references its schedule row.</text>
+
+  <!-- relationship -->
+  <path d="M680 310 C735 310 765 310 820 310" class="line"/>
+  <text x="702" y="294" class="tag">1 schedule → 1 instance</text>
+
+  <!-- settings and test -->
+  <rect x="60" y="600" width="620" height="225" class="table"/>
+  <path d="M60 616a16 16 0 0 1 16-16h588a16 16 0 0 1 16 16v47H60z" class="head"/>
+  <text x="88" y="639" class="headText">prayer_calculation_settings</text>
+  <text x="88" y="694" class="row"><tspan class="key">id = 1</tspan><tspan> — single saved settings row</tspan></text>
+  <text x="88" y="730" class="row"><tspan class="key">latitude, longitude, time_zone</tspan></text>
+  <text x="88" y="766" class="row"><tspan class="key">calculation_method, madhab</tspan><tspan> — calculation choices</tspan></text>
+  <text x="88" y="802" class="note">Used to calculate future prayer times on this device.</text>
+
+  <rect x="820" y="755" width="620" height="150" class="table"/>
+  <path d="M820 771a16 16 0 0 1 16-16h588a16 16 0 0 1 16 16v47H820z" class="head"/>
+  <text x="848" y="794" class="headText">prayer_test_records</text>
+  <text x="848" y="849" class="row"><tspan class="key">date, prayer_name, response_bucket, confirmed_at</tspan></text>
+  <text x="848" y="881" class="note">Small table for test/alarm-related records.</text>
+
+  <text x="60" y="970" class="subtitle">Cloud prayer history lives separately in Supabase’s prayer_records table.</text>
+  <text x="60" y="1003" class="note">The local database also keeps alarm progress so alarms can work without a network connection.</text>
+</svg>

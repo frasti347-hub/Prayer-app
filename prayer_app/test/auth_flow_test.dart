@@ -128,6 +128,11 @@ void main() {
   testWidgets(
     'restored session opens home and sign-out removes private routes',
     (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            'onboarding_completed': true,
+            'permission_setup_completed': true,
+          });
       auth.userId = 'account-a';
       await tester.pumpWidget(MyApp(auth: auth));
       await tester.pumpAndSettle();

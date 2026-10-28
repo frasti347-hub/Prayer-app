@@ -235,12 +235,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                   AlarmSettings(onChanged: _controller.refresh),
                 _section('Prayer & alarms', [
                   _setting(
-                    DeviceSetting.locationServices,
-                    Icons.location_on_outlined,
-                    'Location services',
-                    'Manage the phone’s location services',
-                  ),
-                  _setting(
                     DeviceSetting.alarmVolume,
                     Icons.volume_up_outlined,
                     'Alarm volume',
@@ -254,6 +248,18 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                 ]),
                 _section('Permissions', [
+                  _setting(
+                    DeviceSetting.locationPermission,
+                    Icons.location_on_outlined,
+                    'Location access',
+                    'Allow location access to calculate prayer times',
+                  ),
+                  _setting(
+                    DeviceSetting.locationServices,
+                    Icons.my_location_outlined,
+                    'Location services',
+                    'Manage the phone’s location services',
+                  ),
                   _setting(
                     DeviceSetting.notifications,
                     Icons.notifications_outlined,

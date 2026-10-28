@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 enum DeviceSetting {
+  locationPermission,
   locationServices,
   alarmVolume,
   dateTime,
@@ -33,6 +34,7 @@ class AndroidDeviceSettingsService implements DeviceSettingsService {
         await _channel.invokeMapMethod<String, dynamic>('getStatus') ?? {};
     final statuses = <DeviceSetting, String>{};
     for (final setting in [
+      DeviceSetting.locationPermission,
       DeviceSetting.notifications,
       DeviceSetting.exactAlarms,
       DeviceSetting.fullScreenAlarms,

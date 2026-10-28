@@ -261,6 +261,27 @@ void main() {
   });
 
   test(
+    'home refresh does not request a location grant after onboarding',
+    () async {
+      location.error = const PrayerLocationException(
+        PrayerLocationProblem.permissionDenied,
+      );
+      final home = HomeController(
+        database: database,
+        scheduleService: service,
+        clock: () => now,
+      );
+      addTearDown(home.dispose);
+      await home.refresh(updateLocation: true);
+      expect(location.requests, [false]);
+      expect(home.scheduleError, isA<PrayerLocationException>());
+      location.error = null;
+      await service.retryLocation(now);
+      expect(location.requests.last, isTrue);
+    },
+  );
+
+  test(
     'saved location generates new days offline and retains calculation choices',
     () async {
       await service.refresh(now, updateLocation: true);
@@ -444,7 +465,9 @@ void main() {
         await db.execute(
           'ALTER TABLE prayer_instances DROP COLUMN follow_up_at',
         );
-        await db.execute('ALTER TABLE prayer_instances DROP COLUMN delay_count');
+        await db.execute(
+          'ALTER TABLE prayer_instances DROP COLUMN delay_count',
+        );
         await db.setVersion(1);
         await disk.close();
         expect(await disk.getCalculationSettings(), isNull);

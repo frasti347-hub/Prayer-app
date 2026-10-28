@@ -57,6 +57,8 @@ class MainActivity : FlutterActivity() {
             location.isProviderEnabled(LocationManager.GPS_PROVIDER) || location.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
         val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM).coerceAtLeast(1)
         return mapOf(
+            "locationPermission" to (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED),
             "notifications" to com.example.prayer_app.alarm.AlarmRuntime.canNotify(this),
             "displayOverApps" to Settings.canDrawOverlays(this),
             "exactAlarms" to (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()),
@@ -85,6 +87,7 @@ class MainActivity : FlutterActivity() {
             "displayOverApps" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
             "batteryOptimisation" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             "appPermissions" -> appDetails()
+            "locationPermission" -> appDetails()
             else -> throw IllegalArgumentException("Unknown device setting")
         }
         // Some manufacturers omit individual settings activities. App details

@@ -157,9 +157,11 @@ class _MyAppState extends State<MyApp> {
       title: 'Prayer',
       debugShowCheckedModeBanner: false,
       theme: PrayerTheme.dark,
-      home: _auth?.userId != null
-          ? const PostLoginScreen()
-          : const LaunchScreen(),
+      home: LaunchScreen(
+        nextScreen: _auth?.userId != null
+            ? const PostLoginScreen()
+            : const IntroScreen(),
+      ),
     );
   }
 }
