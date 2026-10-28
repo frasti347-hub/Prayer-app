@@ -7,6 +7,7 @@ import '../data/database_helper.dart';
 import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/prayer_values.dart';
+import '../navigation/prayer_tab_route.dart';
 import '../services/prayer_alarm_service.dart';
 import '../services/debug_alarm_service.dart';
 import '../services/prayer_schedule_service.dart';
@@ -14,6 +15,7 @@ import '../theme/prayer_theme.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/alarm_time_picker.dart';
+import '../widgets/alarm_components.dart';
 import '../widgets/debug_alarm_card.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
@@ -153,7 +155,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     final navigator = Navigator.of(context);
     navigator.popUntil((route) => route.isFirst);
     navigator.push(
-      MaterialPageRoute<void>(builder: (_) => const HeatmapScreen()),
+      PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
     );
   }
 
@@ -163,13 +165,13 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     void history() {
       home();
       navigator.push(
-        MaterialPageRoute<void>(builder: (_) => const HeatmapScreen()),
+        PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
       );
     }
 
     home();
     navigator.push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => SettingsScreen(onOpenHome: home, onOpenGrid: history),
       ),
     );
@@ -179,6 +181,8 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   Widget build(BuildContext context) {
     final overview = _overview;
     final queued = overview?.upcoming.where((a) => a.scheduled).toList() ?? [];
+    queued.sort((a, b) => a.due.compareTo(b.due));
+    final active = overview?.preferences.where((p) => p.enabled).length ?? 0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Alarms'),
@@ -186,8 +190,9 @@ class _AlarmsScreenState extends State<AlarmsScreen>
           IconButton(
             onPressed: _refresh,
             tooltip: 'Refresh alarms',
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
@@ -195,30 +200,15 @@ class _AlarmsScreenState extends State<AlarmsScreen>
           child: RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: [
-                Text(
-                  'Your prayer alarms',
-                  style: Theme.of(context).textTheme.headlineMedium,
+                const PrayerPageHeader(
+                  eyebrow: 'YOUR DAILY SCHEDULE',
+                  title: 'Prayer alarms',
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Ring times follow your prayer schedule every day. Tap a namaz to change its timing or sound.',
-                ),
-                if (_location != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Times in ${_location!.timeZone}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                const SizedBox(height: 24),
                 if (_error != null) ...[
-                  Text(
-                    _error!,
-                    style: const TextStyle(color: PrayerColors.error),
-                  ),
+                  AlarmPanel(child: AlarmNotice(_error!, error: true)),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
@@ -228,62 +218,64 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                   ),
                 ],
                 if (overview == null && _error == null)
-                  const Center(child: CircularProgressIndicator()),
-                if (overview != null)
-                  for (final config in overview.preferences) _prayerRow(config),
-                if (DebugAlarmService.available)
-                  DebugAlarmCard(onOpenSettings: _openSettings),
-                if (overview != null) ...[
-                  const SizedBox(height: 32),
-                  Text(
-                    'Upcoming alarms',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  if (queued.isEmpty) ...[
-                    const Text(
-                      'No alarms are queued. Turn on a namaz above and check alarm permissions and your prayer location in Settings.',
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: _openSettings,
-                        child: const Text('Open Settings'),
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: 'Loading alarms',
                       ),
                     ),
-                  ] else ...[
-                    const Text(
-                      'Your saved schedule covers the coming week and renews automatically.',
-                    ),
-                    const SizedBox(height: 16),
-                    for (var i = 0; i < queued.length; i++) ...[
-                      if (i == 0 || !_sameDay(queued[i].due, queued[i - 1].due))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16, bottom: 8),
-                          child: Text(
-                            _date(queued[i].due),
+                  ),
+                if (overview != null) ...[
+                  _nextAlarmPanel(queued),
+                  AlarmSectionHeading(
+                    'Daily alarms',
+                    detail:
+                        '$active of ${overview.preferences.length} enabled. Tap a prayer to edit.',
+                  ),
+                  for (final config in overview.preferences) _prayerRow(config),
+                  const AlarmSectionHeading('Upcoming alarms'),
+                  if (queued.isEmpty)
+                    AlarmPanel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.event_available_outlined,
+                            color: PrayerColors.gold,
+                            size: 28,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No alarms queued',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          '${queued[i].prayer.storedValue}${queued[i].followup ? ' follow-up' : ''} · ${_time(queued[i].due)}',
-                        ),
-                        subtitle: Text(
-                          queued[i].followup
-                              ? 'After your prayer confirmation'
-                              : queued[i].snoozed
-                              ? 'Chosen reminder time'
-                              : queued[i].adjusted
-                              ? 'Adjusted to stay before the prayer window ends'
-                              : 'Prayer at ${_time(queued[i].prayerTime)}',
-                        ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Turn on a prayer alarm and check alarm permissions and your prayer location in Settings.',
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton.icon(
+                            onPressed: _openSettings,
+                            icon: const Icon(Icons.settings_outlined, size: 20),
+                            label: const Text('Open Settings'),
+                          ),
+                        ],
                       ),
-                      const Divider(),
-                    ],
+                    )
+                  else ...[
+                    for (var i = 0; i < queued.length; i++)
+                      if (i == 0 || !_sameDay(queued[i].due, queued[i - 1].due))
+                        _upcomingDay(
+                          queued
+                              .where((a) => _sameDay(a.due, queued[i].due))
+                              .toList(),
+                          expanded: i == 0,
+                        ),
                   ],
                 ],
+                if (DebugAlarmService.available)
+                  DebugAlarmCard(onOpenSettings: _openSettings),
               ],
             ),
           ),
@@ -299,62 +291,237 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     );
   }
 
+  Widget _nextAlarmPanel(List<UpcomingPrayerAlarm> queued) {
+    final next = queued.isEmpty ? null : queued.first;
+    return AlarmPanel(
+      highlighted: next != null,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const PrayerEyebrow('NEXT ALARM'),
+                    const SizedBox(height: 12),
+                    Text(
+                      next == null ? 'No alarm set' : _time(next.due),
+                      style: Theme.of(context).textTheme.headlineLarge
+                          ?.copyWith(
+                            fontSize: next == null ? 30 : 44,
+                            color: next == null
+                                ? PrayerColors.text
+                                : PrayerColors.gold,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ExcludeSemantics(
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: PrayerColors.gold.withValues(alpha: .3),
+                    ),
+                    color: PrayerColors.gold.withValues(alpha: .08),
+                  ),
+                  child: const Icon(
+                    Icons.alarm_outlined,
+                    color: PrayerColors.gold,
+                    size: 28,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (next == null)
+            const Text(
+              'Your next reminder will appear here once an alarm is queued.',
+            )
+          else ...[
+            Text(
+              '${next.prayer.storedValue}${next.followup ? ' follow-up' : ''}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(_nextLabel(next)),
+            const SizedBox(height: 20),
+            const Divider(),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                AlarmTag(
+                  next.snoozed
+                      ? 'Reminder'
+                      : next.followup
+                      ? 'Follow-up'
+                      : 'Scheduled',
+                  active: true,
+                ),
+                if (next.adjusted) const AlarmTag('Window adjusted'),
+                AlarmTag('Prayer at ${_time(next.prayerTime)}'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _upcomingDay(
+    List<UpcomingPrayerAlarm> alarms, {
+    required bool expanded,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: AlarmPanel(
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        initiallyExpanded: expanded,
+        minTileHeight: 56,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        title: Text(
+          _date(alarms.first.due),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: Text('${alarms.length} queued'),
+        children: [
+          for (final alarm in alarms)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 64,
+              leading: AlarmPrayerIcon(alarm.prayer),
+              title: Text(
+                '${alarm.prayer.storedValue}${alarm.followup ? ' follow-up' : ''} · ${_time(alarm.due)}',
+              ),
+              subtitle: Text(
+                alarm.followup
+                    ? 'After your prayer confirmation'
+                    : alarm.snoozed
+                    ? 'Chosen reminder time'
+                    : alarm.adjusted
+                    ? 'Adjusted to stay before the prayer window ends'
+                    : 'Prayer at ${_time(alarm.prayerTime)}',
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
   Widget _prayerRow(PrayerAlarmConfig config) {
     final next = _next(config.prayer);
     final enabled = _saving == null;
-    return Column(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                title: Text(
-                  config.prayer.storedValue,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    !config.enabled
-                        ? 'Off'
-                        : next == null
-                        ? 'No upcoming time'
-                        : _nextLabel(next),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AlarmPanel(
+        padding: EdgeInsets.zero,
+        child: Tooltip(
+          message: 'Edit ${config.prayer.storedValue} alarm',
+          child: InkWell(
+            onTap: enabled ? () => _edit(config) : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 12, 0),
+                  child: Row(
+                    children: [
+                      AlarmPrayerIcon(config.prayer, active: config.enabled),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          config.prayer.storedValue,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (_saving == config.prayer)
+                        const SizedBox(
+                          width: 60,
+                          height: 48,
+                          child: Center(
+                            child: SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        )
+                      else
+                        Semantics(
+                          label: '${config.prayer.storedValue} alarm',
+                          child: Switch(
+                            value: config.enabled,
+                            onChanged: enabled
+                                ? (value) =>
+                                      _save(config.copyWith(enabled: value))
+                                : null,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                onTap: enabled ? () => _edit(config) : null,
-              ),
-            ),
-            if (_saving == config.prayer)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 16, 20),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              !config.enabled
+                                  ? 'Alarm off'
+                                  : next == null
+                                  ? 'Time not available'
+                                  : _time(next.due),
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    fontSize: 28,
+                                    color: config.enabled
+                                        ? PrayerColors.text
+                                        : PrayerColors.secondary,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(config.timingLabel),
+                            if (config.enabled && next != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                _nextLabel(next),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const ExcludeSemantics(
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          color: PrayerColors.secondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              )
-            else
-              Semantics(
-                label: '${config.prayer.storedValue} alarm',
-                child: Switch(
-                  value: config.enabled,
-                  onChanged: enabled
-                      ? (value) => _save(config.copyWith(enabled: value))
-                      : null,
-                ),
-              ),
-            IconButton(
-              onPressed: enabled ? () => _edit(config) : null,
-              tooltip: 'Edit ${config.prayer.storedValue} alarm',
-              icon: const Icon(Icons.chevron_right),
+              ],
             ),
-          ],
+          ),
         ),
-        const Divider(),
-      ],
+      ),
     );
   }
 }
@@ -391,6 +558,8 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
     final offset = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: PrayerColors.surface,
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .9,
       ),
@@ -444,114 +613,168 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
     }
   }
 
+  Future<void> _chooseSound() async {
+    final sound = await Navigator.of(context).push<AlarmRingtone>(
+      MaterialPageRoute(
+        builder: (_) => AlarmRingtoneScreen(selected: _value.ringtone),
+      ),
+    );
+    if (mounted && sound != null) {
+      setState(
+        () => _value = _value.copyWith(
+          ringtone: sound.uri,
+          ringtoneName: sound.name,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('${_value.prayer.storedValue} alarm')),
     body: SafeArea(
       child: PrayerContent(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Alarm enabled'),
-              value: _value.enabled,
-              onChanged: _busy
-                  ? null
-                  : (v) => setState(() => _value = _value.copyWith(enabled: v)),
-            ),
-            const SizedBox(height: 24),
-            Text('When to ring', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            const Text(
-              'Choose an alarm time. It follows changes to your prayer time automatically.',
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _busy || widget.next == null ? null : _changeTime,
-              icon: const Icon(Icons.schedule_outlined),
-              label: const Text('Change alarm time'),
-            ),
-            const SizedBox(height: 8),
-            Text(_value.timingLabel),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: PrayerColors.surface,
-                borderRadius: BorderRadius.circular(12),
+            AlarmPanel(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: SwitchListTile.adaptive(
+                title: const Text('Alarm enabled'),
+                subtitle: Text(
+                  _value.enabled ? 'Repeats every day' : 'Off, settings kept',
+                ),
+                value: _value.enabled,
+                onChanged: _busy
+                    ? null
+                    : (v) =>
+                          setState(() => _value = _value.copyWith(enabled: v)),
               ),
-              child: Text(_preview),
+            ),
+            const AlarmSectionHeading(
+              'When to ring',
+              detail: 'Follows your prayer schedule automatically.',
+            ),
+            AlarmPanel(
+              highlighted: _value.enabled,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      AlarmPrayerIcon(_value.prayer, active: _value.enabled),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _value.timingLabel,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  for (final line in _preview.split('\n'))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        line,
+                        style: line.startsWith('Alarm at ')
+                            ? Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    color: PrayerColors.gold,
+                                    fontSize: 28,
+                                  )
+                            : Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _busy || widget.next == null
+                        ? null
+                        : _changeTime,
+                    icon: const Icon(Icons.schedule_outlined, size: 20),
+                    label: const Text('Change alarm time'),
+                  ),
+                ],
+              ),
             ),
             if (_value.prayer == PrayerName.fajr)
               const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text(
+                padding: EdgeInsets.only(top: 16),
+                child: AlarmNotice(
                   'Fajr alarms and reminders stay before sunrise. Longer delays adjust as the window changes.',
                 ),
               ),
-            const SizedBox(height: 28),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Ringtone'),
-              subtitle: Text(_value.ringtoneName),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _busy
-                  ? null
-                  : () async {
-                      final sound = await Navigator.of(context)
-                          .push<AlarmRingtone>(
-                            MaterialPageRoute(
-                              builder: (_) => AlarmRingtoneScreen(
-                                selected: _value.ringtone,
-                              ),
-                            ),
-                          );
-                      if (mounted && sound != null) {
-                        setState(
-                          () => _value = _value.copyWith(
-                            ringtone: sound.uri,
-                            ringtoneName: sound.name,
-                          ),
-                        );
-                      }
-                    },
+            const AlarmSectionHeading(
+              'Sound',
+              detail: 'Choose what you hear when it is time.',
+            ),
+            AlarmPanel(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                leading: const ExcludeSemantics(
+                  child: Icon(
+                    Icons.music_note_outlined,
+                    color: PrayerColors.gold,
+                  ),
+                ),
+                title: const Text('Ringtone'),
+                subtitle: Text(_value.ringtoneName),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _busy ? null : _chooseSound,
+              ),
             ),
             if (_value.offset < 0)
-              const Text(
-                'This is an early reminder. The prayer itself still starts at its scheduled time.',
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: AlarmNotice(
+                  'This is an early reminder. The prayer itself still starts at its scheduled time.',
+                ),
               ),
             if (!_value.enabled)
-              const Text(
-                'This alarm is off. Your settings will be kept for when you turn it on.',
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: AlarmNotice(
+                  'This alarm is off. Your settings will be kept for when you turn it on.',
+                ),
               ),
           ],
         ),
       ),
     ),
-    bottomNavigationBar: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    style: const TextStyle(color: PrayerColors.error),
+    bottomNavigationBar: DecoratedBox(
+      decoration: const BoxDecoration(
+        color: PrayerColors.background,
+        border: Border(top: BorderSide(color: PrayerColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null) ...[
+                    AlarmNotice(_error!, error: true),
+                    const SizedBox(height: 12),
+                  ],
+                  FilledButton(
+                    onPressed: _busy ? null : _save,
+                    child: Text(_busy ? 'Saving...' : 'Save alarm'),
                   ),
-                ),
+                ],
               ),
-            FilledButton(
-              onPressed: _busy ? null : _save,
-              child: Text(_busy ? 'Saving...' : 'Save alarm'),
             ),
-          ],
+          ),
         ),
       ),
     ),
@@ -653,45 +876,75 @@ class _AlarmRingtoneScreenState extends State<AlarmRingtoneScreen>
     body: SafeArea(
       child: PrayerContent(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            const Text(
-              'Tap a sound to select it, then save the alarm. Use the play button to listen.',
+            const PrayerPageHeader(
+              eyebrow: 'ALARM SOUND',
+              title: 'Find your sound',
+              subtitle: 'Tap to select. Use play to listen before choosing.',
             ),
-            const SizedBox(height: 16),
             if (_error != null) ...[
-              Text(_error!, style: const TextStyle(color: PrayerColors.error)),
+              AlarmPanel(child: AlarmNotice(_error!, error: true)),
               TextButton(onPressed: _load, child: const Text('Retry')),
             ],
             if (_sounds == null && _error == null)
-              const Center(child: CircularProgressIndicator()),
-            for (final sound in _sounds ?? <AlarmRingtone>[])
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  sound.uri == widget.selected
-                      ? Icons.check_circle_outline
-                      : Icons.music_note_outlined,
-                  color: sound.uri == widget.selected
-                      ? PrayerColors.gold
-                      : PrayerColors.secondary,
+              const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading sounds',
                 ),
-                selected: sound.uri == widget.selected,
-                title: Text(sound.name),
-                onTap: () async {
-                  await _stop();
-                  if (context.mounted) Navigator.of(context).pop(sound);
-                },
-                trailing: IconButton(
-                  tooltip: _playing == sound.uri
-                      ? 'Stop preview'
-                      : 'Preview ${sound.name}',
-                  icon: Icon(
-                    _playing == sound.uri
-                        ? Icons.stop_circle_outlined
-                        : Icons.play_circle_outline,
+              ),
+            if (_sounds != null && _sounds!.isEmpty)
+              const AlarmPanel(
+                child: AlarmNotice(
+                  'No alarm sounds are available on this device.',
+                ),
+              ),
+            for (final sound in _sounds ?? <AlarmRingtone>[])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: AlarmPanel(
+                  highlighted: sound.uri == widget.selected,
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                    leading: ExcludeSemantics(
+                      child: Icon(
+                        sound.uri == widget.selected
+                            ? Icons.check_circle_outline
+                            : Icons.music_note_outlined,
+                        color: sound.uri == widget.selected
+                            ? PrayerColors.gold
+                            : PrayerColors.secondary,
+                      ),
+                    ),
+                    selected: sound.uri == widget.selected,
+                    title: Text(sound.name),
+                    subtitle: Text(
+                      _playing == sound.uri
+                          ? 'Playing preview'
+                          : sound.uri == widget.selected
+                          ? 'Selected sound'
+                          : 'Tap to choose',
+                    ),
+                    onTap: () async {
+                      await _stop();
+                      if (context.mounted) Navigator.of(context).pop(sound);
+                    },
+                    trailing: IconButton(
+                      tooltip: _playing == sound.uri
+                          ? 'Stop preview'
+                          : 'Preview ${sound.name}',
+                      color: _playing == sound.uri
+                          ? PrayerColors.gold
+                          : PrayerColors.secondary,
+                      icon: Icon(
+                        _playing == sound.uri
+                            ? Icons.stop_circle_outlined
+                            : Icons.play_circle_outline,
+                      ),
+                      onPressed: () => _preview(sound),
+                    ),
                   ),
-                  onPressed: () => _preview(sound),
                 ),
               ),
           ],

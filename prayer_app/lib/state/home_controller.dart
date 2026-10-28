@@ -188,46 +188,15 @@ class HomeController extends ChangeNotifier {
     _loading = true;
     _updateTime();
     notifyListeners();
-    var time = _clock();
-    var day = DateTime(time.year, time.month, time.day);
-    PrayerCalculationSettings? locationSettings;
+    final scheduler = scheduleService;
+    final source = database ?? scheduler?.database ?? DatabaseHelper.instance;
     try {
-      final scheduler = scheduleService;
-      if (scheduler != null) {
-        try {
-          final settings = await scheduler.refresh(
-            _usesAppClock ? AppClock.instance.now() : time,
-            updateLocation: updateLocation,
-            // First-launch setup and explicit Settings actions own permission prompts.
-            requestPermission: false,
-          );
-          scheduleError = scheduler.locationError;
-          if (settings != null) {
-            locationSettings = settings;
-            time = settings.atLocation(time);
-            day = DateTime(time.year, time.month, time.day);
-          }
-        } catch (error) {
-          scheduleError = error;
-          final settings = await scheduler.database.getCalculationSettings();
-          if (settings != null) {
-            locationSettings = settings;
-            time = settings.atLocation(time);
-            day = DateTime(time.year, time.month, time.day);
-          }
-        }
-      }
-      try {
-        daylight = locationSettings == null
-            ? null
-            : PrayerScheduleService.daylightFor(time, locationSettings);
-      } catch (_) {
-        // Decorative sky calculation must never block the prayer schedule.
-        daylight = null;
-      }
-      final tomorrow = DateTime(day.year, day.month, day.day + 1);
-      final previous = DateTime(day.year, day.month, day.day - 1);
-      final source = database ?? scheduler?.database ?? DatabaseHelper.instance;
+      final savedSettings = await source.getCalculationSettings();
+      await _readSaved(source, savedSettings);
+      if (_disposed) return;
+      _updateTime();
+      notifyListeners();
+
       Object? preferencesError;
       final loadPreferences = loadAlarmPreferences;
       if (loadPreferences != null) {
@@ -236,54 +205,33 @@ class HomeController extends ChangeNotifier {
           _alarmPreferences = {
             for (final value in preferences) value.prayer: value,
           };
+          await _readSaved(source, savedSettings);
+          if (_disposed) return;
+          _updateTime();
+          notifyListeners();
         } catch (error) {
-          // Keep readable prayer rows and the last known offsets on a bridge error.
           preferencesError = error;
         }
       }
-      final rows = await Future.wait([
-        source.getPrayerSchedule(_date(day)),
-        source.getPrayerInstances(_date(day)),
-        source.getPrayerSchedule(_date(tomorrow)),
-        source.getPrayerInstances(_date(tomorrow)),
-        source.getPrayerSchedule(_date(previous)),
-        source.getPrayerInstances(_date(previous)),
-      ]);
-      if (_disposed) return;
-      _locationSettings = locationSettings;
-      final prayerTimes = {
-        for (final day in [rows[0], rows[2], rows[4]])
-          for (final row in day)
-            '${row['date']}/${row['prayer_name']}': _time(
-              row['effective_time'],
-              locationSettings,
-            ),
-      };
-      today = _prayers(
-        rows[0],
-        rows[1],
-        locationSettings,
-        _alarmPreferences,
-        prayerTimes,
-      );
-      _tomorrow = _prayers(
-        rows[2],
-        rows[3],
-        locationSettings,
-        _alarmPreferences,
-        prayerTimes,
-      );
-      _previous = _prayers(
-        rows[4],
-        rows[5],
-        locationSettings,
-        _alarmPreferences,
-        prayerTimes,
-      );
-      _lastLoadedDay = day;
+      var settings = savedSettings;
+      if (scheduler != null) {
+        try {
+          settings =
+              await scheduler.refresh(
+                _usesAppClock ? AppClock.instance.now() : _clock(),
+                updateLocation: updateLocation,
+                requestPermission: false, // Permission setup and explicit Settings actions own prompts.
+              ) ??
+              savedSettings;
+          scheduleError = scheduler.locationError;
+        } catch (error) {
+          scheduleError = error;
+          settings = await source.getCalculationSettings() ?? savedSettings;
+        }
+        await _readSaved(source, settings);
+      }
       loadError = preferencesError;
     } catch (error) {
-      // Retain the last readable data; the home design has no error-message UI.
       if (_disposed) return;
       loadError = error;
     } finally {
@@ -292,6 +240,64 @@ class HomeController extends ChangeNotifier {
         _updateTime();
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> _readSaved(
+    DatabaseHelper source,
+    PrayerCalculationSettings? settings,
+  ) async {
+    final instant = _clock();
+    final time = settings?.atLocation(instant) ?? instant;
+    final day = DateTime(time.year, time.month, time.day);
+    final tomorrow = DateTime(day.year, day.month, day.day + 1);
+    final previous = DateTime(day.year, day.month, day.day - 1);
+    final rows = await Future.wait([
+      source.getPrayerSchedule(_date(day)),
+      source.getPrayerInstances(_date(day)),
+      source.getPrayerSchedule(_date(tomorrow)),
+      source.getPrayerInstances(_date(tomorrow)),
+      source.getPrayerSchedule(_date(previous)),
+      source.getPrayerInstances(_date(previous)),
+    ]);
+    if (_disposed) return;
+    _locationSettings = settings;
+    final prayerTimes = {
+      for (final day in [rows[0], rows[2], rows[4]])
+        for (final row in day)
+          '${row['date']}/${row['prayer_name']}': _time(
+            row['effective_time'],
+            settings,
+          ),
+    };
+    today = _prayers(
+      rows[0],
+      rows[1],
+      settings,
+      _alarmPreferences,
+      prayerTimes,
+    );
+    _tomorrow = _prayers(
+      rows[2],
+      rows[3],
+      settings,
+      _alarmPreferences,
+      prayerTimes,
+    );
+    _previous = _prayers(
+      rows[4],
+      rows[5],
+      settings,
+      _alarmPreferences,
+      prayerTimes,
+    );
+    _lastLoadedDay = day;
+    try {
+      daylight = settings == null
+          ? null
+          : PrayerScheduleService.daylightFor(time, settings);
+    } catch (_) {
+      daylight = null;
     }
   }
 

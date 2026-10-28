@@ -51,9 +51,8 @@ Refresh preserves overrides, outcomes, and the alarm time of any prayer that
 has already rung. Schema version 2 adds calculation settings without replacing
 existing history. Debug artwork previews cannot affect the persisted schedule.
 
-This phase populates the database. Android alarm delivery and background
-scheduling remain separate work. Real-device permission/GPS verification is
-required before merging.
+Android alarm delivery and background scheduling are implemented. Physical
+device permission and GPS verification remains required before release.
 
 ## Accounts and cloud history
 
@@ -68,12 +67,18 @@ See [the setup instructions](supabase/README.md) and
 [deployment verification](supabase/deployment.md). Account flows still need an
 Android device check. Google sign-in needs provider credentials in Supabase.
 
-Prayer-response handlers and manual upload recovery remain deferred. The app
-does not generate sample history or automatically upload local outcomes.
+Prayer responses save locally before an immediate account upload attempt.
+Failed uploads offer manual Retry. Test history stays local and never uploads.
 
 ## Verification
 
-Run `flutter analyze` and `flutter test`. Schedule tests cover calculation
+Run `python tool/verify.py` for analysis, Flutter tests, and local PostgreSQL
+policy checks. Add `--android emulator-5554` to build and run native checks and
+isolated device journeys. Evidence stays under `build/verification/`.
+See [the test workflow](../docs/testing-workflow.md) and
+[the audit report](../docs/testing-audit.md) for scope and remaining gaps.
+
+Schedule tests cover calculation
 reference values, permission outcomes, offline fallback, timezone/date rollover,
 daylight saving, database reopen, migration, and transaction rollback.
 

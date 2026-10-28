@@ -16,7 +16,7 @@
         android:icon="@mipmap/ic_launcher">
         <activity android:name=".alarm.PrayerAlarmActivity" android:exported="false"
             android:directBootAware="true" android:excludeFromRecents="true"
-            android:launchMode="singleTask" android:taskAffinity="com.example.prayer_app.alarm"
+            android:launchMode="singleTask" android:taskAffinity="${applicationId}.alarm"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <service android:name=".alarm.AlarmAudioService" android:exported="false"
             android:directBootAware="true" android:foregroundServiceType="mediaPlayback" />

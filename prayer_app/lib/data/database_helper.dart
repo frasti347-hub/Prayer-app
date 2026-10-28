@@ -114,8 +114,13 @@ class DatabaseHelper {
 
   Future<void> saveCalculationSettings(
     PrayerCalculationSettings settings,
+  ) async => _saveCalculationSettings(await database, settings);
+
+  static Future<void> _saveCalculationSettings(
+    DatabaseExecutor db,
+    PrayerCalculationSettings settings,
   ) async {
-    await (await database).insert('prayer_calculation_settings', {
+    await db.insert('prayer_calculation_settings', {
       'id': 1,
       'latitude': settings.latitude,
       'longitude': settings.longitude,
@@ -231,6 +236,7 @@ class DatabaseHelper {
   /// Saves complete days and their instances atomically, retaining existing state.
   Future<void> saveCalculatedSchedules(
     Map<String, Map<PrayerName, DateTime>> days, {
+    PrayerCalculationSettings? settings,
     Map<String, DateTime> sunrises = const {},
     bool forceRecalculation = false,
   }) async {
@@ -243,6 +249,7 @@ class DatabaseHelper {
       day.value.values.forEach(_timestamp);
     }
     await (await database).transaction((txn) async {
+      if (settings != null) await _saveCalculationSettings(txn, settings);
       for (final day in days.entries) {
         for (final prayer in day.value.entries) {
           await _upsertSchedule(
@@ -324,6 +331,29 @@ class DatabaseHelper {
 
   Future<List<Map<String, Object?>>> getPrayerInstances(String date) =>
       _readDate(instancesTable, date);
+
+  Future<Set<String>> completeScheduleDates(List<String> dates) async {
+    if (dates.isEmpty) return {};
+    dates.forEach(_validateDate);
+    final placeholders = List.filled(dates.length, '?').join(',');
+    final rows = await (await database).rawQuery(
+      '''
+      SELECT s.date FROM $scheduleTable s
+      LEFT JOIN $instancesTable i ON i.schedule_id = s.id
+      WHERE s.date IN ($placeholders)
+      GROUP BY s.date
+      HAVING COUNT(DISTINCT s.prayer_name) = ? AND COUNT(i.id) = ?
+        AND MAX(CASE WHEN s.prayer_name = ? THEN s.sunrise_time END) IS NOT NULL
+    ''',
+      [
+        ...dates,
+        PrayerName.values.length,
+        PrayerName.values.length,
+        PrayerName.fajr.storedValue,
+      ],
+    );
+    return rows.map((row) => row['date'] as String).toSet();
+  }
 
   Future<List<Map<String, Object?>>> _readDate(
     String table,

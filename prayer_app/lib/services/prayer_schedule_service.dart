@@ -35,6 +35,18 @@ class PrayerScheduleService {
     bool updateLocation = false,
     bool requestPermission = false,
   }) {
+    final active = _refreshing;
+    if (active != null && (updateLocation || requestPermission)) {
+      return active
+          .then<void>((_) {}, onError: (Object error, StackTrace stack) {})
+          .then(
+            (_) => refresh(
+              now,
+              updateLocation: updateLocation,
+              requestPermission: requestPermission,
+            ),
+          );
+    }
     return _refreshing ??= _serialize(
       () => _refresh(now, updateLocation, requestPermission),
     ).whenComplete(() => _refreshing = null);
@@ -64,7 +76,6 @@ class PrayerScheduleService {
           settings?.method ?? found.method,
           settings?.madhab ?? found.madhab,
         );
-        await database.saveCalculationSettings(settings);
         locationError = null;
       } catch (error) {
         locationError = error;
@@ -84,22 +95,42 @@ class PrayerScheduleService {
   }) async {
     await beforeScheduleChange?.call();
     final local = settings.atLocation(now);
+    final dates = [
+      for (var offset = 0; offset < (daysAhead ?? scheduleDays); offset++)
+        DateTime.utc(local.year, local.month, local.day + offset),
+    ];
+    final saved = await database.getCalculationSettings();
+    final unchanged =
+        saved != null &&
+        saved.latitude == settings.latitude &&
+        saved.longitude == settings.longitude &&
+        saved.timeZone == settings.timeZone &&
+        saved.method == settings.method &&
+        saved.madhab == settings.madhab;
+    final complete = unchanged && !forceRecalculation
+        ? await database.completeScheduleDates(
+            dates.map(historyDateKey).toList(),
+          )
+        : <String>{};
     // Calculate the complete window before writing any rows.
     final days = <String, Map<PrayerName, DateTime>>{};
     final sunrises = <String, DateTime>{};
-    for (var offset = 0; offset < (daysAhead ?? scheduleDays); offset++) {
-      final date = DateTime.utc(local.year, local.month, local.day + offset);
+    for (final date in dates) {
+      if (complete.contains(historyDateKey(date))) continue;
       days[historyDateKey(date)] = calculate(date, settings);
       sunrises[historyDateKey(date)] = _calculateTimes(
         date,
         settings,
       ).sunrise.toUtc();
     }
-    await database.saveCalculatedSchedules(
-      days,
-      sunrises: sunrises,
-      forceRecalculation: forceRecalculation,
-    );
+    if (days.isNotEmpty || !unchanged) {
+      await database.saveCalculatedSchedules(
+        days,
+        settings: settings,
+        sunrises: sunrises,
+        forceRecalculation: forceRecalculation,
+      );
+    }
     await onSchedulesChanged?.call();
   }
 
@@ -177,7 +208,6 @@ class PrayerScheduleService {
     final updated = settings.withCalculation(method, madhab);
     final calculationChanged =
         settings.method != method || settings.madhab != madhab;
-    await database.saveCalculationSettings(updated);
     await buildSchedules(now, updated, forceRecalculation: calculationChanged);
   });
 

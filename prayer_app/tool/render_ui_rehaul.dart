@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/data/prayer_alarm.dart';
 import 'package:prayer_app/data/prayer_history.dart';
 import 'package:prayer_app/data/prayer_values.dart';
+import 'package:prayer_app/screens/alarms_screen.dart';
 import 'package:prayer_app/screens/email_signup_screen.dart';
 import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/intro_screen.dart';
@@ -19,6 +21,7 @@ import 'package:prayer_app/screens/password_recovery_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/screens/signup_screen.dart';
+import 'package:prayer_app/services/prayer_alarm_service.dart';
 import 'package:prayer_app/state/heatmap_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 
@@ -34,6 +37,33 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPadding);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      PrayerAlarmService.channel,
+      (call) async => switch (call.method) {
+        'reconcile' => <int>[],
+        'status' => {
+          'notifications': true,
+          'exact': true,
+          'fullScreen': true,
+          'overlay': true,
+          'scheduled': 35,
+        },
+        'debugAlarmStatus' => {'status': 'off'},
+        'ringtones' => [
+          {'uri': '', 'name': 'Default alarm sound'},
+          {'uri': 'preview:morning', 'name': 'Morning light'},
+          {'uri': 'preview:chimes', 'name': 'Soft chimes'},
+          {'uri': 'preview:dawn', 'name': 'Dawn'},
+        ],
+        _ => null,
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        PrayerAlarmService.channel,
+        null,
+      ),
+    );
     await tester.runAsync(() async {
       final config = File('.dart_tool/package_config.json');
       final packages =
@@ -81,6 +111,50 @@ void main() {
       ),
     );
     final settings = PreviewSettingsController();
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
+    final alarms = AlarmOverview(
+      preferences: [
+        for (final prayer in PrayerName.values)
+          PrayerAlarmConfig(
+            prayer: prayer,
+            offset: prayer == PrayerName.fajr ? 10 : 0,
+          ),
+      ],
+      upcoming: [
+        for (var day = 0; day < 7; day++)
+          for (final (index, time) in [
+            (5, 3),
+            (14, 12),
+            (16, 20),
+            (18, 3),
+            (20, 0),
+          ].indexed)
+            UpcomingPrayerAlarm(
+              prayer: PrayerName.values[index],
+              date: historyDateKey(tomorrow.add(Duration(days: day))),
+              prayerTime: tomorrow.add(
+                Duration(days: day, hours: time.$1, minutes: time.$2),
+              ),
+              due: tomorrow.add(
+                Duration(
+                  days: day,
+                  hours: time.$1,
+                  minutes: time.$2 + (index == 0 ? 10 : 0),
+                ),
+              ),
+              sunrise: index == 0
+                  ? tomorrow.add(Duration(days: day, hours: 6, minutes: 12))
+                  : null,
+              end: index == 0
+                  ? tomorrow.add(Duration(days: day, hours: 6, minutes: 12))
+                  : null,
+              scheduled: true,
+            ),
+      ],
+    );
+    String formatTime(DateTime time) =>
+        '${time.hour % 12 == 0 ? 12 : time.hour % 12}:${time.minute.toString().padLeft(2, '0')} ${time.hour < 12 ? 'AM' : 'PM'}';
     addTearDown(home.dispose);
     addTearDown(history.dispose);
     addTearDown(settings.dispose);
@@ -117,6 +191,13 @@ void main() {
       'today': PostLoginScreen(controller: home),
       'history': HeatmapScreen(controller: history),
       'settings': SettingsScreen(controller: settings),
+      'alarms': AlarmsScreen(load: () async => alarms, save: (_) async {}),
+      'alarm_editor': PrayerAlarmEditor(
+        config: alarms.preferences.first,
+        next: alarms.upcoming.first,
+        formatTime: formatTime,
+        save: (_) async {},
+      ),
     }.entries) {
       await tester.pumpWidget(
         RepaintBoundary(
@@ -139,14 +220,35 @@ void main() {
         }
       });
       await capture(entry.key);
+      if (entry.key == 'alarms') {
+        await tester.scrollUntilVisible(find.byTooltip('Edit Asr alarm'), 240);
+        await capture('alarm_daily');
+      }
+      if (entry.key == 'alarm_editor') {
+        await tester.tap(find.text('Change alarm time'));
+        await capture('alarm_time_picker');
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text('Ringtone'), 200);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ringtone'));
+        await tester.pumpAndSettle();
+        expect(find.text('Find your sound'), findsOneWidget);
+        await capture('alarm_ringtone');
+      }
       final scrollTo = switch (entry.key) {
         'today' => find.byKey(const Key('prayer-time-button-isha')),
         'history' => find.byKey(const Key('missed-bar-isha')),
         'settings' => find.byKey(const Key('settings-logout')),
+        'alarms' => find.text('Upcoming alarms'),
         _ => null,
       };
       if (scrollTo != null) {
-        await tester.ensureVisible(scrollTo);
+        if (entry.key == 'alarms') {
+          await tester.scrollUntilVisible(scrollTo, 300);
+        } else {
+          await tester.ensureVisible(scrollTo);
+        }
         await capture('${entry.key}_detail');
       }
       await tester.pumpWidget(const SizedBox.shrink());

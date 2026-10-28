@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
+import '../navigation/prayer_tab_route.dart';
 import '../widgets/prayer_sky_hero.dart';
 import '../state/home_controller.dart';
 import '../services/prayer_schedule_service.dart';
@@ -15,6 +16,8 @@ import '../widgets/prayer_components.dart';
 import '../widgets/history_upload_notice.dart';
 import '../services/prayer_alarm_service.dart';
 import '../services/app_route_observer.dart';
+import '../services/backend_services.dart';
+import '../services/app_clock.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -53,7 +56,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => HeatmapScreen(onOpenSettings: widget.onOpenSettings),
       ),
     );
@@ -67,7 +70,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
     final navigator = Navigator.of(context);
     final homeRoute = ModalRoute.of(context)!;
     navigator.push(
-      MaterialPageRoute<void>(
+      PrayerTabRoute<void>(
         builder: (_) => SettingsScreen(
           onOpenHome: () => navigator.popUntil((route) => route == homeRoute),
           onOpenGrid: () {
@@ -89,6 +92,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
           loadAlarmPreferences: PrayerAlarmService.instance.preferences,
         );
     WidgetsBinding.instance.addObserver(this);
+    unawaited(BackendServices.historyPages?.warm(AppClock.instance.now()));
     unawaited(_controller.refresh(updateLocation: true));
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       unawaited(_controller.refresh());
@@ -190,7 +194,10 @@ class _PostLoginScreenState extends State<PostLoginScreen>
                             ),
                           ),
                         )
-                      else if (_controller.isLoading)
+                      else if (_controller.isLoading &&
+                          !_controller.today.any(
+                            (prayer) => prayer.effectiveTime != null,
+                          ))
                         const Padding(
                           padding: EdgeInsets.only(top: 16),
                           child: Row(

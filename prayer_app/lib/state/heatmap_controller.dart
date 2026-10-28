@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../data/prayer_history.dart';
 import '../data/prayer_values.dart';
 import '../services/app_clock.dart';
+import '../services/history_page_cache.dart';
 
 /// The future Supabase service supplies the loaders. No local/cloud merge or
 /// invented history is used while that service is not connected.
@@ -10,15 +11,19 @@ class HeatmapController extends ChangeNotifier {
   HeatmapController({
     this.loadPage,
     this.loadMissedCounts,
+    this.cache,
     this.pageSize = 30,
     DateTime Function()? clock,
   }) : assert(pageSize > 0),
        _clock = clock ?? AppClock.instance.now {
     _days = _window(_clock());
+    _restore(_days);
+    cache?.addListener(_sessionChanged);
   }
 
   final PrayerHistoryLoader? loadPage;
   final MissedPrayerCountsLoader? loadMissedCounts;
+  final HistoryPageCache? cache;
   final int pageSize;
   final DateTime Function() _clock;
   late List<DateTime> _days;
@@ -27,9 +32,32 @@ class HeatmapController extends ChangeNotifier {
   bool _loading = false;
   bool get isLoading => _loading;
   bool get hasRecords => _records.isNotEmpty;
+  bool hasSnapshot = false;
   bool _disposed = false;
+  int _sessionGeneration = 0;
   bool hasMore = false;
   Object? loadError;
+
+  void _sessionChanged() {
+    _sessionGeneration++;
+    _loading = false;
+    _records.clear();
+    _allMissedCounts = null;
+    hasMore = false;
+    hasSnapshot = false;
+    loadError = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  void _restore(List<DateTime> days) {
+    final page = cache?.snapshot(days.last, days.first);
+    if (page == null) return;
+    _days = days;
+    _records.clear();
+    _addRecords(page.records, days.last, days.first);
+    hasMore = page.hasMore;
+    hasSnapshot = true;
+  }
 
   List<DateTime> get days => List.unmodifiable(_days);
 
@@ -61,11 +89,26 @@ class HeatmapController extends ChangeNotifier {
 
   Future<void> refresh() async {
     if (_loading || _disposed) return;
+    final days = _window(_clock());
+    if (historyDateKey(days.first) != historyDateKey(_days.first)) {
+      _days = days;
+      _records.removeWhere(
+        (_, record) =>
+            historyDateKey(record.date).compareTo(historyDateKey(days.last)) <
+                0 ||
+            historyDateKey(record.date).compareTo(historyDateKey(days.first)) >
+                0,
+      );
+      hasSnapshot = false;
+      hasMore = false;
+      _allMissedCounts = null;
+    }
+    if (!hasSnapshot) _restore(days);
+    final generation = _sessionGeneration;
     _loading = true;
     notifyListeners();
     try {
-      final days = _window(_clock());
-      final loader = loadPage;
+      final loader = cache?.refresh ?? loadPage;
       PrayerHistoryPage? page;
       Map<PrayerName, int>? totals;
       if (loader != null) {
@@ -81,39 +124,45 @@ class HeatmapController extends ChangeNotifier {
           }
         }
       }
-      if (_disposed) return;
+      if (_disposed || generation != _sessionGeneration) return;
       _days = days;
       _records.clear();
       _addRecords(page?.records ?? [], days.last, days.first);
       _allMissedCounts = totals;
       hasMore = page?.hasMore ?? false;
+      hasSnapshot = true;
       loadError = null;
     } catch (error) {
-      if (!_disposed) loadError = error;
+      if (!_disposed && generation == _sessionGeneration) loadError = error;
     } finally {
-      _loading = false;
-      if (!_disposed) notifyListeners();
+      if (generation == _sessionGeneration) {
+        _loading = false;
+        if (!_disposed) notifyListeners();
+      }
     }
   }
 
   Future<void> loadOlder() async {
-    final loader = loadPage;
+    final loader = cache?.refresh ?? loadPage;
     if (_loading || _disposed || !hasMore || loader == null) return;
+    final generation = _sessionGeneration;
     _loading = true;
     try {
       final oldest = _days.last;
       final days = _window(DateTime(oldest.year, oldest.month, oldest.day - 1));
       final page = await loader(days.last, days.first);
-      if (_disposed) return;
+      if (_disposed || generation != _sessionGeneration) return;
       _addRecords(page.records, days.last, days.first);
       _days.addAll(days);
       hasMore = page.hasMore;
       loadError = null;
     } catch (error) {
-      if (!_disposed) loadError = error;
+      if (!_disposed && generation == _sessionGeneration) loadError = error;
     } finally {
-      _loading = false;
-      if (!_disposed) notifyListeners();
+      if (generation == _sessionGeneration) {
+        _loading = false;
+        if (!_disposed) notifyListeners();
+      }
     }
   }
 
@@ -145,6 +194,7 @@ class HeatmapController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    cache?.removeListener(_sessionChanged);
     super.dispose();
   }
 }
