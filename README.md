@@ -149,3 +149,9 @@ The preview scripts use isolated fixtures and write images under `prayer_app/bui
 - [Android device verification checklist](docs/prayer-schedule-device-check.md)
 - [Supabase setup](prayer_app/supabase/README.md)
 - [Third-party notices](prayer_app/THIRD_PARTY_NOTICES.md)
+
+## App-wide background requirement
+
+After normal setup, all enabled scheduled functions must work when PrayerApp is closed or removed from Recents, without a daily app launch. Alarms, delay responses, offline schedule renewal, and enabled social-app blocking use durable state and Android background components rather than live screens or Dart timers. Interactive screens refresh when opened; saved location supports offline renewal without continuous background GPS. Existing explicit Retry for failed history uploads remains unchanged.
+
+See the [background-operation contract](docs/background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. Faster blocker detection uses AccessibilityService events and a native accessibility overlay; optional media-session control pauses supported selected-app audio while keeping notifications. This blocker/audio design is planned, not implemented by this documentation update.

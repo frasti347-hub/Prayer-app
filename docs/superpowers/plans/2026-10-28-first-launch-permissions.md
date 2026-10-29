@@ -4,7 +4,7 @@
 
 **Architecture:** Keep independent introduction and permission-setup completion flags. A dedicated permission screen reads Android grant state, offers each missing grant in sequence, rechecks after returning from Android Settings, and permits skipping. Reuse existing notification and device-settings bridges; request location through Geolocator.
 
-**Scope:** Implement the user's approved app-wide first-launch setup directly in the current checkout. Preserve unrelated files and Git history. Usage Access will be added when the social blocker itself exists; it is not a permission used by the current app.
+**Scope:** Implement the user's approved app-wide first-launch setup directly in the current checkout. Preserve unrelated files and Git history. The later blocker design supersedes the proposed Usage Access addition with Accessibility service access and optional Notification Access for media control. Add these only with the implemented blocker; neither is used by the current permission flow. See [the technical blocker design](../../prayer_social_media_blocker_technical.md) and [whole-app background contract](../../background-operation.md).
 
 ## Tasks
 

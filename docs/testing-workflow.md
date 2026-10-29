@@ -25,3 +25,9 @@ The test runner records each check as a named command, exit code, log path, and 
 A Flutter `integration_test` entrypoint would need new authentication and GPS bootstrap seams around the existing singletons. The selected approach drives the normal debug APK through Android accessibility, reuses the native tests, and adds host journeys at existing external-service boundaries. This keeps the installed app path real and limits production changes to verified bugs.
 
 The debug alarm journey proves test-alarm delivery and responses. Native checks prove real-prayer state rules with disposable database rows. These are complementary checks. Neither alone proves one continuous location-to-real-prayer delivery journey.
+
+## App-wide background requirement
+
+After normal setup, all enabled scheduled functions must work when PrayerApp is closed or removed from Recents, without a daily app launch. Alarms, delay responses, offline schedule renewal, and enabled social-app blocking use durable state and Android background components rather than live screens or Dart timers. Interactive screens refresh when opened; saved location supports offline renewal without continuous background GPS. Existing explicit Retry for failed history uploads remains unchanged.
+
+See the [background-operation contract](background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. Faster blocker detection uses AccessibilityService events and a native accessibility overlay; optional media-session control pauses supported selected-app audio while keeping notifications. This blocker/audio design is planned, not implemented by this documentation update.

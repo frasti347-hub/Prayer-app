@@ -16,11 +16,19 @@ Use the current prayer's saved `confirmed` status as the unlock signal. The user
 
 ## What happens on Android
 
-Android does not let an ordinary app silently take control of another app. The user must grant PrayerApp access to app-usage events and permission to display over other apps. While blocking is enabled, an Android service checks which app is in the foreground. When that app is selected and the current prayer is unfinished, a full-screen blocker appears above it.
+Android does not let an ordinary app silently take control of another app. The user enables the native Accessibility service, which receives app-window changes without polling and works independently of the screens. When that app is selected and the current prayer is unfinished, a full-screen blocker appears above it.
 
 The blocker can explain which prayer is pending and offer a way to return to PrayerApp. The user can still press Home. If they reopen the selected social app before completing the prayer, the blocker appears again. This is a focus aid; it is not a tamper-proof device restriction. Android may delay detection, stop background work on some phones, or let system screens temporarily cover the blocker.
 
-PrayerApp already declares the Android “display over other apps” permission for its alarm experience. The feature should reuse that permission and explain that it is also used for blocking. It also needs a new Usage Access setup step. The app should show the feature as needing setup when either permission is missing.
+PrayerApp already declares the Android “display over other apps” permission for its alarm experience. The feature should reuse that permission and explain that it is also used for blocking. The blocker needs a new Accessibility setup step and Notification Access for media pausing. These are planned additions, not current functionality.
+
+## Faster blocking, audio, and closing the app
+
+Window-change events replace the old polling wait. A brief flash remains possible; Android cannot guarantee interception before another app opens.
+
+While the prayer rule applies, pause supported media sessions belonging to selected apps, including background playback and attempts to resume from notifications. Leave notifications intact. Some apps cannot be paused this way, so audio control is best effort. Do not mute the phone, interrupt unrelated audio/alarms, or automatically resume media after unlocking. Missing audio-control access does not disable visual blocking.
+
+Closing PrayerApp or removing it from Recents must not stop alarms, schedule renewal, or enabled blocking. There must be no daily launch requirement. Native Android components use saved state while screens are closed. See the [whole-app background requirements](background-operation.md).
 
 ## What the settings could look like
 
@@ -28,20 +36,20 @@ In Settings, add a “Prayer focus” section:
 
 - **Block social apps until prayer is completed** — the master switch.
 - A list of supported, installed social apps, each with its own switch.
-- Permission status for **Usage Access** and **Display over other apps**, with buttons that open the relevant Android Settings pages.
+- Permission status for **Accessibility** and optional **Notification Access**, with buttons that open the relevant Android Settings pages.
 - A short explanation that Android needs these permissions and that app activity stays on the device.
 
 Keep each app's on/off choice when the master switch is turned off. When switched back on, restore the previous choices.
 
 ## Privacy and limitations
 
-The blocker only needs to know the foreground app's package name, the selected-app settings, and the current prayer state. Keep that information on the phone; do not upload app-usage events or build a browsing history. Display a persistent Android notification while background monitoring is active, and provide a clear way to stop the feature in PrayerApp settings.
+The blocker only needs to know the foreground app's package name, the selected-app settings, and the current prayer state. Keep that information on the phone; do not upload app-usage events or build a browsing history. Show accurate service/enforcement status and a persistent notification for any foreground service, and provide a clear way to stop the feature in PrayerApp settings.
 
 The current project is Android-focused. iOS cannot use this Android overlay design. A future iOS version would need Apple's Screen Time frameworks to request permission and apply system shields to selected apps; that is a separate native implementation.
 
 ## Permission setup on first launch
 
-When someone opens a fresh installation for the first time, show one guided setup that offers all user-granted permissions needed by PrayerApp: location for prayer times, notifications, exact alarms, full-screen alarm access where supported, display over other apps, and Usage Access for social app blocking. Explain each purpose and provide an Enable button that opens the relevant Android prompt or settings page. Include background battery-settings guidance where useful for the device.
+When someone opens a fresh installation for the first time, show one guided setup that offers all user-granted permissions needed by PrayerApp: location for prayer times, notifications, exact alarms, full-screen alarm access where supported, display over other apps, Accessibility access for blocking, and Notification Access for selective media pausing. Explain each purpose and provide an Enable button that opens the relevant Android prompt or settings page. Include background battery-settings guidance where useful for the device.
 
 This is one continuous setup flow, but Android requires separate dialogs or settings pages for some permissions; they cannot all be granted with one Allow button. Check what is already granted, skip unnecessary steps, and show the result when the user returns. The user should not have to find the relevant settings themselves.
 
@@ -60,3 +68,5 @@ Allow the user to skip a step, clearly show which features need it, and offer a 
 ## Developer handoff
 
 For implementation details, permission names, data flow, failure handling, and integration points in this Flutter project, see [the technical design](prayer_social_media_blocker_technical.md).
+
+Audio pausing is always part of enabled app blocking, with no separate audio toggle. Android can only pause controllable media sessions; expose missing access or unsupported playback honestly.
