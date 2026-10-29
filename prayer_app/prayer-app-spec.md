@@ -93,7 +93,7 @@ Run `buildDailySchedule` → `createPrayerInstances` → `scheduleAndroidAlarms`
 - **Timezone:** preserve absolute times as UTC/epoch timestamps. Derive the schedule's date and displayed clock times in the IANA timezone for the prayer location. Compare current time and saved prayer times as instants. Do not assume the phone's timezone matches the selected prayer location, or hardcode Pakistan's offset.
 - **Alarm clock consistency:** schedule saved absolute prayer/alarm timestamps with Android's wall-clock alarm type (`RTC_WAKEUP`) so app comparisons and Android alarms use the same phone clock. On OS time/timezone changes, refresh the day's state and reconcile outstanding alarms from their saved `next_alarm_at`; preserve statuses and delay choices, and apply existing guards before changing prayer times. Reapply the missed-prayer cutoff before restoring or firing a stale alarm. Boot rescheduling remains required because Android clears alarms on restart. See [Android AlarmManager](https://developer.android.com/reference/android/app/AlarmManager).
 
-**Implementation status:** `AppClock` reads the device clock. The home screen calculates and saves today's and tomorrow's schedules using foreground phone location, offline timezone lookup, and local prayer calculations. It refreshes every minute, on resume, and after Settings changes. Prayer dates and displayed times use the saved location's IANA timezone. Android alarm delivery and system time-change handling remain later work. `DebugTime` affects home artwork previews only and never persisted schedules. Automated schedule/permission tests pass; real-device GPS and permission verification remains required.
+**Implementation status:** `AppClock` reads the device clock. The home screen calculates and saves today's and tomorrow's schedules using foreground phone location, offline timezone lookup, and local prayer calculations. It refreshes every minute, on resume, and after Settings changes. Prayer dates and displayed times use the saved location's IANA timezone. Native Android alarm delivery, rolling-week offline renewal, and system time-change recovery are implemented; see the alarm implementation document for recovery limitations. `DebugTime` affects home artwork previews only and never persisted schedules. Automated schedule/permission tests pass; real-device GPS and permission verification remains required.
 
 ---
 
@@ -311,3 +311,9 @@ The "backend" for most of this app is the local database file on the phone, not 
 ## 10. Required Android permissions
 
 `SCHEDULE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, notification permission, battery-optimization exemption prompt, `RECEIVE_BOOT_COMPLETED`.
+
+## App-wide background requirement
+
+After normal setup, all enabled scheduled functions must work when PrayerApp is closed or removed from Recents, without a daily app launch. Alarms, delay responses, offline schedule renewal, and enabled social-app blocking use durable state and Android background components rather than live screens or Dart timers. Interactive screens refresh when opened; saved location supports offline renewal without continuous background GPS. Existing explicit Retry for failed history uploads remains unchanged.
+
+See the [background-operation contract](../docs/background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. Faster blocker detection uses AccessibilityService events and a native accessibility overlay; optional media-session control pauses supported selected-app audio while keeping notifications. This blocker/audio design is planned, not implemented by this documentation update.

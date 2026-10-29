@@ -27,7 +27,7 @@ Android settings page rechecks access without opening another page automatically
 Introduction and permission-setup completion are saved separately. Interrupted
 setup resumes without repeating the introduction; completed setup does not replay
 in debug or release builds. Later changes are available under Settings → Permissions.
-Home refreshes do not repeat location permission prompts. Usage Access will be
+Home refreshes do not repeat location permission prompts. Accessibility and optional Notification Access will be
 added with the social app blocker when that feature is implemented.
 
 ## Local prayer schedules
@@ -101,3 +101,9 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## App-wide background requirement
+
+After normal setup, all enabled scheduled functions must work when PrayerApp is closed or removed from Recents, without a daily app launch. Alarms, delay responses, offline schedule renewal, and enabled social-app blocking use durable state and Android background components rather than live screens or Dart timers. Interactive screens refresh when opened; saved location supports offline renewal without continuous background GPS. Existing explicit Retry for failed history uploads remains unchanged.
+
+See the [background-operation contract](../docs/background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. Faster blocker detection uses AccessibilityService events and a native accessibility overlay; optional media-session control pauses supported selected-app audio while keeping notifications. This blocker/audio design is planned, not implemented by this documentation update.

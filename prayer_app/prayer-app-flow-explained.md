@@ -138,7 +138,7 @@ Here's every button or moment that actually touches the stored data, leaving out
 - **Tapping a delay option** — same, saves and waits
 - **Saving a new time for a prayer** — this one *does* update the screen right away, since it happens while you're actively using the app
 - **Updating your location** (not fully designed yet) — would also update the screen right away, once it's built
-- **Opening the app for a new day** — quietly rebuilds the day's schedule in the background
+- **Scheduled renewal, even with the app closed** — extends the saved offline schedule before it runs out; opening the app is an additional reconciliation opportunity
 - **Opening the heatmap tab** — pulls your history fresh at that moment; the tab button itself doesn't fetch anything, only actually landing on that screen does
 - **Restarting your phone** — resets the alarms behind the scenes, with no screen involved at all
 - **Retrying a failed history upload** — sends the saved response again and refreshes the heatmap if it succeeds. Until then, that response may be absent from online history.
@@ -146,3 +146,9 @@ Here's every button or moment that actually touches the stored data, leaving out
 Time edits and location changes only reschedule prayers that have **never rung yet**. Once an alarm has rung, its existing reminder cycle—including your chosen delay—stays intact. Reopening the app must preserve it too.
 
 One thing that's still an open question: sending your response to the cloud requires being signed into an account somehow, and how that works hasn't been figured out yet.
+
+## App-wide background requirement
+
+After normal setup, all enabled scheduled functions must work when PrayerApp is closed or removed from Recents, without a daily app launch. Alarms, delay responses, offline schedule renewal, and enabled social-app blocking use durable state and Android background components rather than live screens or Dart timers. Interactive screens refresh when opened; saved location supports offline renewal without continuous background GPS. Existing explicit Retry for failed history uploads remains unchanged.
+
+See the [background-operation contract](../docs/background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. Faster blocker detection uses AccessibilityService events and a native accessibility overlay; optional media-session control pauses supported selected-app audio while keeping notifications. This blocker/audio design is planned, not implemented by this documentation update.
