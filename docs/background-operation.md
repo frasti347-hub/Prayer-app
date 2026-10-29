@@ -15,7 +15,7 @@ Interactive screens render when opened. Their underlying scheduled work must not
 | Schedule renewal | Maintain a rolling offline horizon from saved location, timezone, calculation preferences, and overrides. Renew before exhaustion using scheduled native/background work, not the next app launch or only a successful alarm delivery. |
 | Reboot, update, clock/timezone change | Restore valid registrations from durable state and reconcile schedules. Preserve the existing minimal Direct Boot alarm projection and apply recorded responses after unlock. |
 | Social-app blocking | System-bound native AccessibilityService reads saved configuration/current prayer status, reacts to window changes, and reconciles on connection and prayer boundaries without Flutter running. |
-| Selected-app audio | Optional notification-listener/media-session integration pauses supported selected-package playback while the rule applies, including playback started in the background. Notifications remain. |
+| Selected-app audio | Integrated notification-listener/media-session support pauses supported selected-package playback while the rule applies, including playback started in the background. Notifications remain. |
 | History and account data | Save outcomes locally first and attempt the existing direct upload when an alarm response occurs in the background. Network/session failure cannot suppress alarms or erase outcomes. Existing explicit user Retry remains; this requirement does not add automatic cloud retries. |
 | Location and screen data | Use saved location for offline schedule renewal; do not add continuous background GPS. Refresh interactive data when screens open. Travel/location changes still need an appropriate location refresh. |
 
@@ -29,7 +29,7 @@ Ordinary closing and UI process loss are supported cases. Deliberate force-stop,
 
 ## Current status and validation
 
-Native alarm delivery, offline rolling-week calculations, renewal hooks, and reboot/clock recovery already exist; see [alarm implementation](alarm-implementation.md). That document records a current ringing-service process-loss recovery gap. The blocker and selective media control are designs, not implemented features. Remaining gaps must be fixed and verified before claiming complete compliance.
+Native alarm delivery, offline rolling-week calculations, renewal hooks, and reboot/clock recovery already exist; see [alarm implementation](alarm-implementation.md). That document records a current ringing-service process-loss recovery gap. Native blocker and selective media control are implemented; real-app and physical-device acceptance checks remain required. Remaining gaps must be fixed and verified before claiming complete compliance.
 
 Acceptance checks must cover: UI removed from Recents; Flutter UI process reclaimed without force-stop; locked/idle phone; reboot before/after unlock; clock/timezone changes; offline operation beyond the original schedule horizon; prayer boundary while a target is already open; supported background playback and notification resume attempts. Verify alarms/delays/outcomes are neither lost nor duplicated, notifications remain intact, and unrelated audio continues. Run on physical Android devices as well as emulators. No test may rely on a daily manual app launch.
 

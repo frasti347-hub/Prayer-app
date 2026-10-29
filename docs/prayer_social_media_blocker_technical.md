@@ -4,7 +4,7 @@
 
 Add an Android-first focus feature to PrayerApp. While enabled, selected social apps are covered whenever the active prayer has not reached the app's chosen completion state. The user can leave the social app for Home, but returning to a selected app causes the cover to appear again. Completion removes the cover until the next prayer period starts.
 
-This document describes the requested overlay approach. It is a design for integration; it does not implement the feature.
+This document describes the requested overlay approach. The Android implementation follows this design; real-app and physical-device acceptance checks remain required.
 
 ## Project findings
 
@@ -12,7 +12,7 @@ This document describes the requested overlay approach. It is a design for integ
 - Prayer schedule instants and prayer outcomes live in `prayer_app.db`, managed by `DatabaseHelper`. `prayer_schedule.effective_time` stores UTC epoch milliseconds; `prayer_instances.status` stores the outcome.
 - `PrayerStatus` currently includes `pending`, `firing`, `confirmed`, and `missed`. The home screen counts `confirmed` as completed and renders it as “Prayed.” The blocker must consume the current prayer's persisted status, independent of the UI/action that records it. For the user's rule, only a status that means the person has actually prayed (currently intended to be `confirmed`, or a future `completed` status) unlocks apps. Today the native alarm action “I'm praying” writes `confirmed`, so that status transition must be changed or separated before it can safely mean completed.
 - Prayer alarm delivery already has a Kotlin native layer (`AlarmRuntime` / `AlarmStore`) that can update SQLite when Flutter is not running. `AlarmStore` opens `prayer_app.db` and uses a device-protected mirror for Direct Boot recovery. The blocker must observe the same durable outcome source rather than rely on a Dart controller that may not be alive.
-- `SYSTEM_ALERT_WINDOW` is already declared in `android/app/src/main/AndroidManifest.xml`, and `MainActivity` exposes its current state through `prayer_app/device_settings`. Accessibility detection and media-session control are not currently implemented.
+- `SYSTEM_ALERT_WINDOW` is already declared in `android/app/src/main/AndroidManifest.xml`, and `MainActivity` exposes its current state through `prayer_app/device_settings`. Accessibility detection and media-session control are implemented in the native social package.
 - Settings are rendered in `lib/screens/settings_screen.dart` through `SettingsController`. `shared_preferences` is already a dependency, but the background native service needs settings in a native-readable store or bridge.
 
 ## Recommended approach and alternatives
@@ -140,10 +140,10 @@ Include these steps where supported and required by the Android version:
 4. Full-screen alarm access where applicable for alarm presentation.
 5. Display over other apps for alarm presentation; the blocker uses its Accessibility service overlay.
 6. Accessibility service access for event-driven blocking, with prior disclosure and consent.
-7. Optional Notification Access for selective media pausing.
+7. Notification Access for selective media pausing.
 8. Device-specific background battery-settings guidance where necessary; this is a settings review, not a universal runtime permission.
 
-Android does not provide one combined dialog for all these grants. Implement one onboarding sequence that requests ordinary runtime permissions through Android dialogs and opens the appropriate system pages for special access. Existing device-settings bridge methods already cover several of these pages. Reuse those methods and add Accessibility and Notification Access when the blocker is implemented. These are planned onboarding additions, not current functionality. Do not prompt for manifest-only permissions such as foreground-service declarations or wake locks, which have no user grant dialog.
+Android does not provide one combined dialog for all these grants. Implement one onboarding sequence that requests ordinary runtime permissions through Android dialogs and opens the appropriate system pages for special access. Existing device-settings bridge methods already cover several of these pages. Reuse those methods and add Accessibility and Notification Access when the blocker is implemented. These onboarding steps are implemented. Do not prompt for manifest-only permissions such as foreground-service declarations or wake locks, which have no user grant dialog.
 
 Persist setup progress separately from feature configuration. For each step, explain the purpose, offer Enable and Skip, check the current grant before requesting it, and re-check when the app resumes from system Settings. Report granted, skipped, unavailable, or still missing accurately. Do not loop requests after a denial or re-open system Settings automatically on every launch. A final checklist provides direct repair buttons for incomplete steps; later, a setup notice links to any missing/revoked access.
 
@@ -154,7 +154,7 @@ Permission grants do not enable the blocker automatically: its master switch, se
 Before opening system settings, explain in plain language:
 
 - Accessibility access receives package/window changes and displays a blocker without screen-content retrieval.
-- Optional Notification Access permits selected-package media-session control; notification content is not collected or dismissed. Display-over-apps access remains part of alarms.
+- Notification Access permits selected-package media-session control; notification content is not collected or dismissed. Display-over-apps access remains part of alarms.
 - The feature checks the package in the foreground and the current prayer status locally; it does not read social-app content or upload app activity.
 - The user can disable the master switch in PrayerApp or revoke the relevant special access in Android Settings.
 
@@ -179,7 +179,7 @@ If Accessibility access is revoked, remove visual blocking and show a setup link
 
 The [whole-app background contract](background-operation.md) applies. Closing PrayerApp or removing it from Recents must not require a daily launch. Verify enforcement and prayer-boundary changes without Flutter alive; measure latency without promising zero delay. Test selective background audio pausing, notification resume attempts, preserved notifications, and uninterrupted unrelated audio.
 
-## Acceptance criteria for a future implementation
+## Acceptance criteria
 
 - Master switch and independent app switches persist across app/device restarts.
 - Fresh-install onboarding offers all applicable user-grantable permissions in one guided flow; Android-required dialogs/settings pages are opened directly, existing grants are skipped, and grant state is re-checked on return.
@@ -206,3 +206,7 @@ The [whole-app background contract](background-operation.md) applies. Closing Pr
 - [Apple Managed Settings shields](https://developer.apple.com/documentation/managedsettings/shieldsettings)
 
 Audio pausing is always part of enabled app blocking, with no separate audio toggle. Android can only pause controllable media sessions; expose missing access or unsupported playback honestly.
+
+## Updated Settings behavior
+
+The Settings section is named Block Apps. Turning the master switch on selects Instagram, X, and Reddit; users can then exempt individual apps. Turning the master switch off stops enforcement. Turning it on again selects all supported apps. The detail page contains only app toggles under Choose apps. Accessibility and Audio pausing access controls live in Settings > Permissions, with disclosure before opening Android Settings.

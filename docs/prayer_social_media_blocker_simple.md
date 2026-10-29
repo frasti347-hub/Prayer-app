@@ -20,7 +20,7 @@ Android does not let an ordinary app silently take control of another app. The u
 
 The blocker can explain which prayer is pending and offer a way to return to PrayerApp. The user can still press Home. If they reopen the selected social app before completing the prayer, the blocker appears again. This is a focus aid; it is not a tamper-proof device restriction. Android may delay detection, stop background work on some phones, or let system screens temporarily cover the blocker.
 
-PrayerApp already declares the Android “display over other apps” permission for its alarm experience. The feature should reuse that permission and explain that it is also used for blocking. The blocker needs a new Accessibility setup step and Notification Access for media pausing. These are planned additions, not current functionality.
+PrayerApp already declares the Android “display over other apps” permission for its alarm experience. That permission remains for alarms; the blocker uses the accessibility service overlay. The blocker needs a new Accessibility setup step and Notification Access for media pausing. These setup steps are included in the Android implementation.
 
 ## Faster blocking, audio, and closing the app
 
@@ -35,7 +35,7 @@ Closing PrayerApp or removing it from Recents must not stop alarms, schedule ren
 In Settings, add a “Prayer focus” section:
 
 - **Block social apps until prayer is completed** — the master switch.
-- A list of supported, installed social apps, each with its own switch.
+- A details page with Instagram, X, and Reddit switches and installation status; tap the Prayer focus row to open it.
 - Permission status for **Accessibility** and optional **Notification Access**, with buttons that open the relevant Android Settings pages.
 - A short explanation that Android needs these permissions and that app activity stays on the device.
 
@@ -70,3 +70,7 @@ Allow the user to skip a step, clearly show which features need it, and offer a 
 For implementation details, permission names, data flow, failure handling, and integration points in this Flutter project, see [the technical design](prayer_social_media_blocker_technical.md).
 
 Audio pausing is always part of enabled app blocking, with no separate audio toggle. Android can only pause controllable media sessions; expose missing access or unsupported playback honestly.
+
+## Updated Settings behavior
+
+The Settings section is named Block Apps. Turning the master switch on selects Instagram, X, and Reddit; users can then exempt individual apps. Turning the master switch off stops enforcement. Turning it on again selects all supported apps. The detail page contains only app toggles under Choose apps. Accessibility and Audio pausing access controls live in Settings > Permissions, with disclosure before opening Android Settings.
