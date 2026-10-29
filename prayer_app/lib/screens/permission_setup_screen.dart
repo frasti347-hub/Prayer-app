@@ -7,6 +7,7 @@ import '../services/device_settings_service.dart';
 import '../services/permission_setup_service.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/social_blocker_disclosure.dart';
 
 class _PermissionStep {
   const _PermissionStep(this.setting, this.title, this.reason, this.icon);
@@ -52,6 +53,18 @@ const _steps = [
     'Display over other apps',
     'Allow PrayerApp to show its alarm screen while you are using another app.',
     Icons.layers_outlined,
+  ),
+  _PermissionStep(
+    DeviceSetting.blockerAccessibility,
+    'Social app blocking',
+    'Allow Accessibility access to cover selected social apps until the current prayer is confirmed. This access does not turn the blocker on; choose apps and enable it in Settings.',
+    Icons.accessibility_new,
+  ),
+  _PermissionStep(
+    DeviceSetting.blockerAudioAccess,
+    'Social app audio pausing',
+    'Allow Notification Access to pause supported media sessions from blocked apps, including background playback. Audio pausing is included with the blocker; without this access audio may continue.',
+    Icons.volume_off_outlined,
   ),
   _PermissionStep(
     DeviceSetting.batteryOptimisation,
@@ -144,14 +157,22 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
     if (state == AppLifecycleState.resumed && !_loading) unawaited(_refresh());
   }
 
-  Future<void> _enable() async {
-    if (_busy || _index < 0) return;
-    final step = _steps[_index];
+  Future<void> _enable([_PermissionStep? requestedStep]) async {
+    if (_busy || (requestedStep == null && _index < 0)) return;
+    final step = requestedStep ?? _steps[_index];
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      if (step.setting == DeviceSetting.blockerAccessibility ||
+          step.setting == DeviceSetting.blockerAudioAccess) {
+        final consent = await showSocialBlockerDisclosure(
+          context,
+          audio: step.setting == DeviceSetting.blockerAudioAccess,
+        );
+        if (!consent || !mounted) return;
+      }
       await _service.request(step.setting);
       await _refresh();
       if (mounted && !_granted(step) && _error == null) {
@@ -233,7 +254,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
           ),
           const SizedBox(height: 16),
           const Text(
-            'A few permissions help your prayer reminders work reliably. We’ll guide you through them one at a time.',
+            'A few permissions help prayer reminders and social app blocking work. We’ll guide you through them one at a time. You can skip any step.',
           ),
           const SizedBox(height: 32),
           if (_loading)
@@ -283,7 +304,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
             ),
             const SizedBox(height: 12),
             const Text(
-              'You can change any of these choices in Settings → Permissions. Skipped permissions may limit reminders.',
+              'You can change these choices in Settings → Permissions or Social app blocker. Skipped access may limit reminders or blocking.',
             ),
             for (final item in _steps)
               Padding(
@@ -303,12 +324,21 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
                         children: [
                           Text(item.title),
                           Text(
-                            _granted(item) ? 'Enabled' : 'Not enabled',
+                            _granted(item)
+                                ? 'Enabled'
+                                : _skipped.contains(item.setting.name)
+                                ? 'Skipped'
+                                : 'Not enabled',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
+                    if (!_granted(item))
+                      TextButton(
+                        onPressed: _busy ? null : () => _enable(item),
+                        child: const Text('Enable'),
+                      ),
                   ],
                 ),
               ),

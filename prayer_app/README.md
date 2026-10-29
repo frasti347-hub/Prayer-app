@@ -27,8 +27,7 @@ Android settings page rechecks access without opening another page automatically
 Introduction and permission-setup completion are saved separately. Interrupted
 setup resumes without repeating the introduction; completed setup does not replay
 in debug or release builds. Later changes are available under Settings → Permissions.
-Home refreshes do not repeat location permission prompts. Accessibility and Notification Access will be
-added with the social app blocker when that feature is implemented.
+Home refreshes do not repeat location permission prompts. Accessibility and Notification Access setup are included for the social app blocker. Permission grants do not enable blocking automatically.
 
 ## Local prayer schedules
 
@@ -106,4 +105,4 @@ samples, guidance on mobile development, and a full API reference.
 
 After normal setup, all enabled scheduled functions must work when PrayerApp is closed or removed from Recents, without a daily app launch. Alarms, delay responses, offline schedule renewal, and enabled social-app blocking use durable state and Android background components rather than live screens or Dart timers. Interactive screens refresh when opened; saved location supports offline renewal without continuous background GPS. Existing explicit Retry for failed history uploads remains unchanged.
 
-See the [background-operation contract](../docs/background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. The blocker uses AccessibilityService events and a native accessibility overlay. Whenever a selected app is blocked, its supported media audio is paused as part of the same blocking action; notifications remain available. This blocker/audio design is planned, not implemented by this documentation update.
+See the [background-operation contract](../docs/background-operation.md) for responsibilities, recovery, current implementation gaps, and physical-device acceptance checks. The blocker uses AccessibilityService events and a native accessibility overlay. Whenever a selected app is blocked, its supported media audio is paused as part of the same blocking action; notifications remain available. The Android implementation adds a Settings master switch, Instagram/X/Reddit choices, native blocking, and integrated supported-media pausing. See [device checks](../docs/social-blocker-testing.md) for acceptance testing and platform limitations.

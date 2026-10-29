@@ -9,6 +9,8 @@ enum DeviceSetting {
   exactAlarms,
   fullScreenAlarms,
   displayOverApps,
+  blockerAccessibility,
+  blockerAudioAccess,
   batteryOptimisation,
   appPermissions,
 }

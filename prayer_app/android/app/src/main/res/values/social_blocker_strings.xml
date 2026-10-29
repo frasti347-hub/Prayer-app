@@ -1,0 +1,5 @@
+<resources>
+    <string name="prayer_focus_name">Prayer focus</string>
+    <string name="prayer_focus_audio_name">Prayer focus audio</string>
+    <string name="prayer_focus_accessibility_description">Receives app window changes and covers selected social apps until the current prayer is marked Prayed. Screen content is not retrieved and app activity is not uploaded. Turn off Prayer focus in PrayerApp or disable this service here.</string>
+</resources>

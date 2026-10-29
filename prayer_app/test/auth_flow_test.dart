@@ -16,11 +16,13 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/fake_auth_service.dart';
+import 'support/social_blocker_platform.dart';
 
 void main() {
   const deviceSettings = MethodChannel('prayer_app/device_settings');
   late FakeAuthService auth;
   setUp(() {
+    mockSocialBlockerPlatform();
     auth = FakeAuthService();
     BackendServices.auth = auth;
     SharedPreferencesAsyncPlatform.instance =
@@ -45,6 +47,7 @@ void main() {
         );
   });
   tearDown(() async {
+    clearSocialBlockerPlatform();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(deviceSettings, null);
     BackendServices.auth = null;

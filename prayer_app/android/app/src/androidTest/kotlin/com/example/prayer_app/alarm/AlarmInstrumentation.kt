@@ -13,13 +13,26 @@ import java.io.File
 
 /** Runs against a disposable database and preferences, never the account database. */
 class AlarmInstrumentation : Instrumentation() {
+    private var socialOnly = false
     private var previewAfterChecks = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         previewAfterChecks = arguments?.getString("previewAfterChecks") == "true"
+        socialOnly = arguments?.getString("socialOnly") == "true"
         start()
     }
     override fun onStart() {
+        if (socialOnly) {
+            val result = Bundle()
+            try {
+                result.putString("stream", "Social blocker checks passed: ${com.example.prayer_app.social.SocialBlockerChecks.run(targetContext)}")
+                finish(Activity.RESULT_OK, result)
+            } catch (error: Throwable) {
+                result.putString("stream", android.util.Log.getStackTraceString(error))
+                finish(Activity.RESULT_CANCELED, result)
+            }
+            return
+        }
         val results = Bundle()
         var count = 0
         val base = targetContext

@@ -15,6 +15,9 @@ import 'intro_screen.dart';
 import 'alarm_test_screen.dart';
 import '../services/prayer_alarm_service.dart';
 import '../widgets/alarm_settings.dart';
+import '../services/social_blocker_repository.dart';
+import '../widgets/social_blocker_settings.dart';
+import '../widgets/social_blocker_permissions.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -233,6 +236,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ]),
                 if (PrayerAlarmService.supported)
                   AlarmSettings(onChanged: _controller.refresh),
+                if (SocialBlockerRepository.supported)
+                  _section('Block Apps', [const SocialBlockerSettings()]),
                 _section('Prayer & alarms', [
                   _setting(
                     DeviceSetting.alarmVolume,
@@ -248,6 +253,8 @@ class _SettingsScreenState extends State<SettingsScreen>
                   ),
                 ]),
                 _section('Permissions', [
+                  if (SocialBlockerRepository.supported)
+                    const SocialBlockerPermissions(),
                   _setting(
                     DeviceSetting.locationPermission,
                     Icons.location_on_outlined,

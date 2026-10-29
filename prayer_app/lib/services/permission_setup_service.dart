@@ -3,6 +3,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'device_settings_service.dart';
 import 'prayer_alarm_service.dart';
+import 'social_blocker_repository.dart';
 
 abstract interface class PermissionSetupService {
   bool get supported;
@@ -12,10 +13,14 @@ abstract interface class PermissionSetupService {
 
 /// Uses the same Android access checks and settings pages as Settings.
 class AndroidPermissionSetupService implements PermissionSetupService {
-  AndroidPermissionSetupService({DeviceSettingsService? deviceSettings})
-    : _deviceSettings = deviceSettings ?? AndroidDeviceSettingsService();
+  AndroidPermissionSetupService({
+    DeviceSettingsService? deviceSettings,
+    SocialBlockerRepository? socialBlocker,
+  }) : _deviceSettings = deviceSettings ?? AndroidDeviceSettingsService(),
+       _socialBlocker = socialBlocker ?? SocialBlockerRepository();
 
   final DeviceSettingsService _deviceSettings;
+  final SocialBlockerRepository _socialBlocker;
   bool _locationPermanentlyDenied = false;
 
   @override
@@ -23,11 +28,34 @@ class AndroidPermissionSetupService implements PermissionSetupService {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
-  Future<DeviceSettingsSnapshot> read() => _deviceSettings.read();
+  Future<DeviceSettingsSnapshot> read() async {
+    final device = await _deviceSettings.read();
+    final statuses = Map<DeviceSetting, String>.of(device.statuses);
+    try {
+      final blocker = await _socialBlocker.read();
+      statuses[DeviceSetting.blockerAccessibility] = blocker.accessibility
+          ? 'Allowed'
+          : 'Not allowed';
+      statuses[DeviceSetting.blockerAudioAccess] = blocker.audioAccess
+          ? 'Allowed'
+          : 'Not allowed';
+    } catch (_) {
+      statuses[DeviceSetting.blockerAccessibility] = 'Could not check';
+      statuses[DeviceSetting.blockerAudioAccess] = 'Could not check';
+    }
+    return DeviceSettingsSnapshot(
+      statuses: statuses,
+      appVersion: device.appVersion,
+    );
+  }
 
   @override
   Future<void> request(DeviceSetting setting) async {
-    if (setting == DeviceSetting.locationPermission) {
+    if (setting == DeviceSetting.blockerAccessibility) {
+      await _socialBlocker.openAccessibility();
+    } else if (setting == DeviceSetting.blockerAudioAccess) {
+      await _socialBlocker.openNotificationAccess();
+    } else if (setting == DeviceSetting.locationPermission) {
       final permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.whileInUse ||
           permission == LocationPermission.always) {

@@ -85,6 +85,8 @@ object AlarmStore {
                 db.setTransactionSuccessful()
                 // Do not clear the journal until SQLite has committed.
                 db.endTransaction()
+                // Consume the committed SQLite status, including writes while Flutter is stopped.
+                com.example.prayer_app.social.SocialBlockerRuntime.reconcile(context)
                 writeMirror(context, rows, false)
                 return result
             } finally {

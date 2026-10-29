@@ -30,6 +30,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         com.example.prayer_app.alarm.AlarmBridge.install(this, flutterEngine, this)
+        com.example.prayer_app.social.SocialBlockerBridge.install(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "prayer_app/device_settings")
             .setMethodCallHandler { call, result ->
                 try {

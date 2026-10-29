@@ -65,7 +65,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Notifications'), findsOneWidget);
       expect(service.requested.length, 1);
-      for (var i = 0; i < 5; i++) {
+      for (var i = 0; i < 7; i++) {
         await tester.ensureVisible(find.text('Not now'));
         await tester.tap(find.text('Not now'));
         await tester.pumpAndSettle();
@@ -76,6 +76,39 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(finished, isTrue);
+    },
+  );
+
+  testWidgets(
+    'blocker setup discloses access before opening Android settings',
+    (tester) async {
+      final service = PermissionFixture();
+      service.grants.addAll({
+        for (final setting in DeviceSetting.values)
+          if (setting.name != 'blockerAccessibility' &&
+              setting.name != 'blockerAudioAccess')
+            setting: 'Allowed',
+      });
+      await show(tester, service, () async {});
+      expect(find.text('Social app blocking'), findsOneWidget);
+      await tester.ensureVisible(find.text('Enable'));
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(service.requested, isEmpty);
+      await tester.tap(find.text('Agree and continue'));
+      await tester.pumpAndSettle();
+      expect(service.requested.single.name, 'blockerAccessibility');
+      await tester.ensureVisible(find.text('Not now'));
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Social app audio pausing'), findsOneWidget);
+      await tester.ensureVisible(find.text('Enable'));
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not now').last);
+      await tester.pumpAndSettle();
+      expect(service.requested.length, 1);
     },
   );
 
