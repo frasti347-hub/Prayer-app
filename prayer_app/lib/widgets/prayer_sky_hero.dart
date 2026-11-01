@@ -70,22 +70,38 @@ class PrayerSkyHero extends StatelessWidget {
                       child: ShaderMask(
                         blendMode: BlendMode.dstIn,
                         shaderCallback: (bounds) {
+                          final imageSide = math.max(
+                            bounds.width,
+                            bounds.height,
+                          );
+                          final groundHeight = imageSide * .14;
                           final fadeHeight = HomeArtworkSettings
                               .bottomFadeHeight
-                              .clamp(0.0, bounds.height);
+                              .clamp(
+                                0.0,
+                                math.min(groundHeight, bounds.height),
+                              );
+                          final fadeStart = bounds.height > 0
+                              ? 1 - fadeHeight / bounds.height
+                              : 1.0;
+                          final fadeSpan = 1 - fadeStart;
                           return LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.white,
+                              Colors.white.withValues(alpha: .84375),
+                              Colors.white.withValues(alpha: .5),
+                              Colors.white.withValues(alpha: .15625),
                               fadeHeight > 0
                                   ? Colors.transparent
                                   : Colors.white,
                             ],
                             stops: [
-                              bounds.height > 0
-                                  ? 1 - fadeHeight / bounds.height
-                                  : 1.0,
+                              fadeStart,
+                              fadeStart + fadeSpan * .25,
+                              fadeStart + fadeSpan * .5,
+                              fadeStart + fadeSpan * .75,
                               1.0,
                             ],
                           ).createShader(bounds);
@@ -233,42 +249,29 @@ class PrayerSkyHero extends StatelessWidget {
                     ),
                   ),
                 ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        palette.background.withValues(alpha: 0),
-                        palette.background,
-                      ],
-                      stops: const [0, .25],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: 24,
-                          child: Divider(color: palette.accent),
-                        ),
-                        const SizedBox(height: 10),
-                        Tooltip(
-                          message: 'Calculated Hijri date. Local moon-sighting dates may differ.',
-                          child: Text(
-                            hijri.label,
-                            key: const Key('home-hijri-date'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: palette.text,
-                              fontSize: 14,
-                              letterSpacing: .3,
-                            ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        child: Divider(color: palette.accent),
+                      ),
+                      const SizedBox(height: 10),
+                      Tooltip(
+                        message: 'Calculated Hijri date. Local moon-sighting dates may differ.',
+                        child: Text(
+                          hijri.label,
+                          key: const Key('home-hijri-date'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: palette.text,
+                            fontSize: 14,
+                            letterSpacing: .3,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ],

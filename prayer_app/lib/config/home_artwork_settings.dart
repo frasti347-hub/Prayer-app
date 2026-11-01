@@ -17,7 +17,7 @@ abstract final class HomeArtworkSettings {
   // Bottom fade into the background above the UI below the image.
   // Larger = a taller, softer fade. 0 = no additional image-edge fade.
   // Measured in logical pixels before image scaling; follows the image.
-  static const double bottomFadeHeight = 24.0;
+  static const double bottomFadeHeight = 104.0;
 
   // Adjust each image separately:
   // scale: 1.0 = original size, 1.1 = 10% larger. Must be greater than 0.

@@ -33,8 +33,8 @@ class HomePalette extends ThemeExtension<HomePalette> {
   static const heroSurface = Color(0xFF203447);
 
   static const daytime = HomePalette(
-    background: Color(0xFFCFB58D),
-    surface: Color(0xFFE0CBA8),
+    background: Color(0xFFEDC589),
+    surface: Color(0xFFF3DEBA),
     text: Color(0xFF302D28),
     secondary: Color(0xFF504330),
     accent: Color(0xFF604016),
@@ -45,8 +45,8 @@ class HomePalette extends ThemeExtension<HomePalette> {
   );
 
   static const evening = HomePalette(
-    background: Color(0xFFAA8068),
-    surface: Color(0xFFC4A18B),
+    background: Color(0xFFDA9766),
+    surface: Color(0xFFE7BC99),
     text: Color(0xFF281F1D),
     secondary: Color(0xFF291D18),
     accent: Color(0xFF2D1B10),
@@ -57,11 +57,11 @@ class HomePalette extends ThemeExtension<HomePalette> {
   );
 
   static const night = HomePalette(
-    background: Color(0xFF24343F),
+    background: Color(0xFF375773),
     surface: Color(0xFF30434F),
     text: Color(0xFFF6F3EC),
     secondary: Color(0xFFC0CDD3),
-    accent: Color(0xFFE6BF79),
+    accent: Color(0xFFF0CD8D),
     track: Color(0xFF647782),
     selected: Color(0xFFB0C8B6),
     error: Color(0xFFFFB9AA),

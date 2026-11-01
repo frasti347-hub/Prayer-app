@@ -15,6 +15,8 @@ The sun and moon path still follows sunrise and sunset. The Hijri date still rol
 
 The theme is scoped beneath `PostLoginScreen`. Shared widgets retain their previous colours when `HomePalette` is absent. The original onboarding and authentication illustrations remain in use on those screens.
 
+The artwork's broad foreground shading has been reduced, and the brighter ground continues to the image edge. The homepage background matches that ground. One smooth artwork mask blends the lower edge into the page. The date has no separate fade. Image-based regression checks compare each palette with both the open-ground pixels beside the Kaaba and the lower image edge.
+
 Wide layouts place the scene beside the prayer list. At large text sizes, homepage navigation uses two rows so its labels stay readable.
 
 ## Verification
@@ -26,13 +28,15 @@ flutter analyze --no-pub
 flutter test --no-pub test/home_palette_test.dart test/home_screen_test.dart test/ui_rehaul_layout_test.dart test/tab_navigation_test.dart test/state/home_controller_test.dart tool/render_home_preview.dart
 ```
 
-The focused run passes 61 checks. Coverage includes Fajr, Asr, Isha, and midnight transitions, normal text contrast of at least 4.5:1 on homepage surfaces, palette isolation between tabs, countdown behaviour, touch targets, and reduced motion. Layout checks cover small phones, landscape, tablets, and text scaling up to 3.2. The render tool writes screenshots under `prayer_app/build`.
+The focused run passes 64 checks. Coverage includes ground-colour matching, Fajr, Asr, Isha, and midnight transitions, normal text contrast of at least 4.5:1 on homepage surfaces, palette isolation between tabs, countdown behaviour, touch targets, and reduced motion. Layout checks cover small phones, landscape, tablets, and text scaling up to 3.2. The render tool writes screenshots under `prayer_app/build`.
 
 These checks use Flutter's widget renderer. No physical-device test is claimed.
 
 ## Image generation briefs
 
 The built-in ImageGen tool produced the following assets. These briefs record the final visual requirements for future variants.
+
+The active artwork includes the [brighter-ground edits and exact prompts](brighter-ground-prompts.md). Those edits reduce the painted foreground shading while preserving the composition.
 
 **Homepage daytime artwork:** Use the existing faceted Kaaba and palm illustration and the approved homepage mockup as references. Show the complete Kaaba standing on sand, palms at the sides, and low blue-grey mountains. Reserve the upper half for calm blue sky. Keep the lower edge flat sand `#CFB58D` for continuity with the UI. Include no text, controls, sun marker, or orbit because Flutter renders them.
 
