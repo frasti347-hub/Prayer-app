@@ -12,6 +12,7 @@ class HeatmapController extends ChangeNotifier {
     this.loadPage,
     this.loadMissedCounts,
     this.cache,
+    this.accountCreatedAt,
     this.pageSize = 30,
     DateTime Function()? clock,
   }) : assert(pageSize > 0),
@@ -24,6 +25,7 @@ class HeatmapController extends ChangeNotifier {
   final PrayerHistoryLoader? loadPage;
   final MissedPrayerCountsLoader? loadMissedCounts;
   final HistoryPageCache? cache;
+  final DateTime? Function()? accountCreatedAt;
   final int pageSize;
   final DateTime Function() _clock;
   late List<DateTime> _days;
@@ -42,6 +44,7 @@ class HeatmapController extends ChangeNotifier {
     _sessionGeneration++;
     _loading = false;
     _records.clear();
+    _days = _window(_clock());
     _allMissedCounts = null;
     hasMore = false;
     hasSnapshot = false;
@@ -50,12 +53,13 @@ class HeatmapController extends ChangeNotifier {
   }
 
   void _restore(List<DateTime> days) {
+    if (days.isEmpty) return;
     final page = cache?.snapshot(days.last, days.first);
     if (page == null) return;
     _days = days;
     _records.clear();
     _addRecords(page.records, days.last, days.first);
-    hasMore = page.hasMore;
+    hasMore = _canLoadOlder(days, page.hasMore);
     hasSnapshot = true;
   }
 
@@ -90,10 +94,13 @@ class HeatmapController extends ChangeNotifier {
   Future<void> refresh() async {
     if (_loading || _disposed) return;
     final days = _window(_clock());
-    if (historyDateKey(days.first) != historyDateKey(_days.first)) {
+    if (days.isEmpty ||
+        _days.isEmpty ||
+        historyDateKey(days.first) != historyDateKey(_days.first)) {
       _days = days;
       _records.removeWhere(
         (_, record) =>
+            days.isEmpty ||
             historyDateKey(record.date).compareTo(historyDateKey(days.last)) <
                 0 ||
             historyDateKey(record.date).compareTo(historyDateKey(days.first)) >
@@ -111,7 +118,7 @@ class HeatmapController extends ChangeNotifier {
       final loader = cache?.refresh ?? loadPage;
       PrayerHistoryPage? page;
       Map<PrayerName, int>? totals;
-      if (loader != null) {
+      if (loader != null && days.isNotEmpty) {
         final results = await Future.wait<Object?>([
           loader(days.last, days.first),
           if (loadMissedCounts != null) loadMissedCounts!(),
@@ -127,9 +134,11 @@ class HeatmapController extends ChangeNotifier {
       if (_disposed || generation != _sessionGeneration) return;
       _days = days;
       _records.clear();
-      _addRecords(page?.records ?? [], days.last, days.first);
+      if (days.isNotEmpty) {
+        _addRecords(page?.records ?? [], days.last, days.first);
+      }
       _allMissedCounts = totals;
-      hasMore = page?.hasMore ?? false;
+      hasMore = _canLoadOlder(days, page?.hasMore ?? false);
       hasSnapshot = true;
       loadError = null;
     } catch (error) {
@@ -145,16 +154,21 @@ class HeatmapController extends ChangeNotifier {
   Future<void> loadOlder() async {
     final loader = cache?.refresh ?? loadPage;
     if (_loading || _disposed || !hasMore || loader == null) return;
+    final oldest = _days.last;
+    final days = _window(DateTime(oldest.year, oldest.month, oldest.day - 1));
+    if (days.isEmpty) {
+      hasMore = false;
+      notifyListeners();
+      return;
+    }
     final generation = _sessionGeneration;
     _loading = true;
     try {
-      final oldest = _days.last;
-      final days = _window(DateTime(oldest.year, oldest.month, oldest.day - 1));
       final page = await loader(days.last, days.first);
       if (_disposed || generation != _sessionGeneration) return;
       _addRecords(page.records, days.last, days.first);
       _days.addAll(days);
-      hasMore = page.hasMore;
+      hasMore = _canLoadOlder(days, page.hasMore);
       loadError = null;
     } catch (error) {
       if (!_disposed && generation == _sessionGeneration) loadError = error;
@@ -166,10 +180,26 @@ class HeatmapController extends ChangeNotifier {
     }
   }
 
-  List<DateTime> _window(DateTime through) => [
-    for (var i = 0; i < pageSize; i++)
-      DateTime(through.year, through.month, through.day - i),
-  ];
+  List<DateTime> _window(DateTime through) {
+    final createdAt = accountCreatedAt?.call()?.toLocal();
+    final firstDay = createdAt == null
+        ? null
+        : DateTime(createdAt.year, createdAt.month, createdAt.day);
+    final days = <DateTime>[];
+    for (var i = 0; i < pageSize; i++) {
+      final day = DateTime(through.year, through.month, through.day - i);
+      if (firstDay != null && day.isBefore(firstDay)) break;
+      days.add(day);
+    }
+    return days;
+  }
+
+  bool _canLoadOlder(List<DateTime> days, bool hasMore) {
+    if (!hasMore || days.isEmpty) return false;
+    final oldest = days.last;
+    return _window(DateTime(oldest.year, oldest.month, oldest.day - 1))
+        .isNotEmpty;
+  }
 
   void _addRecords(
     List<PrayerHistoryRecord> records,

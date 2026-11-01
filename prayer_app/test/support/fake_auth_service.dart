@@ -5,6 +5,8 @@ import 'package:prayer_app/services/auth_service.dart';
 class FakeAuthService implements AuthService {
   @override
   String? userId;
+  @override
+  DateTime? accountCreatedAt;
   final events = StreamController<SessionEvent>.broadcast(sync: true);
   Object? failure;
   Completer<void>? pending;

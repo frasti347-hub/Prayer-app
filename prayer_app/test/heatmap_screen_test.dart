@@ -4,12 +4,40 @@ import 'package:prayer_app/data/prayer_history.dart';
 import 'package:prayer_app/data/prayer_values.dart';
 import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/services/backend_services.dart';
 import 'package:prayer_app/state/heatmap_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 
 import 'support/home_fixture.dart';
+import 'support/fake_auth_service.dart';
 
 void main() {
+  testWidgets('a new account only sees its creation day in daily record', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final auth = FakeAuthService()
+      ..userId = 'new-account'
+      ..accountCreatedAt = DateTime(now.year, now.month, now.day);
+    final previousAuth = BackendServices.auth;
+    addTearDown(() async {
+      BackendServices.auth = previousAuth;
+      await auth.events.close();
+    });
+    BackendServices.auth = auth;
+    await tester.pumpWidget(
+      MaterialApp(theme: PrayerTheme.dark, home: const HeatmapScreen()),
+    );
+    final grid = tester.widget<ListView>(find.byKey(const Key('history-grid')));
+    expect(grid.childrenDelegate.estimatedChildCount, 1);
+    await tester.pumpAndSettle();
+    expect(find.text('Load earlier days'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('missed-prayer-meters')));
+    expect(find.text('Missed prayers in the last 1 day'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'home grid icon and five-circle region both open the new screen',
     (tester) async {

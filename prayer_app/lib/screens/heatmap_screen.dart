@@ -61,7 +61,10 @@ class _HeatmapScreenState extends State<HeatmapScreen>
     super.initState();
     _controller =
         widget.controller ??
-        HeatmapController(cache: BackendServices.historyPages);
+        HeatmapController(
+          cache: BackendServices.historyPages,
+          accountCreatedAt: () => BackendServices.auth?.accountCreatedAt,
+        );
     _scroll.addListener(_loadOlderNearTop);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_controller.refresh());
@@ -216,6 +219,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
 
   String get _dateRange {
     final days = _controller.days;
+    if (days.isEmpty) return 'No history yet';
     return '${_shortDate(days.last)} to ${_shortDate(days.first)}';
   }
 

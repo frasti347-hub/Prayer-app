@@ -41,6 +41,17 @@ void main() {
   tearDown(() => client.dispose());
 
   test(
+    'account creation time comes from the restored authenticated user',
+    () async {
+      expect(auth.accountCreatedAt, isNull);
+      await restoreTestSession(client);
+      expect(auth.accountCreatedAt, DateTime.utc(2026, 10, 18));
+      await auth.signOut();
+      expect(auth.accountCreatedAt, isNull);
+    },
+  );
+
+  test(
     'email sign-in sends trimmed email and establishes the returned user',
     () async {
       await auth.signIn(' person@example.com ', 'password123');

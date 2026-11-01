@@ -1,10 +1,137 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/prayer_history.dart';
 import 'package:prayer_app/data/prayer_values.dart';
+import 'package:prayer_app/services/history_page_cache.dart';
 import 'package:prayer_app/state/heatmap_controller.dart';
 
 void main() {
   final today = DateTime(2026, 10, 16);
+
+  test(
+    'history includes the local signup day and excludes earlier records',
+    () async {
+      final joined = DateTime(2026, 10, 14);
+      final controller = HeatmapController(
+        clock: () => today,
+        accountCreatedAt: () => DateTime(2026, 10, 14, 0, 15).toUtc(),
+        loadPage: (from, through) async {
+          expect(from, joined);
+          expect(through, today);
+          return PrayerHistoryPage(
+            records: [
+              for (final day in [DateTime(2026, 10, 13), joined])
+                PrayerHistoryRecord(
+                  date: day,
+                  prayer: PrayerName.fajr,
+                  bucket: ResponseBucket.red,
+                ),
+            ],
+            hasMore: true,
+          );
+        },
+      );
+      addTearDown(controller.dispose);
+      expect(controller.days, [today, DateTime(2026, 10, 15), joined]);
+      await controller.refresh();
+      expect(controller.bucketFor(joined, PrayerName.fajr), ResponseBucket.red);
+      expect(
+        controller.bucketFor(DateTime(2026, 10, 13), PrayerName.fajr),
+        isNull,
+      );
+      expect(controller.loadedMissedCounts[PrayerName.fajr], 1);
+      expect(controller.hasMore, isFalse);
+    },
+  );
+
+  test('older pages stop exactly on the account creation day', () async {
+    final joined = DateTime(2026, 10, 10);
+    final requests = <(DateTime, DateTime)>[];
+    final controller = HeatmapController(
+      clock: () => today,
+      accountCreatedAt: () => joined,
+      pageSize: 3,
+      loadPage: (from, through) async {
+        requests.add((from, through));
+        return PrayerHistoryPage(records: [], hasMore: true);
+      },
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    await controller.loadOlder();
+    await controller.loadOlder();
+    await controller.loadOlder();
+    expect(requests, [
+      (DateTime(2026, 10, 14), today),
+      (DateTime(2026, 10, 11), DateTime(2026, 10, 13)),
+      (joined, joined),
+    ]);
+    expect(controller.days, [
+      for (var i = 0; i < 7; i++) DateTime(2026, 10, 16 - i),
+    ]);
+    expect(controller.hasMore, isFalse);
+  });
+
+  test(
+    'offline cache respects signup day and resets on account changes',
+    () async {
+      var user = 'account-a';
+      var joined = DateTime(2026, 10, 14);
+      var offline = false;
+      final cache = HistoryPageCache(
+        userId: () => user,
+        loadPage: (_, _) async {
+          if (offline) throw StateError('offline');
+          return PrayerHistoryPage(
+            records: [
+              for (final day in [DateTime(2026, 10, 13), today])
+                PrayerHistoryRecord(
+                  date: day,
+                  prayer: PrayerName.fajr,
+                  bucket: ResponseBucket.red,
+                ),
+            ],
+            hasMore: true,
+          );
+        },
+      );
+      addTearDown(cache.dispose);
+      await cache.refresh(DateTime(2026, 9, 17), today);
+      offline = true;
+      final controller = HeatmapController(
+        cache: cache,
+        clock: () => today,
+        accountCreatedAt: () => joined,
+      );
+      addTearDown(controller.dispose);
+      expect(controller.days.last, joined);
+      expect(controller.loadedMissedCounts[PrayerName.fajr], 1);
+      expect(controller.hasMore, isFalse);
+      await controller.refresh();
+      expect(controller.loadError, isA<StateError>());
+      expect(controller.days.last, joined);
+      expect(controller.loadedMissedCounts[PrayerName.fajr], 1);
+      user = 'account-b';
+      joined = today;
+      cache.sessionChanged();
+      expect(controller.days, [today]);
+      expect(controller.hasRecords, isFalse);
+      expect(controller.hasMore, isFalse);
+    },
+  );
+
+  test('a device date before signup produces no pre-account history', () async {
+    final controller = HeatmapController(
+      clock: () => today,
+      accountCreatedAt: () => DateTime(2026, 10, 17),
+      loadPage: (_, _) async =>
+          throw StateError('Must not query before signup'),
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh();
+    expect(controller.days, isEmpty);
+    expect(controller.loadError, isNull);
+    expect(controller.hasMore, isFalse);
+  });
 
   test(
     'unconnected history has empty cells rather than invented outcomes',

@@ -6,6 +6,7 @@ enum SessionEvent { signedIn, signedOut, passwordRecovery }
 
 abstract interface class AuthService {
   String? get userId;
+  DateTime? get accountCreatedAt;
   Stream<SessionEvent> get sessionEvents;
   Future<void> signIn(String email, String password);
   Future<bool> signUp(String email, String password);
@@ -30,6 +31,10 @@ class SupabaseAuthService implements AuthService {
 
   @override
   String? get userId => client.auth.currentUser?.id;
+
+  @override
+  DateTime? get accountCreatedAt =>
+      DateTime.tryParse(client.auth.currentUser?.createdAt ?? '');
 
   @override
   Stream<SessionEvent> get sessionEvents => client.auth.onAuthStateChange
