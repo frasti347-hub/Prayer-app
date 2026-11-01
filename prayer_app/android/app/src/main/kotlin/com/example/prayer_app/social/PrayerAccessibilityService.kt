@@ -3,23 +3,22 @@ package com.example.prayer_app.social
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.PowerManager
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.widget.ScrollView
+import com.example.prayer_app.R
 
 class PrayerAccessibilityService : AccessibilityService() {
     companion object { @Volatile var connected = false; private set }
     private var foreground: String? = null
     private var overlay: View? = null
-    private var message: TextView? = null
     private val manager get() = getSystemService(WindowManager::class.java)
 
     override fun onServiceConnected() {
@@ -30,7 +29,7 @@ class PrayerAccessibilityService : AccessibilityService() {
             if (info.eventTypes != events) { info.eventTypes = events; serviceInfo = info }
             val unlocked = getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-            if (unlocked && state.blocks(foreground)) show(state.prayer.prayer!!) else hide()
+            if (unlocked && state.blocks(foreground)) show() else hide()
         }
     }
 
@@ -46,58 +45,47 @@ class PrayerAccessibilityService : AccessibilityService() {
         SocialBlockerRuntime.reconcile(this)
     }
 
-    private fun show(prayer: String) {
-        if (overlay != null) { message?.text = "$prayer is waiting"; return }
-        val density = resources.displayMetrics.density
-        val padding = (32 * density).toInt()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(padding, padding, padding, padding)
-            setBackgroundColor(Color.rgb(16, 24, 36))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+    private fun show() {
+        if (overlay != null) return
+        val content = LayoutInflater.from(this).inflate(R.layout.prayer_focus_overlay, null)
+        content.findViewById<Button>(R.id.prayer_focus_back).setOnClickListener {
+            foreground = null; hide(); performGlobalAction(GLOBAL_ACTION_HOME)
         }
-        message = TextView(this).apply {
-            text = "$prayer is waiting"; textSize = 28f; gravity = Gravity.CENTER
-            setTextColor(Color.rgb(230, 191, 121))
-        }.also(content::addView)
-        content.addView(TextView(this).apply {
-            text = "Take a moment for your prayer. Selected apps unlock when this prayer is marked Prayed in PrayerApp."
-            textSize = 18f; gravity = Gravity.CENTER; setTextColor(Color.LTGRAY)
-            setPadding(0, padding, 0, padding)
-        })
-        content.addView(Button(this).apply {
-            text = "Go to PrayerApp"
-            setOnClickListener {
-                foreground = null; hide()
-                packageManager.getLaunchIntentForPackage(packageName)?.let {
-                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    runCatching { startActivity(it) }
-                }
+        // Keep controls clear of gestures/cutouts while the background fills the display.
+        content.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val safe = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            } else {
+                view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
             }
-        })
-        content.addView(Button(this).apply {
-            text = "Go Home"
-            setOnClickListener { foreground = null; hide(); performGlobalAction(GLOBAL_ACTION_HOME) }
-        })
+            insets
+        }
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.OPAQUE).apply {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE).apply {
             gravity = Gravity.CENTER
             title = "Prayer focus"
+            // Cover system-bar and camera-cutout areas as well as the app content.
+            if (Build.VERSION.SDK_INT >= 30) {
+                setFitInsetsTypes(0)
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                if (Build.VERSION.SDK_INT >= 28) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(Color.rgb(16, 24, 36))
-            addView(content)
-        }
-        try { manager.addView(scroll, params); overlay = scroll }
-        catch (_: Exception) { overlay = null; message = null }
+        try { manager.addView(content, params); overlay = content; content.requestApplyInsets() }
+        catch (_: Exception) { overlay = null }
     }
 
     private fun hide() {
         overlay?.let { runCatching { manager.removeViewImmediate(it) } }
-        overlay = null; message = null
+        overlay = null
     }
 
     override fun onInterrupt() { foreground = null; hide() }

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,7 +8,6 @@ import '../state/auth_controller.dart';
 import '../services/auth_service.dart';
 import '../services/backend_services.dart';
 import 'password_recovery_screen.dart';
-import 'post_login_screen.dart';
 import 'signup_screen.dart';
 
 /// Credentials remain in the form and are passed directly to the auth service.
@@ -34,12 +32,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   bool get _emailValid => isValidEmail(_email.text);
-  bool get _preview =>
-      !kReleaseMode &&
-      !_auth.isConfigured &&
-      !BackendServices.initializationFailed;
   bool get _canSubmit =>
-      !_auth.busy && (_preview || (_emailValid && _password.text.isNotEmpty));
+      !_auth.busy && _emailValid && _password.text.isNotEmpty;
 
   @override
   void dispose() {
@@ -52,13 +46,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     if (!_canSubmit) return;
     FocusScope.of(context).unfocus();
-    // Preview the next screen while authentication is still being built.
-    if (_preview) {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const PostLoginScreen()));
-      return;
-    }
     final success = await _auth.signIn(_email.text, _password.text);
     if (success && mounted) TextInput.finishAutofillContext();
   }
