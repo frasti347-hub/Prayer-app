@@ -34,7 +34,7 @@ void main() {
     }
   }
 
-  testWidgets('leaving a preview form does not request credential saving', (
+  testWidgets('leaving a login form does not request credential saving', (
     tester,
   ) async {
     await openApp(tester);
@@ -102,63 +102,68 @@ void main() {
     expect(find.text('Sign up'), findsOneWidget);
   });
 
-  testWidgets(
-    'development login previews the next screen and can reveal the password',
-    (tester) async {
-      await openApp(tester);
-      await tester.tap(find.text('Log in'));
-      await tester.pumpAndSettle();
-      final submit = find.widgetWithText(FilledButton, 'Sign in');
-      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
-      await tester.enterText(
-        find.byKey(const Key('email-field')),
-        'not-an-email',
-      );
-      await tester.enterText(
-        find.byKey(const Key('password-field')),
-        'example123',
-      );
-      await tester.pump();
-      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
-      await tester.enterText(
-        find.byKey(const Key('email-field')),
-        'person@example.com',
-      );
-      await tester.pump();
-      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('password-field')))
-            .obscureText,
-        isTrue,
-      );
-      await tester.tap(find.byTooltip('Show password'));
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextField>(find.byKey(const Key('password-field')))
-            .obscureText,
-        isFalse,
-      );
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
-      await tester.pumpAndSettle();
-      expect(find.byType(PostLoginScreen), findsOneWidget);
-    },
-  );
-
-  testWidgets('development sign in works without entering credentials', (
+  testWidgets('unconfigured login validates input and never opens home', (
     tester,
   ) async {
     await openApp(tester);
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    final submit = find.widgetWithText(FilledButton, 'Sign in');
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'not-an-email',
+    );
+    await tester.enterText(
+      find.byKey(const Key('password-field')),
+      'example123',
+    );
+    await tester.pump();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('email-field')),
+      'person@example.com',
+    );
+    await tester.pump();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('password-field')))
+          .obscureText,
+      isTrue,
+    );
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('password-field')))
+          .obscureText,
+      isFalse,
+    );
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.byType(PostLoginScreen), findsOneWidget);
+    expect(find.byType(PostLoginScreen), findsNothing);
+    expect(find.byKey(const Key('email-field')), findsOneWidget);
+    expect(
+      find.text('Account services are unavailable. Please try again later.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sign in cannot open home without credentials', (tester) async {
+    await openApp(tester);
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
+          .onPressed,
+      isNull,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PostLoginScreen), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
     expect(find.byKey(const Key('email-field')), findsOneWidget);
   });
 

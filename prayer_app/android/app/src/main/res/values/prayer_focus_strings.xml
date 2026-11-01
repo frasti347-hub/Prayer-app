@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prayer_focus_message">You haven\'t prayed yet</string>
+    <string name="prayer_focus_back">Go back</string>
+</resources>

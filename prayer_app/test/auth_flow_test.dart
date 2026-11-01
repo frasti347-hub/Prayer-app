@@ -104,6 +104,13 @@ void main() {
       expect(find.byType(LoginScreen), findsNothing);
       await tester.tap(find.bySemanticsLabel('Settings'));
       await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Home'));
+      await tester.pumpAndSettle();
+      expect(auth.userId, 'account-a');
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      expect(find.byType(LoginScreen), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Log out'), 400);
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
