@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/prayer_theme.dart';
+import '../theme/home_palette.dart';
 
 class PrayerEyebrow extends StatelessWidget {
   const PrayerEyebrow(this.text, {this.color = PrayerColors.gold, super.key});
@@ -75,9 +76,15 @@ class PrayerPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: padding,
     decoration: BoxDecoration(
-      color: PrayerColors.surface,
+      color:
+          Theme.of(context).extension<HomePalette>()?.surface ??
+          PrayerColors.surface,
       borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: PrayerColors.border),
+      border: Border.all(
+        color:
+            Theme.of(context).extension<HomePalette>()?.track ??
+            PrayerColors.border,
+      ),
     ),
     child: child,
   );

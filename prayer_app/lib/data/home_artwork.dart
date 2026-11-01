@@ -1,9 +1,9 @@
 import 'package:timezone/timezone.dart' as tz;
 
 enum HomeArtwork {
-  daytime('Images/kaaba_palms-daytime.png'),
-  evening('Images/kaaba_palms-evening.png'),
-  night('Images/kaaba_palms-night.png');
+  daytime('Images/homepage-daytime.png'),
+  evening('Images/homepage-evening.png'),
+  night('Images/homepage-night.png');
 
   const HomeArtwork(this.asset);
   final String asset;
