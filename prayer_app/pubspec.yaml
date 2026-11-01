@@ -78,6 +78,9 @@ flutter:
     - Images/kaaba_palms-daytime.png
     - Images/kaaba_palms-evening.png
     - Images/kaaba_palms-night.png
+    - Images/homepage-daytime.png
+    - Images/homepage-evening.png
+    - Images/homepage-night.png
   fonts:
     - family: SFRounded
       fonts:

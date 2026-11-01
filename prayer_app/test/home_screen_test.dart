@@ -12,7 +12,9 @@ import 'package:prayer_app/screens/alarms_screen.dart';
 import 'package:prayer_app/services/app_route_observer.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
+import 'package:prayer_app/theme/home_palette.dart';
 import 'package:prayer_app/widgets/prayer_sky_hero.dart';
+import 'package:prayer_app/widgets/prayer_navigation_bar.dart';
 
 import 'support/home_fixture.dart';
 
@@ -45,6 +47,136 @@ class SavedAlarmHomeController extends HomeController {
 }
 
 void main() {
+  testWidgets(
+    'artwork, text and navigation change together at prayer boundaries',
+    (tester) async {
+      var now = DateTime(2026, 10, 8, 5, 2, 59);
+      final controller = CachedHomeController(clock: () => now);
+      controller.today = [
+        HomePrayer(
+          name: PrayerName.fajr,
+          effectiveTime: DateTime(2026, 10, 8, 5, 3),
+        ),
+        HomePrayer(
+          name: PrayerName.asr,
+          effectiveTime: DateTime(2026, 10, 8, 16, 20),
+        ),
+        HomePrayer(
+          name: PrayerName.isha,
+          effectiveTime: DateTime(2026, 10, 8, 20),
+        ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PostLoginScreen(controller: controller),
+        ),
+      );
+      for (final (time, artwork) in [
+        (DateTime(2026, 10, 8, 5, 2, 59), HomeArtwork.night),
+        (DateTime(2026, 10, 8, 5, 3), HomeArtwork.daytime),
+        (DateTime(2026, 10, 8, 16, 19, 59), HomeArtwork.daytime),
+        (DateTime(2026, 10, 8, 16, 20), HomeArtwork.evening),
+        (DateTime(2026, 10, 8, 19, 59, 59), HomeArtwork.evening),
+        (DateTime(2026, 10, 8, 20), HomeArtwork.night),
+        (DateTime(2026, 10, 9), HomeArtwork.night),
+      ]) {
+        now = time;
+        await tester.pump(const Duration(seconds: 1));
+        final palette = HomePalette.forAsset(artwork.asset);
+        final image = tester.widget<Image>(
+          find.byKey(const Key('home-artwork')),
+        );
+        expect((image.image as AssetImage).assetName, artwork.asset);
+        final nav = find.byType(PrayerNavigationBar);
+        expect(
+          Theme.of(tester.element(nav)).scaffoldBackgroundColor,
+          palette.background,
+        );
+        expect(
+          tester.widget<Text>(find.text("Today's prayers")).style?.color,
+          palette.text,
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.descendant(of: nav, matching: find.text('Today')),
+              )
+              .style
+              ?.color,
+          palette.accent,
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.descendant(of: nav, matching: find.text('History')),
+              )
+              .style
+              ?.color,
+          palette.secondary,
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'an explicit sky override also selects its matching home palette',
+    (tester) async {
+      final controller = HomeFixture()..setTime(DateTime(2026, 10, 8, 12));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PostLoginScreen(
+            controller: controller,
+            skyAssetForTime: (_) => HomeArtwork.night.asset,
+          ),
+        ),
+      );
+      expect(
+        Theme.of(tester.element(find.byType(PrayerNavigationBar)))
+            .scaffoldBackgroundColor,
+        HomePalette.night.background,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
+
+  testWidgets('the homepage palette does not leak into the other tabs', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final controller = HomeFixture()..setTime(DateTime(2026, 10, 8, 12));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final icon in [
+      Icons.grid_view_rounded,
+      Icons.alarm_outlined,
+      Icons.settings_outlined,
+    ]) {
+      await tester.tap(find.byIcon(icon));
+      await tester.pumpAndSettle();
+      final theme = Theme.of(
+        tester.element(find.byType(PrayerNavigationBar).last),
+      );
+      expect(theme.extension<HomePalette>(), isNull);
+      expect(theme.scaffoldBackgroundColor, PrayerColors.background);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('a missed Fajr row displays its newly configured 5:20 time', (
     tester,
   ) async {
@@ -420,7 +552,7 @@ void main() {
       );
       expect(
         (upcoming.decoration! as BoxDecoration).color,
-        PrayerColors.border,
+        HomePalette.evening.track,
       );
       final confirmed = tester.widget<Container>(
         find.byKey(const Key('prayer-circle-fajr')),

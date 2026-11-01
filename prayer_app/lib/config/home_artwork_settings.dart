@@ -17,17 +17,17 @@ abstract final class HomeArtworkSettings {
   // Bottom fade into the background above the UI below the image.
   // Larger = a taller, softer fade. 0 = no additional image-edge fade.
   // Measured in logical pixels before image scaling; follows the image.
-  static const double bottomFadeHeight = 45.0;
+  static const double bottomFadeHeight = 24.0;
 
   // Adjust each image separately:
   // scale: 1.0 = original size, 1.1 = 10% larger. Must be greater than 0.
   // moveUp: larger numbers move UP; smaller numbers move DOWN.
   // Measured in logical pixels: 0 = no shift, 60 = 60 up, -20 = 20 down.
-  static const daytime = HomeArtworkLayout(scale: 1.09, moveUp: 60.0);
+  static const daytime = HomeArtworkLayout(scale: 1.0, moveUp: 0.0);
 
-  static const evening = HomeArtworkLayout(scale: 1.09, moveUp: 25.0);
+  static const evening = HomeArtworkLayout(scale: 1.0, moveUp: 0.0);
 
-  static const nighttime = HomeArtworkLayout(scale: 0.99, moveUp: 55.0);
+  static const nighttime = HomeArtworkLayout(scale: 1.0, moveUp: 0.0);
 
   static String selectAsset(String automaticAsset) => switch (imageMode) {
     1 => HomeArtwork.daytime.asset,

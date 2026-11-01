@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/prayer_alarm_service.dart';
 import '../theme/prayer_theme.dart';
+import '../theme/home_palette.dart';
 
 class HistoryUploadNotice extends StatefulWidget {
   const HistoryUploadNotice({this.onUploaded, super.key});
@@ -65,9 +66,13 @@ class _HistoryUploadNoticeState extends State<HistoryUploadNotice>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 "History wasn't saved online. Your response is saved on this phone.",
-                style: TextStyle(color: PrayerColors.error),
+                style: TextStyle(
+                  color:
+                      Theme.of(context).extension<HomePalette>()?.error ??
+                      PrayerColors.error,
+                ),
               ),
               TextButton(
                 onPressed: _busy ? null : _retry,

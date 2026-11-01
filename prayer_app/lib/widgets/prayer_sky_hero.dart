@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../config/home_artwork_settings.dart';
 import '../data/hijri_date.dart';
 import '../data/sky_cycle.dart';
 import '../state/home_controller.dart';
 import '../theme/prayer_theme.dart';
+import '../theme/home_palette.dart';
 import 'prayer_components.dart';
 
 /// Open Kaaba artwork with a time-driven, schematic day/night journey.
@@ -36,7 +38,8 @@ class PrayerSkyHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final artworkAsset = HomeArtworkSettings.selectAsset(asset);
+    final artworkAsset = asset;
+    final palette = HomePalette.of(context);
     final artworkLayout = HomeArtworkSettings.forAsset(artworkAsset);
     final hijri = HijriDate.fromLocalDate(now, sunset: cycle.sunsetToday);
     final nextAt = prayer?.displayedAlarmTime;
@@ -47,202 +50,232 @@ class PrayerSkyHero extends StatelessWidget {
           nextAt.month,
           nextAt.day,
         ).isAfter(DateTime(now.year, now.month, now.day));
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ExcludeSemantics(
-            child: ClipRect(
-              child: Transform.translate(
-                offset: Offset(0, -artworkLayout.moveUp),
-                child: Transform.scale(
-                  scale: artworkLayout.scale,
-                  alignment: Alignment.bottomCenter,
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (bounds) {
-                      final fadeHeight = HomeArtworkSettings.bottomFadeHeight
-                          .clamp(0.0, bounds.height);
-                      return LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white,
-                          fadeHeight > 0 ? Colors.transparent : Colors.white,
-                        ],
-                        stops: [
-                          bounds.height > 0
-                              ? 1 - fadeHeight / bounds.height
-                              : 1.0,
-                          1.0,
-                        ],
-                      ).createShader(bounds);
-                    },
-                    child: Image.asset(
-                      artworkAsset,
-                      key: const Key('home-artwork'),
-                      fit: BoxFit.cover,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.systemOverlayStyle.copyWith(
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: ColoredBox(
+        color: palette.background,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ExcludeSemantics(
+                child: ClipRect(
+                  child: Transform.translate(
+                    offset: Offset(0, -artworkLayout.moveUp),
+                    child: Transform.scale(
+                      scale: artworkLayout.scale,
                       alignment: Alignment.bottomCenter,
+                      child: ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (bounds) {
+                          final fadeHeight = HomeArtworkSettings
+                              .bottomFadeHeight
+                              .clamp(0.0, bounds.height);
+                          return LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white,
+                              fadeHeight > 0
+                                  ? Colors.transparent
+                                  : Colors.white,
+                            ],
+                            stops: [
+                              bounds.height > 0
+                                  ? 1 - fadeHeight / bounds.height
+                                  : 1.0,
+                              1.0,
+                            ],
+                          ).createShader(bounds);
+                        },
+                        child: Image.asset(
+                          artworkAsset,
+                          key: const Key('home-artwork'),
+                          fit: BoxFit.cover,
+                          alignment: Alignment.bottomCenter,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  PrayerColors.background.withValues(alpha: .64),
-                  PrayerColors.background.withValues(alpha: .28),
-                  Colors.transparent,
-                  PrayerColors.background,
-                ],
-                stops: const [0, .42, .72, 1],
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: .30),
+                      Colors.black.withValues(alpha: .18),
+                      Colors.transparent,
+                      Colors.transparent,
+                    ],
+                    stops: const [0, .40, .58, 1],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                24,
-                MediaQuery.paddingOf(context).top + 20,
-                24,
-                0,
-              ),
-              child: Column(
-                children: [
-                  PrayerEyebrow(
-                    tomorrow ? 'Next prayer, tomorrow' : 'Next prayer',
-                    color: PrayerColors.text,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    MediaQuery.paddingOf(context).top + 20,
+                    24,
+                    0,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    prayer?.name.storedValue ?? 'Welcome',
-                    key: const Key('next-prayer-name'),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineLarge
-                        ?.copyWith(fontSize: 32),
-                  ),
-                  const SizedBox(height: 2),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    spacing: 6,
+                  child: Column(
                     children: [
-                      Text(
-                        _time(nextAt),
-                        key: const Key('next-prayer-time'),
-                        style: const TextStyle(
-                          fontSize: 36,
-                          height: 1.15,
-                          letterSpacing: -1,
-                          fontWeight: FontWeight.w300,
-                          color: PrayerColors.text,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
+                      PrayerEyebrow(
+                        tomorrow ? 'Next prayer, tomorrow' : 'Next prayer',
+                        color: HomePalette.heroText,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          nextAt == null
-                              ? ''
-                              : nextAt.hour < 12
-                              ? 'AM'
-                              : 'PM',
-                          style: const TextStyle(
-                            color: PrayerColors.text,
-                            fontSize: 13,
+                      const SizedBox(height: 6),
+                      Text(
+                        prayer?.name.storedValue ?? 'Welcome',
+                        key: const Key('next-prayer-name'),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineLarge
+                            ?.copyWith(
+                              fontSize: 32,
+                              color: HomePalette.heroText,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.end,
+                        spacing: 6,
+                        children: [
+                          Text(
+                            _time(nextAt),
+                            key: const Key('next-prayer-time'),
+                            style: const TextStyle(
+                              fontSize: 36,
+                              height: 1.15,
+                              letterSpacing: -1,
+                              fontWeight: FontWeight.w300,
+                              color: HomePalette.heroText,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
                           ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              nextAt == null
+                                  ? ''
+                                  : nextAt.hour < 12
+                                  ? 'AM'
+                                  : 'PM',
+                              style: const TextStyle(
+                                color: HomePalette.heroText,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: HomePalette.heroSurface,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const ExcludeSemantics(
+                              child: Icon(
+                                Icons.schedule_outlined,
+                                size: 15,
+                                color: PrayerColors.gold,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                countdown,
+                                key: const Key('next-prayer-countdown'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: HomePalette.heroText,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: PrayerColors.background.withValues(alpha: .68),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const ExcludeSemantics(
-                          child: Icon(
-                            Icons.schedule_outlined,
-                            size: 15,
-                            color: PrayerColors.gold,
-                          ),
+                ),
+                LayoutBuilder(
+                  builder: (context, constraints) => SizedBox(
+                    height: math.max(172, constraints.maxWidth * .44),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 620),
+                          child: _SkyOrbit(cycle: cycle),
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
+                      ),
+                    ),
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        palette.background.withValues(alpha: 0),
+                        palette.background,
+                      ],
+                      stops: const [0, .25],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          child: Divider(color: palette.accent),
+                        ),
+                        const SizedBox(height: 10),
+                        Tooltip(
+                          message: 'Calculated Hijri date. Local moon-sighting dates may differ.',
                           child: Text(
-                            countdown,
-                            key: const Key('next-prayer-countdown'),
+                            hijri.label,
+                            key: const Key('home-hijri-date'),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: PrayerColors.text,
-                              fontSize: 13,
+                            style: TextStyle(
+                              color: palette.text,
+                              fontSize: 14,
+                              letterSpacing: .3,
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 172,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: _SkyOrbit(cycle: cycle),
-                  ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-              child: Column(
-                children: [
-                  const SizedBox(
-                    width: 24,
-                    child: Divider(color: PrayerColors.gold),
-                  ),
-                  const SizedBox(height: 10),
-                  Tooltip(
-                    message: 'Calculated Hijri date. Local moon-sighting dates may differ.',
-                    child: Text(
-                      hijri.label,
-                      key: const Key('home-hijri-date'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: PrayerColors.text,
-                        fontSize: 14,
-                        letterSpacing: .3,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 }

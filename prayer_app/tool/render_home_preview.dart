@@ -96,13 +96,7 @@ void main() {
     await capture('home_preview_pressed');
     await press.up();
     await tester.pumpAndSettle();
-    for (final scene in {
-      'morning': 8,
-      'daytime': 12,
-      'evening': 17,
-      'night': 22,
-    }.entries) {
-      final now = DateTime(2026, 10, 8, scene.value);
+    void setScene(DateTime now) {
       controller.today = [
         for (final p in controller.today)
           HomePrayer(
@@ -126,6 +120,16 @@ void main() {
             )
           : future.first;
       controller.setTime(now);
+    }
+
+    for (final scene in {
+      'morning': 8,
+      'daytime': 12,
+      'evening': 17,
+      'night': 22,
+    }.entries) {
+      final now = DateTime(2026, 10, 8, scene.value);
+      setScene(now);
       await tester.pump();
       await tester.runAsync(
         () => precacheImage(
@@ -136,6 +140,20 @@ void main() {
       await tester.pumpAndSettle();
       await capture('home_preview_${scene.key}');
     }
+    setScene(DateTime(2026, 10, 8, 12));
+    for (final (label, size, textScale) in [
+      ('small_phone', const Size(375, 812), 1.0),
+      ('landscape', const Size(844, 390), 1.5),
+      ('tablet', const Size(1024, 768), 1.0),
+      ('large_text', const Size(390, 844), 3.2),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: label);
+      await capture('home_preview_$label');
+    }
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

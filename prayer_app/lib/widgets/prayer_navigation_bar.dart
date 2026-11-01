@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../navigation/prayer_tab_route.dart';
 import '../theme/prayer_theme.dart';
+import '../theme/home_palette.dart';
 import '../screens/alarms_screen.dart';
 
 enum PrayerTab { home, grid, alarms, settings }
@@ -22,63 +23,81 @@ class PrayerNavigationBar extends StatelessWidget {
   final VoidCallback? onAlarms;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: PrayerColors.background,
-      border: Border(top: BorderSide(color: PrayerColors.border)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                _item(
-                  PrayerTab.home,
-                  Icons.home_outlined,
-                  'Today',
-                  'Home',
-                  onHome,
-                ),
-                _item(
-                  PrayerTab.grid,
-                  Icons.grid_view_rounded,
-                  'History',
-                  'Prayer grid',
-                  onGrid,
-                ),
-                _item(
-                  PrayerTab.alarms,
-                  Icons.alarm_outlined,
-                  'Alarms',
-                  'Alarms',
-                  onAlarms ??
-                      () => Navigator.of(context).push(
-                        PrayerTabRoute<void>(
-                          builder: (_) => const AlarmsScreen(),
-                        ),
-                      ),
-                ),
-                _item(
-                  PrayerTab.settings,
-                  Icons.settings_outlined,
-                  'Settings',
-                  'Settings',
-                  onSettings,
-                ),
-              ],
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<HomePalette>();
+    final items = <Widget>[
+      _item(
+        context,
+        PrayerTab.home,
+        Icons.home_outlined,
+        'Today',
+        'Home',
+        onHome,
+      ),
+      _item(
+        context,
+        PrayerTab.grid,
+        Icons.grid_view_rounded,
+        'History',
+        'Prayer grid',
+        onGrid,
+      ),
+      _item(
+        context,
+        PrayerTab.alarms,
+        Icons.alarm_outlined,
+        'Alarms',
+        'Alarms',
+        onAlarms ??
+            () => Navigator.of(
+              context,
+            ).push(PrayerTabRoute<void>(builder: (_) => const AlarmsScreen())),
+      ),
+      _item(
+        context,
+        PrayerTab.settings,
+        Icons.settings_outlined,
+        'Settings',
+        'Settings',
+        onSettings,
+      ),
+    ];
+    final largeLabels =
+        palette != null && MediaQuery.textScalerOf(context).scale(12) > 24;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette?.background ?? PrayerColors.background,
+        border: palette == null
+            ? const Border(top: BorderSide(color: PrayerColors.border))
+            : null,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: largeLabels
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(children: items.sublist(0, 2)),
+                        const SizedBox(height: 8),
+                        Row(children: items.sublist(2)),
+                      ],
+                    )
+                  : Row(children: items),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _item(
+    BuildContext context,
     PrayerTab tab,
     IconData icon,
     String label,
@@ -86,6 +105,9 @@ class PrayerNavigationBar extends StatelessWidget {
     VoidCallback? action,
   ) {
     final selected = activeTab == tab;
+    final palette = Theme.of(context).extension<HomePalette>();
+    final accent = palette?.accent ?? PrayerColors.gold;
+    final secondary = palette?.secondary ?? PrayerColors.secondary;
     return Expanded(
       child: Semantics(
         label: semanticLabel,
@@ -96,7 +118,7 @@ class PrayerNavigationBar extends StatelessWidget {
         excludeSemantics: true,
         child: Material(
           color: selected
-              ? PrayerColors.gold.withValues(alpha: .10)
+              ? palette?.surface ?? accent.withValues(alpha: .10)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
@@ -107,13 +129,7 @@ class PrayerNavigationBar extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    icon,
-                    size: 23,
-                    color: selected
-                        ? PrayerColors.gold
-                        : PrayerColors.secondary,
-                  ),
+                  Icon(icon, size: 23, color: selected ? accent : secondary),
                   const SizedBox(height: 5),
                   Text(
                     label,
@@ -121,9 +137,7 @@ class PrayerNavigationBar extends StatelessWidget {
                       fontSize: 12,
                       height: 1.2,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      color: selected
-                          ? PrayerColors.gold
-                          : PrayerColors.secondary,
+                      color: selected ? accent : secondary,
                     ),
                   ),
                 ],

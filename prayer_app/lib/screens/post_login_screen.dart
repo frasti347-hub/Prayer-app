@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
@@ -10,7 +11,8 @@ import '../state/home_controller.dart';
 import '../services/prayer_schedule_service.dart';
 import '../services/prayer_location_service.dart';
 import '../theme/prayer_response_colors.dart';
-import '../theme/prayer_theme.dart';
+import '../theme/home_palette.dart';
+import '../config/home_artwork_settings.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/history_upload_notice.dart';
@@ -138,180 +140,192 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => Scaffold(
+    builder: (context, _) {
+      final asset = HomeArtworkSettings.selectAsset(
+        widget.skyAssetForTime?.call(_controller.now) ??
+            _controller.artwork.asset,
+      );
+      final palette = HomePalette.forAsset(asset);
+      return Theme(
+        data: palette.theme(Theme.of(context)),
+        child: Builder(
+          builder: (context) => _buildHome(context, asset, palette),
+        ),
+      );
+    },
+  );
+
+  Widget _buildHome(
+    BuildContext context,
+    String asset,
+    HomePalette palette,
+  ) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: palette.systemOverlayStyle,
+    child: Scaffold(
       body: SafeArea(
         top: false,
         bottom: false,
         child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PrayerSkyHero(
-                now: _controller.now,
-                prayer: _controller.nextPrayer,
-                asset:
-                    widget.skyAssetForTime?.call(_controller.now) ??
-                    _controller.artwork.asset,
-                cycle: SkyCycle.at(
-                  _controller.now,
-                  daylight: _controller.daylight,
-                ),
+          child: _HomeLayout(
+            hero: PrayerSkyHero(
+              now: _controller.now,
+              prayer: _controller.nextPrayer,
+              asset: asset,
+              cycle: SkyCycle.at(
+                _controller.now,
+                daylight: _controller.daylight,
               ),
-              PrayerContent(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (PrayerAlarmService.supported)
-                        HistoryUploadNotice(onUploaded: _controller.refresh),
-                      if (_controller.scheduleError != null ||
-                          _controller.loadError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: PrayerPanel(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(
-                                  Icons.location_off_outlined,
-                                  color: PrayerColors.gold,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  _controller.scheduleError
-                                          is PrayerLocationException
-                                      ? (_controller.scheduleError
-                                                as PrayerLocationException)
-                                            .message
-                                      : 'Could not update prayer times. Please try again.',
-                                ),
-                                TextButton(
-                                  onPressed: _openSettings,
-                                  child: const Text('Open settings'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      else if (_controller.isLoading &&
-                          !_controller.today.any(
-                            (prayer) => prayer.effectiveTime != null,
-                          ))
-                        const Padding(
-                          padding: EdgeInsets.only(top: 16),
-                          child: Row(
+            ),
+            content: PrayerContent(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (PrayerAlarmService.supported)
+                      HistoryUploadNotice(onUploaded: _controller.refresh),
+                    if (_controller.scheduleError != null ||
+                        _controller.loadError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: PrayerPanel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(
-                                Icons.location_searching,
-                                size: 18,
-                                color: PrayerColors.gold,
+                                Icons.location_off_outlined,
+                                color: palette.accent,
                               ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text('Calculating prayer times...'),
+                              const SizedBox(height: 12),
+                              Text(
+                                _controller.scheduleError
+                                        is PrayerLocationException
+                                    ? (_controller.scheduleError
+                                              as PrayerLocationException)
+                                          .message
+                                    : 'Could not update prayer times. Please try again.',
+                              ),
+                              TextButton(
+                                onPressed: _openSettings,
+                                child: const Text('Open settings'),
                               ),
                             ],
                           ),
                         ),
-                      const SizedBox(height: 20),
-                      Material(
-                        color: PrayerColors.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          key: const Key('home-grid-region'),
-                          onTap: _openGrid,
-                          child: Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${_controller.today.where((p) => p.status == PrayerStatus.confirmed).length} of 5 prayers completed',
-                                        style: const TextStyle(
-                                          color: PrayerColors.text,
-                                          fontSize: 15,
-                                        ),
+                      )
+                    else if (_controller.isLoading &&
+                        !_controller.today.any(
+                          (prayer) => prayer.effectiveTime != null,
+                        ))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.location_searching,
+                              size: 18,
+                              color: palette.accent,
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text('Calculating prayer times...'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: palette.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('home-grid-region'),
+                        onTap: _openGrid,
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${_controller.today.where((p) => p.status == PrayerStatus.confirmed).length} of 5 prayers completed',
+                                      style: TextStyle(
+                                        color: palette.text,
+                                        fontSize: 15,
                                       ),
-                                      const SizedBox(height: 12),
-                                      Row(
-                                        children: [
-                                          for (final prayer
-                                              in _controller.today)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                right: 8,
-                                              ),
-                                              child: Semantics(
-                                                label:
-                                                    '${prayer.name.storedValue}, ${_status(prayer, _controller.now)}',
-                                                child: Container(
-                                                  key: Key(
-                                                    'prayer-circle-${prayer.name.name}',
-                                                  ),
-                                                  width: 24,
-                                                  height: 6,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        PrayerResponseColors.forBucket(
-                                                          prayer.bucketAt(
-                                                            _controller.now,
-                                                          ),
-                                                        ) ??
-                                                        PrayerColors.border,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          3,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        for (final prayer in _controller.today)
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              right: 8,
+                                            ),
+                                            child: Semantics(
+                                              label:
+                                                  '${prayer.name.storedValue}, ${_status(prayer, _controller.now)}',
+                                              child: Container(
+                                                key: Key(
+                                                  'prayer-circle-${prayer.name.name}',
+                                                ),
+                                                width: 24,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      PrayerResponseColors.forBucket(
+                                                        prayer.bucketAt(
+                                                          _controller.now,
                                                         ),
-                                                  ),
+                                                      ) ??
+                                                      palette.track,
+                                                  borderRadius:
+                                                      BorderRadius.circular(3),
                                                 ),
                                               ),
                                             ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  key: Key('home-grid-arrow'),
-                                  color: PrayerColors.gold,
-                                  size: 22,
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                key: Key('home-grid-arrow'),
+                                color: palette.accent,
+                                size: 22,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      const SizedBox(height: 32),
-                      Text(
-                        "Today's prayers",
-                        style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      "Today's prayers",
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    for (final prayer in _controller.today) ...[
+                      _PrayerRow(
+                        key: Key('prayer-time-button-${prayer.name.name}'),
+                        prayer: prayer,
+                        now: _controller.now,
+                        isNext: identical(prayer, _controller.nextPrayer),
+                        onPressed: widget.onEditPrayerTime == null
+                            ? null
+                            : () => widget.onEditPrayerTime!(prayer.name),
                       ),
-                      const SizedBox(height: 18),
-                      for (final prayer in _controller.today) ...[
-                        _PrayerRow(
-                          key: Key('prayer-time-button-${prayer.name.name}'),
-                          prayer: prayer,
-                          now: _controller.now,
-                          isNext: identical(prayer, _controller.nextPrayer),
-                          onPressed: widget.onEditPrayerTime == null
-                              ? null
-                              : () => widget.onEditPrayerTime!(prayer.name),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
+                      const SizedBox(height: 10),
                     ],
-                  ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -322,6 +336,39 @@ class _PostLoginScreenState extends State<PostLoginScreen>
         onSettings: _openSettings,
       ),
     ),
+  );
+}
+
+class _HomeLayout extends StatelessWidget {
+  const _HomeLayout({required this.hero, required this.content});
+  final Widget hero;
+  final Widget content;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < 700) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [hero, content],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 5, child: hero),
+          Expanded(
+            flex: 6,
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: MediaQuery.paddingOf(context).top + 28,
+              ),
+              child: content,
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 
@@ -360,8 +407,9 @@ class _PrayerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = isNext ? PrayerColors.background : PrayerColors.text;
-    final secondary = isNext ? PrayerColors.background : PrayerColors.secondary;
+    final palette = HomePalette.of(context);
+    final foreground = isNext ? HomePalette.selectedText : palette.text;
+    final secondary = isNext ? HomePalette.selectedText : palette.secondary;
     final icon = switch (prayer.name) {
       PrayerName.fajr => Icons.wb_twilight_outlined,
       PrayerName.dhuhr => Icons.wb_sunny_outlined,
@@ -371,7 +419,7 @@ class _PrayerRow extends StatelessWidget {
     };
     final time = prayer.displayedAlarmTime;
     return Material(
-      color: isNext ? PrayerColors.green : PrayerColors.surface,
+      color: isNext ? palette.selected : palette.surface,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -389,7 +437,7 @@ class _PrayerRow extends StatelessWidget {
                     child: Icon(
                       icon,
                       size: 22,
-                      color: isNext ? foreground : PrayerColors.gold,
+                      color: isNext ? foreground : palette.accent,
                     ),
                   ),
                   const SizedBox(width: 16),
