@@ -18,16 +18,27 @@ Reopen terminals after installing Flutter so they pick up its user PATH entry.
 
 ## First-launch permission setup
 
-After the three introductory pages, Android users are guided through location
-access/services, notifications, exact alarms, full-screen alarms, display over
-other apps, and background battery settings. Existing grants are skipped; each
-missing permission has an Enable action and can be skipped. Returning from an
-Android settings page rechecks access without opening another page automatically.
+After the three introductory pages, every app launch and successful sign-in
+checks current prayer access: location permission/services, notifications, exact
+alarms, full-screen alarms, display over other apps, and background battery access.
+Background battery access checks whether Android restricts the app's background
+activity; it does not require exemption from Doze optimization. Already-allowed
+background activity skips its prompt. If enabled during setup, confirmation offers
+Next before continuing.
+Only missing access gets a prompt. Already granted access continues silently;
+failed or incomplete checks offer Retry. Enable rechecks access before requesting
+it, and returning from Android Settings refreshes the current step.
 
-Introduction and permission-setup completion are saved separately. Interrupted
-setup resumes without repeating the introduction; completed setup does not replay
-in debug or release builds. Later changes are available under Settings → Permissions.
-Home refreshes do not repeat location permission prompts. Accessibility and Notification Access setup are included for the social app blocker. Permission grants do not enable blocking automatically.
+The introduction is saved separately and does not replay. Not now / Set up later
+only defers permission setup for the current visit; old completion or skip flags
+cannot suppress the next launch check. Settings also provides manual access.
+
+The social app blocker requests Accessibility and Notification Access only when
+its master switch is enabled. Both are checked before prompting and again before
+activation. Cancelling or deferring setup leaves the blocker off. Existing grants
+skip their prompts, and the existing disclosure precedes opening Android settings.
+
+Home refreshes do not repeat location permission prompts.
 
 ## Local prayer schedules
 

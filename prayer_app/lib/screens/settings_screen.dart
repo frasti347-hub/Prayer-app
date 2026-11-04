@@ -294,7 +294,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   _setting(
                     DeviceSetting.batteryOptimisation,
                     Icons.battery_saver_outlined,
-                    'Battery optimisation',
+                    'Background battery access',
                     'Review background battery restrictions',
                   ),
                   _setting(

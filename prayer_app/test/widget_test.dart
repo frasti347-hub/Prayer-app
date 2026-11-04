@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'support/social_blocker_platform.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/main.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
@@ -13,6 +17,29 @@ void main() {
           'permission_setup_completed': true,
         }),
   );
+
+  const deviceSettings = MethodChannel('prayer_app/device_settings');
+  setUp(() {
+    mockSocialBlockerPlatform();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          deviceSettings,
+          (_) async => {
+            'locationPermission': true,
+            'locationServices': true,
+            'notifications': true,
+            'exactAlarms': true,
+            'fullScreenAlarms': true,
+            'displayOverApps': true,
+            'batteryOptimisation': true,
+          },
+        );
+  });
+  tearDown(() {
+    clearSocialBlockerPlatform();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(deviceSettings, null);
+  });
 
   Future<void> openApp(
     WidgetTester tester, {

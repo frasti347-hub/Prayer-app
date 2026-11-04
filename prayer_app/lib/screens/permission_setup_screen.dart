@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/device_settings_service.dart';
 import '../services/permission_setup_service.dart';
@@ -69,20 +68,54 @@ const _steps = [
   _PermissionStep(
     DeviceSetting.batteryOptimisation,
     'Background battery access',
-    'Review battery restrictions and allow PrayerApp to run in the background for reliable reminders.',
+    'Open App battery usage in Android Settings and turn on Allow background usage, then return here.',
     Icons.battery_saver_outlined,
   ),
 ];
 
-/// One first-install flow; each special grant is still controlled by Android.
+enum PermissionScope { prayer, blocker }
+
+/// Checks current Android access on each entry, without a setup prompt when ready.
+class PermissionGate extends StatefulWidget {
+  const PermissionGate({required this.child, this.service, super.key});
+  final Widget child;
+  final PermissionSetupService? service;
+
+  @override
+  State<PermissionGate> createState() => _PermissionGateState();
+}
+
+class _PermissionGateState extends State<PermissionGate> {
+  bool _completed = false;
+  late final _service = widget.service ?? AndroidPermissionSetupService();
+
+  @override
+  Widget build(BuildContext context) => _completed || !_service.supported
+      ? widget.child
+      : PermissionSetupScreen(
+          service: _service,
+          autoComplete: true,
+          onCompleted: () async {
+            if (mounted) setState(() => _completed = true);
+          },
+        );
+}
+
+/// Each special grant remains controlled by Android.
 class PermissionSetupScreen extends StatefulWidget {
   const PermissionSetupScreen({
     required this.onCompleted,
     this.service,
+    this.scope = PermissionScope.prayer,
+    this.autoComplete = false,
+    this.onDeferred,
     super.key,
   });
   final Future<void> Function() onCompleted;
   final PermissionSetupService? service;
+  final PermissionScope scope;
+  final bool autoComplete;
+  final Future<void> Function()? onDeferred;
 
   @override
   State<PermissionSetupScreen> createState() => _PermissionSetupScreenState();
@@ -90,46 +123,52 @@ class PermissionSetupScreen extends StatefulWidget {
 
 class _PermissionSetupScreenState extends State<PermissionSetupScreen>
     with WidgetsBindingObserver {
-  static const _skippedKey = 'permission_setup_skipped';
-  final _preferences = SharedPreferencesAsync();
   late final PermissionSetupService _service;
   final _skipped = <String>{};
   DeviceSettingsSnapshot? _snapshot;
   bool _loading = true;
   bool _busy = false;
+  bool _finished = false;
+  bool _batteryJustEnabled = false;
   String? _error;
   int _generation = 0;
+
+  List<_PermissionStep> get _activeSteps => _steps.where((step) {
+    final blocker =
+        step.setting == DeviceSetting.blockerAccessibility ||
+        step.setting == DeviceSetting.blockerAudioAccess;
+    return blocker == (widget.scope == PermissionScope.blocker);
+  }).toList();
 
   bool _granted(_PermissionStep step) => const {
     'Allowed',
     'On',
     'Unrestricted',
   }.contains(_snapshot?.statuses[step.setting]);
-  int get _index => _steps.indexWhere(
-    (step) => !_granted(step) && !_skipped.contains(step.setting.name),
+  int get _index => _activeSteps.indexWhere(
+    (step) =>
+        (_batteryJustEnabled &&
+            step.setting == DeviceSetting.batteryOptimisation) ||
+        (!_granted(step) && !_skipped.contains(step.setting.name)),
   );
 
   @override
   void initState() {
     super.initState();
-    _service = widget.service ?? AndroidPermissionSetupService();
+    _service =
+        widget.service ??
+        AndroidPermissionSetupService(
+          blockerOnly: widget.scope == PermissionScope.blocker,
+        );
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
   }
 
-  Future<void> _load() async {
-    try {
-      final skipped = await _preferences.getStringList(_skippedKey) ?? [];
-      if (!mounted) return;
-      _skipped.addAll(skipped);
-      await _refresh();
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = 'Could not check permissions. Please try again.';
-        });
-      }
+  Future<void> _load() => _refresh();
+
+  void _continueIfReady() {
+    if (widget.autoComplete && _snapshot != null && _index < 0 && !_busy) {
+      unawaited(_finish(deferred: _activeSteps.any((step) => !_granted(step))));
     }
   }
 
@@ -138,14 +177,40 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
     try {
       final snapshot = await _service.read();
       if (!mounted || generation != _generation) return;
+      const known = {
+        'Allowed',
+        'On',
+        'Unrestricted',
+        'Not allowed',
+        'Off',
+        'Optimised',
+      };
+      if (_activeSteps.any(
+        (step) => !known.contains(snapshot.statuses[step.setting]),
+      )) {
+        throw StateError('Permission status unavailable');
+      }
+      final wasOnBattery =
+          _snapshot != null &&
+          _index >= 0 &&
+          _activeSteps[_index].setting == DeviceSetting.batteryOptimisation;
       setState(() {
+        _batteryJustEnabled =
+            wasOnBattery &&
+            const {
+              'Allowed',
+              'On',
+              'Unrestricted',
+            }.contains(snapshot.statuses[DeviceSetting.batteryOptimisation]);
         _snapshot = snapshot;
         _error = null;
         _loading = false;
       });
+      _continueIfReady();
     } catch (_) {
       if (!mounted || generation != _generation) return;
       setState(() {
+        _snapshot = null;
         _error = 'Could not check permissions. Please try again.';
         _loading = false;
       });
@@ -159,12 +224,14 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
 
   Future<void> _enable([_PermissionStep? requestedStep]) async {
     if (_busy || (requestedStep == null && _index < 0)) return;
-    final step = requestedStep ?? _steps[_index];
+    final step = requestedStep ?? _activeSteps[_index];
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      await _refresh();
+      if (!mounted || _snapshot == null || _granted(step)) return;
       if (step.setting == DeviceSetting.blockerAccessibility ||
           step.setting == DeviceSetting.blockerAudioAccess) {
         final consent = await showSocialBlockerDisclosure(
@@ -172,6 +239,8 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
           audio: step.setting == DeviceSetting.blockerAudioAccess,
         );
         if (!consent || !mounted) return;
+        await _refresh();
+        if (!mounted || _snapshot == null || _granted(step)) return;
       }
       await _service.request(step.setting);
       await _refresh();
@@ -188,44 +257,46 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        _continueIfReady();
+      }
     }
+  }
+
+  Future<void> _nextBattery() async {
+    if (_busy) return;
+    // Confirm access again before continuing in case it changed meanwhile.
+    await _refresh();
+    if (!mounted || _snapshot == null || !_batteryJustEnabled) return;
+    setState(() => _batteryJustEnabled = false);
+    _continueIfReady();
   }
 
   Future<void> _skip() async {
     if (_busy || _index < 0) return;
-    final step = _steps[_index];
-    setState(() => _busy = true);
-    try {
-      await _preferences.setStringList(_skippedKey, [
-        ..._skipped,
-        step.setting.name,
-      ]);
-      if (mounted) {
-        setState(() {
-          _skipped.add(step.setting.name);
-          _error = null;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'Could not save your choice. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final step = _activeSteps[_index];
+    setState(() {
+      _skipped.add(step.setting.name);
+      _error = null;
+    });
+    _continueIfReady();
   }
 
-  Future<void> _finish() async {
-    if (_busy) return;
+  Future<void> _finish({bool deferred = false}) async {
+    if (_busy || _finished) return;
+    _finished = true;
     setState(() => _busy = true);
     try {
-      await widget.onCompleted();
+      await (deferred
+          ? widget.onDeferred ?? widget.onCompleted
+          : widget.onCompleted)();
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Could not save setup. Please try again.');
+        setState(() {
+          _finished = false;
+          _error = 'Could not save setup. Please try again.';
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -241,7 +312,13 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
   @override
   Widget build(BuildContext context) {
     final index = _index;
-    final step = index < 0 ? null : _steps[index];
+    final step = index < 0 ? null : _activeSteps[index];
+    final batteryConfirmation =
+        _batteryJustEnabled &&
+        step?.setting == DeviceSetting.batteryOptimisation;
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return PopScope(
       canPop: false,
       child: AuthScaffold(
@@ -249,12 +326,16 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
         children: [
           const SizedBox(height: 28),
           Text(
-            'Set up PrayerApp',
+            widget.scope == PermissionScope.blocker
+                ? 'Set up social app blocking'
+                : 'Set up PrayerApp',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 16),
-          const Text(
-            'A few permissions help prayer reminders and social app blocking work. We’ll guide you through them one at a time. You can skip any step.',
+          Text(
+            widget.scope == PermissionScope.blocker
+                ? 'Enable the access needed to block selected social apps and pause their audio.'
+                : 'Enable the access needed for reliable prayer reminders. We will guide you through missing permissions one at a time.',
           ),
           const SizedBox(height: 32),
           if (_loading)
@@ -264,10 +345,10 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
             const SizedBox(height: 16),
             PrimaryAction(label: 'Retry', onPressed: _busy ? null : _load),
           ] else if (step != null) ...[
-            LinearProgressIndicator(value: index / _steps.length),
+            LinearProgressIndicator(value: index / _activeSteps.length),
             const SizedBox(height: 16),
             Text(
-              '${index + 1} of ${_steps.length}',
+              '${index + 1} of ${_activeSteps.length}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 24),
@@ -286,11 +367,20 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
                 child: Text(_error!),
               ),
             const SizedBox(height: 24),
-            PrimaryAction(label: 'Enable', onPressed: _busy ? null : _enable),
-            TextButton(
-              onPressed: _busy ? null : _skip,
-              child: const Text('Not now'),
-            ),
+            if (batteryConfirmation) ...[
+              const Text('Background battery access is enabled.'),
+              const SizedBox(height: 12),
+              PrimaryAction(
+                label: 'Next',
+                onPressed: _busy ? null : _nextBattery,
+              ),
+            ] else ...[
+              PrimaryAction(label: 'Enable', onPressed: _busy ? null : _enable),
+              TextButton(
+                onPressed: _busy ? null : _skip,
+                child: const Text('Not now'),
+              ),
+            ],
           ] else ...[
             const Icon(
               Icons.check_circle_outline,
@@ -306,7 +396,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
             const Text(
               'You can change these choices in Settings → Permissions or Social app blocker. Skipped access may limit reminders or blocking.',
             ),
-            for (final item in _steps)
+            for (final item in _activeSteps)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Row(
@@ -346,9 +436,11 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
             PrimaryAction(label: 'Continue', onPressed: _busy ? null : _finish),
           ],
           const SizedBox(height: 20),
-          if (step != null || _snapshot == null)
+          if (!batteryConfirmation && (step != null || _snapshot == null))
             TextButton(
-              onPressed: _busy || _loading ? null : _finish,
+              onPressed: _busy || _loading
+                  ? null
+                  : () => _finish(deferred: true),
               child: const Text('Set up later'),
             ),
           const SizedBox(height: 12),

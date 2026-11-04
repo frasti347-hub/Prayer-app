@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'screens/launch_screen.dart';
+import 'screens/permission_setup_screen.dart';
 import 'screens/intro_screen.dart';
 import 'screens/post_login_screen.dart';
 import 'screens/password_recovery_screen.dart';
@@ -140,7 +141,7 @@ class _MyAppState extends State<MyApp> {
           onPasswordSaved: () {
             _recovering = false;
             _shownUser = _auth?.userId;
-            _replace(const PostLoginScreen());
+            _replace(const PermissionGate(child: PostLoginScreen()));
           },
         ),
       );
@@ -150,7 +151,7 @@ class _MyAppState extends State<MyApp> {
       _replace(const IntroScreen());
     } else if (!_recovering && _auth?.userId != _shownUser) {
       _shownUser = _auth?.userId;
-      _replace(const PostLoginScreen());
+      _replace(const PermissionGate(child: PostLoginScreen()));
     }
   }
 

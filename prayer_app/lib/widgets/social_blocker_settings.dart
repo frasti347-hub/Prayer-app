@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../screens/social_blocker_screen.dart';
+import '../screens/permission_setup_screen.dart';
+import '../services/permission_setup_service.dart';
 import '../state/social_blocker_controller.dart';
 import '../theme/prayer_theme.dart';
 
@@ -34,6 +36,33 @@ class _SocialBlockerSettingsState extends State<SocialBlockerSettings>
     super.dispose();
   }
 
+  Future<void> _setEnabled(bool enabled) => _controller.update(() async {
+    if (enabled) {
+      var status = await _controller.repository.read();
+      if (!mounted) return;
+      if (!status.accessibility || !status.audioAccess) {
+        final completed = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (routeContext) => PermissionSetupScreen(
+              scope: PermissionScope.blocker,
+              autoComplete: true,
+              service: AndroidPermissionSetupService(
+                socialBlocker: _controller.repository,
+                blockerOnly: true,
+              ),
+              onCompleted: () async => Navigator.of(routeContext).pop(true),
+              onDeferred: () async => Navigator.of(routeContext).pop(false),
+            ),
+          ),
+        );
+        if (!mounted || completed != true) return;
+        status = await _controller.repository.read();
+      }
+      if (!status.accessibility || !status.audioAccess) return;
+    }
+    await _controller.repository.setEnabled(enabled);
+  });
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
@@ -51,9 +80,7 @@ class _SocialBlockerSettingsState extends State<SocialBlockerSettings>
         value: _controller.status?.enabled ?? false,
         onChanged: _controller.busy || _controller.status == null
             ? null
-            : (value) => _controller.update(
-                () => _controller.repository.setEnabled(value),
-              ),
+            : _setEnabled,
       ),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(

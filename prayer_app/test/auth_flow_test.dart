@@ -21,7 +21,9 @@ import 'support/social_blocker_platform.dart';
 void main() {
   const deviceSettings = MethodChannel('prayer_app/device_settings');
   late FakeAuthService auth;
+  bool allGranted = false;
   setUp(() {
+    allGranted = false;
     mockSocialBlockerPlatform();
     auth = FakeAuthService();
     BackendServices.auth = auth;
@@ -32,13 +34,13 @@ void main() {
           deviceSettings,
           (call) async => call.method == 'getStatus'
               ? {
-                  'locationPermission': false,
+                  'locationPermission': allGranted,
                   'locationServices': true,
-                  'notifications': false,
-                  'exactAlarms': false,
-                  'fullScreenAlarms': false,
-                  'displayOverApps': false,
-                  'batteryOptimisation': false,
+                  'notifications': allGranted,
+                  'exactAlarms': allGranted,
+                  'fullScreenAlarms': allGranted,
+                  'displayOverApps': allGranted,
+                  'batteryOptimisation': allGranted,
                   'alarmVolume': 75,
                   'dateTime': 'Asia/Karachi',
                   'version': '1.0.0',
@@ -56,6 +58,14 @@ void main() {
 
   Future<void> finish(WidgetTester tester) async =>
       tester.pumpWidget(const SizedBox.shrink());
+
+  Future<void> deferMissingPermissions(WidgetTester tester) async {
+    expect(find.text('Set up PrayerApp'), findsOneWidget);
+    expect(find.text('Location access'), findsOneWidget);
+    await tester.ensureVisible(find.text('Set up later'));
+    await tester.tap(find.text('Set up later'));
+    await tester.pumpAndSettle();
+  }
 
   testWidgets(
     'sign-in journey retries bad credentials and signs out through Settings',
@@ -100,6 +110,7 @@ void main() {
       await tester.ensureVisible(find.text('Sign in'));
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
+      await deferMissingPermissions(tester);
       expect(find.byType(PostLoginScreen), findsOneWidget);
       expect(find.byType(LoginScreen), findsNothing);
       await tester.tap(find.bySemanticsLabel('Settings'));
@@ -229,6 +240,7 @@ void main() {
       auth.userId = 'account-a';
       await tester.pumpWidget(MyApp(auth: auth));
       await tester.pumpAndSettle();
+      await deferMissingPermissions(tester);
       expect(find.byType(PostLoginScreen), findsOneWidget);
       await auth.signOut();
       await tester.pumpAndSettle();
@@ -265,6 +277,7 @@ void main() {
       await tester.tap(find.text('Save password'));
       await tester.pumpAndSettle();
       expect(auth.password, 'updated-password123');
+      await deferMissingPermissions(tester);
       expect(find.byType(PostLoginScreen), findsOneWidget);
       expect(find.byType(PasswordRecoveryScreen), findsNothing);
       await finish(tester);
@@ -289,6 +302,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(auth.email, 'person@example.com');
       expect(find.textContaining('If an account exists'), findsOneWidget);
+      await finish(tester);
+    },
+  );
+  testWidgets(
+    'restored session with granted prayer access bypasses all permission prompts',
+    (tester) async {
+      allGranted = true;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            'onboarding_completed': true,
+            'permission_setup_completed': true,
+            'permission_setup_skipped': ['exactAlarms'],
+          });
+      auth.userId = 'account-a';
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      expect(find.text('Set up PrayerApp'), findsNothing);
+      await finish(tester);
+    },
+  );
+
+  testWidgets(
+    'successful login silently proceeds when prayer access is already granted',
+    (tester) async {
+      allGranted = true;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            'onboarding_completed': true,
+          });
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      expect(find.byType(IntroScreen), findsOneWidget);
+      await auth.signIn('person@example.com', 'password');
+      await tester.pumpAndSettle();
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      expect(find.text('Set up PrayerApp'), findsNothing);
       await finish(tester);
     },
   );

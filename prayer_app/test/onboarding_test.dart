@@ -59,7 +59,7 @@ void main() {
   }
 
   testWidgets(
-    'three pages lead to permission setup once and completion survives restart',
+    'three pages run once but missing permissions are checked on every launch',
     (tester) async {
       await launch(tester);
       expectImage('Images/1.png');
@@ -97,7 +97,7 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox.shrink());
       await launch(tester);
-      expect(find.text('Sign up'), findsOneWidget);
+      expect(find.text('Set up PrayerApp'), findsOneWidget);
       expect(find.text('Next'), findsNothing);
     },
   );

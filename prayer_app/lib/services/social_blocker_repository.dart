@@ -68,7 +68,11 @@ class SocialBlockerRepository {
 
   Future<SocialBlockerStatus> read() async {
     final data = await _channel.invokeMapMethod<String, dynamic>('getStatus');
-    if (data == null) throw StateError('Blocker status unavailable');
+    if (data == null ||
+        data['accessibility'] is! bool ||
+        data['audioAccess'] is! bool) {
+      throw StateError('Blocker permission status unavailable');
+    }
     return SocialBlockerStatus.fromMap(data);
   }
 

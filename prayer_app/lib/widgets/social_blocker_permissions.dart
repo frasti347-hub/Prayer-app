@@ -34,16 +34,18 @@ class _SocialBlockerPermissionsState extends State<SocialBlockerPermissions>
     super.dispose();
   }
 
-  Future<void> open(bool audio) async {
+  Future<void> open(bool audio) => controller.update(() async {
+    var status = await controller.repository.read();
+    if (!mounted || (audio ? status.audioAccess : status.accessibility)) return;
     if (!await showSocialBlockerDisclosure(context, audio: audio) || !mounted) {
       return;
     }
-    await controller.update(
-      audio
-          ? controller.repository.openNotificationAccess
-          : controller.repository.openAccessibility,
-    );
-  }
+    status = await controller.repository.read();
+    if (!mounted || (audio ? status.audioAccess : status.accessibility)) return;
+    await (audio
+        ? controller.repository.openNotificationAccess()
+        : controller.repository.openAccessibility());
+  });
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(

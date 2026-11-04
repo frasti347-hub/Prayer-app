@@ -1,6 +1,7 @@
 package com.example.prayer_app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -10,7 +11,6 @@ import android.location.LocationManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -51,7 +51,7 @@ class MainActivity : FlutterActivity() {
     private fun readSettings(): Map<String, Any> {
         val notifications = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         val alarms = getSystemService(ALARM_SERVICE) as AlarmManager
-        val power = getSystemService(POWER_SERVICE) as PowerManager
+        val activity = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val location = getSystemService(LOCATION_SERVICE) as LocationManager
         val audio = getSystemService(AUDIO_SERVICE) as AudioManager
         val locationEnabled = if (Build.VERSION.SDK_INT >= 28) location.isLocationEnabled else
@@ -64,7 +64,7 @@ class MainActivity : FlutterActivity() {
             "displayOverApps" to Settings.canDrawOverlays(this),
             "exactAlarms" to (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()),
             "fullScreenAlarms" to (Build.VERSION.SDK_INT < 34 || notifications.canUseFullScreenIntent()),
-            "batteryOptimisation" to (Build.VERSION.SDK_INT < 23 || power.isIgnoringBatteryOptimizations(packageName)),
+            "batteryOptimisation" to (Build.VERSION.SDK_INT < 28 || !activity.isBackgroundRestricted),
             "locationServices" to locationEnabled,
             "alarmVolume" to (audio.getStreamVolume(AudioManager.STREAM_ALARM) * 100 / maxVolume),
             "dateTime" to TimeZone.getDefault().id,
@@ -86,7 +86,7 @@ class MainActivity : FlutterActivity() {
             "fullScreenAlarms" -> if (Build.VERSION.SDK_INT >= 34)
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri) else appDetails()
             "displayOverApps" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)
-            "batteryOptimisation" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            "batteryOptimisation" -> appDetails()
             "appPermissions" -> appDetails()
             "locationPermission" -> appDetails()
             else -> throw IllegalArgumentException("Unknown device setting")

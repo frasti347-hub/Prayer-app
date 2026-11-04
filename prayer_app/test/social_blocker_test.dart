@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
+import 'package:prayer_app/widgets/social_blocker_settings.dart';
 
 void main() {
   const channel = MethodChannel('prayer_app/social_blocker');
@@ -143,7 +144,10 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.descendant(of: access, matching: find.text('Allowed')), findsOneWidget);
+      expect(
+        find.descendant(of: access, matching: find.text('Allowed')),
+        findsOneWidget,
+      );
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
@@ -232,6 +236,162 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.text('Instagram'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+  Future<void> activate(WidgetTester tester) async {
+    status['enabled'] = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: const Scaffold(body: SocialBlockerSettings()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'activation checks both grants and enables without prompts when ready',
+    (tester) async {
+      status['accessibility'] = true;
+      status['audioAccess'] = true;
+      await activate(tester);
+      expect(status['enabled'], isTrue);
+      expect(find.text('Set up social app blocking'), findsNothing);
+      expect(calls.where((c) => c.method.startsWith('open')), isEmpty);
+      final enabledIndex = calls.indexWhere((c) => c.method == 'setEnabled');
+      expect(calls[enabledIndex - 1].method, 'getStatus');
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'activation requests missing audio grant then enables after Settings return',
+    (tester) async {
+      status['accessibility'] = true;
+      await activate(tester);
+      expect(find.text('Social app audio pausing'), findsOneWidget);
+      expect(find.text('Social app blocking'), findsNothing);
+      expect(status['enabled'], isFalse);
+      await tester.ensureVisible(find.text('Enable'));
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Agree and continue'));
+      await tester.pumpAndSettle();
+      expect(
+        calls.where((c) => c.method == 'openNotificationAccess').length,
+        1,
+      );
+      expect(status['enabled'], isFalse);
+      status['audioAccess'] = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(status['enabled'], isTrue);
+      expect(find.text('Set up social app blocking'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'cancelled activation leaves blocker off and later activation checks again',
+    (tester) async {
+      await activate(tester);
+      expect(find.text('Social app blocking'), findsOneWidget);
+      await tester.ensureVisible(find.text('Set up later'));
+      await tester.tap(find.text('Set up later'));
+      await tester.pumpAndSettle();
+      expect(status['enabled'], isFalse);
+      expect(calls.where((c) => c.method == 'setEnabled'), isEmpty);
+      status['audioAccess'] = true;
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('Social app blocking'), findsOneWidget);
+      expect(find.text('Social app audio pausing'), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('activation read failure keeps switch off and offers retry', (
+    tester,
+  ) async {
+    status['enabled'] = false;
+    await tester.pumpWidget(
+      MaterialApp(home: const Scaffold(body: SocialBlockerSettings())),
+    );
+    await tester.pumpAndSettle();
+    failingMethod = 'getStatus';
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(calls.where((c) => c.method == 'setEnabled'), isEmpty);
+    expect(find.textContaining('retry', findRichText: true), findsOneWidget);
+    expect(find.text('Set up social app blocking'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('both missing grants advance independently before activation', (
+    tester,
+  ) async {
+    await activate(tester);
+    expect(find.text('Social app blocking'), findsOneWidget);
+    status['accessibility'] = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Social app audio pausing'), findsOneWidget);
+    expect(status['enabled'], isFalse);
+    expect(calls.where((c) => c.method.startsWith('open')), isEmpty);
+    status['audioAccess'] = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(status['enabled'], isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('already granted manual access never shows a disclosure', (
+    tester,
+  ) async {
+    status['accessibility'] = true;
+    await open(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final access = find.byKey(const Key('social-blocker-accessibility'));
+    await tester.ensureVisible(access);
+    await tester.tap(access);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(calls.where((c) => c.method.startsWith('open')), isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets(
+    'incomplete status is a failed check rather than missing access',
+    (tester) async {
+      status['enabled'] = false;
+      await tester.pumpWidget(
+        MaterialApp(home: const Scaffold(body: SocialBlockerSettings())),
+      );
+      await tester.pumpAndSettle();
+      status.remove('audioAccess');
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('Set up social app blocking'), findsNothing);
+      expect(calls.where((c) => c.method == 'setEnabled'), isEmpty);
+      expect(find.textContaining('retry'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+  testWidgets(
+    'explicit cancellation never enables even if grants changed in background',
+    (tester) async {
+      await activate(tester);
+      status['accessibility'] = true;
+      status['audioAccess'] = true;
+      await tester.ensureVisible(find.text('Set up later'));
+      await tester.tap(find.text('Set up later'));
+      await tester.pumpAndSettle();
+      expect(status['enabled'], isFalse);
+      expect(calls.where((c) => c.method == 'setEnabled'), isEmpty);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

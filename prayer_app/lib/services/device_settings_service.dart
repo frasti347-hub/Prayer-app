@@ -52,8 +52,8 @@ class AndroidDeviceSettingsService implements DeviceSettingsService {
     final battery = data[DeviceSetting.batteryOptimisation.name];
     if (battery is bool) {
       statuses[DeviceSetting.batteryOptimisation] = battery
-          ? 'Unrestricted'
-          : 'Optimised';
+          ? 'Allowed'
+          : 'Not allowed';
     }
     final volume = data[DeviceSetting.alarmVolume.name];
     if (volume is num) statuses[DeviceSetting.alarmVolume] = '$volume%';

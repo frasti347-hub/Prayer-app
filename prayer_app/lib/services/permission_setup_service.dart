@@ -16,9 +16,11 @@ class AndroidPermissionSetupService implements PermissionSetupService {
   AndroidPermissionSetupService({
     DeviceSettingsService? deviceSettings,
     SocialBlockerRepository? socialBlocker,
+    this.blockerOnly = false,
   }) : _deviceSettings = deviceSettings ?? AndroidDeviceSettingsService(),
        _socialBlocker = socialBlocker ?? SocialBlockerRepository();
 
+  final bool blockerOnly;
   final DeviceSettingsService _deviceSettings;
   final SocialBlockerRepository _socialBlocker;
   bool _locationPermanentlyDenied = false;
@@ -29,7 +31,9 @@ class AndroidPermissionSetupService implements PermissionSetupService {
 
   @override
   Future<DeviceSettingsSnapshot> read() async {
-    final device = await _deviceSettings.read();
+    final device = blockerOnly
+        ? const DeviceSettingsSnapshot()
+        : await _deviceSettings.read();
     final statuses = Map<DeviceSetting, String>.of(device.statuses);
     try {
       final blocker = await _socialBlocker.read();
