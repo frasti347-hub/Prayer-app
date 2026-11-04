@@ -129,7 +129,6 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
   bool _loading = true;
   bool _busy = false;
   bool _finished = false;
-  bool _batteryJustEnabled = false;
   String? _error;
   int _generation = 0;
 
@@ -146,10 +145,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
     'Unrestricted',
   }.contains(_snapshot?.statuses[step.setting]);
   int get _index => _activeSteps.indexWhere(
-    (step) =>
-        (_batteryJustEnabled &&
-            step.setting == DeviceSetting.batteryOptimisation) ||
-        (!_granted(step) && !_skipped.contains(step.setting.name)),
+    (step) => !_granted(step) && !_skipped.contains(step.setting.name),
   );
 
   @override
@@ -190,18 +186,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
       )) {
         throw StateError('Permission status unavailable');
       }
-      final wasOnBattery =
-          _snapshot != null &&
-          _index >= 0 &&
-          _activeSteps[_index].setting == DeviceSetting.batteryOptimisation;
       setState(() {
-        _batteryJustEnabled =
-            wasOnBattery &&
-            const {
-              'Allowed',
-              'On',
-              'Unrestricted',
-            }.contains(snapshot.statuses[DeviceSetting.batteryOptimisation]);
         _snapshot = snapshot;
         _error = null;
         _loading = false;
@@ -264,15 +249,6 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
     }
   }
 
-  Future<void> _nextBattery() async {
-    if (_busy) return;
-    // Confirm access again before continuing in case it changed meanwhile.
-    await _refresh();
-    if (!mounted || _snapshot == null || !_batteryJustEnabled) return;
-    setState(() => _batteryJustEnabled = false);
-    _continueIfReady();
-  }
-
   Future<void> _skip() async {
     if (_busy || _index < 0) return;
     final step = _activeSteps[_index];
@@ -313,9 +289,6 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
   Widget build(BuildContext context) {
     final index = _index;
     final step = index < 0 ? null : _activeSteps[index];
-    final batteryConfirmation =
-        _batteryJustEnabled &&
-        step?.setting == DeviceSetting.batteryOptimisation;
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -367,20 +340,11 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
                 child: Text(_error!),
               ),
             const SizedBox(height: 24),
-            if (batteryConfirmation) ...[
-              const Text('Background battery access is enabled.'),
-              const SizedBox(height: 12),
-              PrimaryAction(
-                label: 'Next',
-                onPressed: _busy ? null : _nextBattery,
-              ),
-            ] else ...[
-              PrimaryAction(label: 'Enable', onPressed: _busy ? null : _enable),
-              TextButton(
-                onPressed: _busy ? null : _skip,
-                child: const Text('Not now'),
-              ),
-            ],
+            PrimaryAction(label: 'Enable', onPressed: _busy ? null : _enable),
+            TextButton(
+              onPressed: _busy ? null : _skip,
+              child: const Text('Not now'),
+            ),
           ] else ...[
             const Icon(
               Icons.check_circle_outline,
@@ -436,7 +400,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
             PrimaryAction(label: 'Continue', onPressed: _busy ? null : _finish),
           ],
           const SizedBox(height: 20),
-          if (!batteryConfirmation && (step != null || _snapshot == null))
+          if (step != null || _snapshot == null)
             TextButton(
               onPressed: _busy || _loading
                   ? null

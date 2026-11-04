@@ -23,8 +23,8 @@ checks current prayer access: location permission/services, notifications, exact
 alarms, full-screen alarms, display over other apps, and background battery access.
 Background battery access checks whether Android restricts the app's background
 activity; it does not require exemption from Doze optimization. Already-allowed
-background activity skips its prompt. If enabled during setup, confirmation offers
-Next before continuing.
+background activity skips its prompt. If enabled during setup, the flow
+automatically advances after Android confirms access.
 Only missing access gets a prompt. Already granted access continues silently;
 failed or incomplete checks offer Retry. Enable rechecks access before requesting
 it, and returning from Android Settings refreshes the current step.

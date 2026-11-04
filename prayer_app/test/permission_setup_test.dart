@@ -274,39 +274,39 @@ void main() {
     },
   );
 
-  testWidgets('allowing background battery access replaces Not now with Next', (
-    tester,
-  ) async {
-    final service = PermissionFixture();
-    service.grants.addAll({for (final s in DeviceSetting.values) s: 'Allowed'});
-    service.grants[DeviceSetting.batteryOptimisation] = 'Not allowed';
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PermissionGate(
-          service: service,
-          child: const Scaffold(body: Text('Destination')),
+  testWidgets(
+    'allowing background battery access advances automatically on return',
+    (tester) async {
+      final service = PermissionFixture();
+      service.grants.addAll({
+        for (final s in DeviceSetting.values) s: 'Allowed',
+      });
+      service.grants[DeviceSetting.batteryOptimisation] = 'Not allowed';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PermissionGate(
+            service: service,
+            child: const Scaffold(body: Text('Destination')),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Background battery access'), findsOneWidget);
-    expect(find.text('Not now'), findsOneWidget);
-    await tester.ensureVisible(find.text('Enable'));
-    await tester.tap(find.text('Enable'));
-    await tester.pumpAndSettle();
-    expect(service.requested, [DeviceSetting.batteryOptimisation]);
-    expect(find.text('Next'), findsNothing);
-    service.grants[DeviceSetting.batteryOptimisation] = 'Allowed';
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(find.text('Next'), findsOneWidget);
-    expect(find.text('Not now'), findsNothing);
-    expect(find.text('Enable'), findsNothing);
-    expect(find.text('Destination'), findsNothing);
-    await tester.ensureVisible(find.text('Next'));
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Destination'), findsOneWidget);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Background battery access'), findsOneWidget);
+      expect(find.text('Not now'), findsOneWidget);
+      await tester.ensureVisible(find.text('Enable'));
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      expect(service.requested, [DeviceSetting.batteryOptimisation]);
+      expect(find.text('Next'), findsNothing);
+      service.grants[DeviceSetting.batteryOptimisation] = 'Allowed';
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Next'), findsNothing);
+      expect(find.text('Not now'), findsNothing);
+      expect(find.text('Enable'), findsNothing);
+      expect(find.text('Background battery access'), findsNothing);
+      expect(find.text('Destination'), findsOneWidget);
+    },
+  );
 }

@@ -4,4 +4,4 @@ Approved behavior: check essential prayer permissions on app launch and successf
 
 Extend the existing permission screens rather than introduce a second setup system. Separate prayer and blocker scopes. A gate silently continues when its scope is already granted. Android retains control of grants and existing blocker disclosures remain required. No dependencies or Git operations are needed.
 
-Battery follow-up (approved November 5): treat allowed background activity as enabled even when battery optimization is active. Skip the prompt if enabled at entry. If enabled while that step is displayed, replace the skip action with Next, rechecking on return and before continuation. Open app details so the user can manage App battery usage.
+Battery follow-up (approved November 5): treat allowed background activity as enabled even when battery optimization is active. Skip the prompt if enabled at entry. If enabled while that step is displayed, recheck on return and advance automatically, matching the other permission steps. Open app details so the user can manage App battery usage.

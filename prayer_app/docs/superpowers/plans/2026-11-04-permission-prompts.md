@@ -56,3 +56,9 @@ Execution: inline in the existing approved workspace/branch. The user's November
 - Read ActivityManager.isBackgroundRestricted on Android 28+ instead of the unrelated Doze exemption. Older Android versions do not expose that user restriction check.
 - Skip initially enabled battery access, retain a just-enabled step for explicit Next, and recheck before continuing.
 - Regression test observed failing before implementing the Next transition, then passed. Full suite: 262 passing; analysis: no issues. Focused independent battery review found no important issues. Android debug build passed and was installed on emulator-5554 without opening PrayerApp or granting permissions.
+
+## Automatic battery continuation (November 5)
+
+The user replaced the explicit Next requirement with automatic advancement, consistent with the other permission screens. Remove the battery-only confirmation state and button, retain current-status checks and denial behavior, and verify the updated regression test plus the permission/auth/blocker tests. Prior combined checkpoint is committed and pushed at 785a825; the user approved committing and pushing this battery follow-up separately before any blocker fix.
+
+Follow-up verification: all 40 permission/onboarding/auth/blocker tests passed; flutter analyze --no-pub reports no issues.
