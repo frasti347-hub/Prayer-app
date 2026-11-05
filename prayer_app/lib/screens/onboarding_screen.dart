@@ -59,9 +59,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             IllustrationSpace(
               asset: [
-                'Images/kaaba_palms-daytime.png',
-                'Images/kaaba_palms-evening.png',
-                'Images/kaaba_palms-night.png',
+                'Images/homepage-daytime.png',
+                'Images/homepage-evening.png',
+                'Images/homepage-night.png',
               ][widget.page],
             ),
             const SizedBox(height: 16),
