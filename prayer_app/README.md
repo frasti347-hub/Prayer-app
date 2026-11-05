@@ -33,6 +33,13 @@ The introduction is saved separately and does not replay. Not now / Set up later
 only defers permission setup for the current visit; old completion or skip flags
 cannot suppress the next launch check. Settings also provides manual access.
 
+The social app blocker blocks selected apps only while a prayer window is active
+and that prayer is unconfirmed. Fajr ends at sunrise, leaving apps available until
+Dhuhr even if Fajr was missed. Dhuhr, Asr, and Maghrib end at the next prayer's
+calculated start; Isha ends at the following day's Fajr. Alarm overrides and
+snoozes do not move these windows. Confirming the active prayer unlocks apps for
+the remainder of its window.
+
 The social app blocker requests Accessibility and Notification Access only when
 its master switch is enabled. Both are checked before prompting and again before
 activation. Cancelling or deferring setup leaves the blocker off. Existing grants

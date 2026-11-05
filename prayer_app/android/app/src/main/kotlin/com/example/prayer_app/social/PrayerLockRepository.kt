@@ -33,13 +33,16 @@ object PrayerLockRepository {
                 val yesterday = format.format(calendar.time)
                 calendar.add(Calendar.DATE, 2)
                 val tomorrow = format.format(calendar.time)
-                data class Row(val date: String, val prayer: String, val at: Long, val status: String?)
+                data class Row(val date: String, val prayer: String, val at: Long, val status: String?,
+                    val sunrise: Long?)
                 val rows = mutableListOf<Row>()
-                db.rawQuery("""SELECT s.date,s.prayer_name,s.effective_time,i.status FROM prayer_schedule s
+                // Alarm overrides change reminders, never the actual prayer window.
+                db.rawQuery("""SELECT s.date,s.prayer_name,s.calculated_time,i.status,s.sunrise_time FROM prayer_schedule s
                     LEFT JOIN prayer_instances i ON i.date=s.date AND i.prayer_name=s.prayer_name
-                    WHERE s.date BETWEEN ? AND ? ORDER BY s.effective_time""", arrayOf(yesterday, tomorrow)).use {
+                    WHERE s.date BETWEEN ? AND ? ORDER BY s.calculated_time""", arrayOf(yesterday, tomorrow)).use {
                     while (it.moveToNext()) rows.add(Row(it.getString(0), it.getString(1), it.getLong(2),
-                        if (it.isNull(3)) null else it.getString(3)))
+                        if (it.isNull(3)) null else it.getString(3),
+                        if (it.isNull(4)) null else it.getLong(4)))
                 }
                 val index = rows.indexOfLast { it.at <= now }
                 val current = rows.getOrNull(index) ?: return unknown()
@@ -54,7 +57,15 @@ object PrayerLockRepository {
                     Calendar.getInstance(timezone).apply { time = parsed; add(Calendar.DATE, 1) }.let { format.format(it.time) }
                 } else current.date
                 if (next.date != expectedDate) return unknown()
-                PrayerLockState(current.prayer, current.status !in listOf("confirmed", "completed"), next.at)
+                val end = if (current.prayer == "Fajr") {
+                    val sunrise = current.sunrise ?: return unknown()
+                    if (sunrise <= current.at || sunrise >= next.at) return unknown()
+                    sunrise
+                } else next.at
+                // Sunrise ends Fajr even when it was missed. Keep the next start
+                // scheduled so blocking resumes for an unconfirmed Dhuhr.
+                if (now >= end) return PrayerLockState(boundary = next.at)
+                PrayerLockState(current.prayer, current.status !in listOf("confirmed", "completed"), end)
             }
         } catch (_: Exception) {
             PrayerLockState(problem = "Prayer data is temporarily unavailable. Blocking is paused.")

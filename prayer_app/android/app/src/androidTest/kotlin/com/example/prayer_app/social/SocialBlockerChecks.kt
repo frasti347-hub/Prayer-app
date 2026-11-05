@@ -17,17 +17,18 @@ object SocialBlockerChecks {
         file.delete()
         val isha = 1793224800000L // 2026-10-28 22:00 UTC = Oct 29 03:00 Karachi.
         val fajr = isha + 3_600_000L
+        val sunrise = fajr + 3_600_000L
         fun db() = SQLiteDatabase.openOrCreateDatabase(file, null)
         try {
             check(!PrayerLockRepository.read(context, isha).blocked) { "Missing database must fail open" }
             db().use {
                 it.execSQL("CREATE TABLE prayer_calculation_settings(time_zone TEXT)")
                 it.execSQL("INSERT INTO prayer_calculation_settings VALUES('Asia/Karachi')")
-                it.execSQL("CREATE TABLE prayer_schedule(date TEXT, prayer_name TEXT, effective_time INTEGER)")
+                it.execSQL("CREATE TABLE prayer_schedule(date TEXT, prayer_name TEXT, effective_time INTEGER, calculated_time INTEGER, sunrise_time INTEGER)")
                 it.execSQL("CREATE TABLE prayer_instances(date TEXT, prayer_name TEXT, status TEXT)")
-                it.execSQL("INSERT INTO prayer_schedule VALUES('2026-10-28','Isha',?)", arrayOf(isha))
-                it.execSQL("INSERT INTO prayer_schedule VALUES('2026-10-29','Fajr',?)", arrayOf(fajr))
-                it.execSQL("INSERT INTO prayer_schedule VALUES('2026-10-29','Dhuhr',?)", arrayOf(fajr + 20_000_000))
+                it.execSQL("INSERT INTO prayer_schedule VALUES('2026-10-28','Isha',?,?,NULL)", arrayOf(isha, isha))
+                it.execSQL("INSERT INTO prayer_schedule VALUES('2026-10-29','Fajr',?,?,?)", arrayOf(fajr, fajr, sunrise))
+                it.execSQL("INSERT INTO prayer_schedule VALUES('2026-10-29','Dhuhr',?,?,NULL)", arrayOf(fajr + 20_000_000, fajr + 20_000_000))
                 it.execSQL("INSERT INTO prayer_instances VALUES('2026-10-28','Isha','pending')")
                 it.execSQL("INSERT INTO prayer_instances VALUES('2026-10-29','Fajr','pending')")
             }
@@ -42,6 +43,43 @@ object SocialBlockerChecks {
             }
             db().use { it.execSQL("UPDATE prayer_instances SET status='missed' WHERE prayer_name='Fajr'") }
             check(PrayerLockRepository.read(context, fajr).blocked) { "Missed must keep blocking" }
+            check(PrayerLockRepository.read(context, sunrise - 1).let { it.blocked && it.boundary == sunrise }) {
+                "Unconfirmed Fajr must block only until sunrise, with a sunrise wakeup"
+            }
+            check(PrayerLockRepository.read(context, sunrise).let {
+                !it.blocked && it.prayer == null && it.boundary == fajr + 20_000_000 && it.problem == null
+            }) { "Sunrise must end Fajr blocking and schedule the next prayer" }
+            check(!PrayerLockRepository.read(context, fajr + 19_999_999).blocked) { "Sunrise-to-Dhuhr gap must stay open" }
+            db().use {
+                it.execSQL("UPDATE prayer_schedule SET effective_time=calculated_time+7200000")
+            }
+            check(PrayerLockRepository.read(context, fajr).let { it.prayer == "Fajr" && it.blocked }) {
+                "A delayed alarm must not delay the prayer's start"
+            }
+            check(!PrayerLockRepository.read(context, sunrise).blocked) { "Alarm overrides must not extend Fajr" }
+            db().use { it.execSQL("UPDATE prayer_instances SET status='confirmed' WHERE prayer_name='Fajr'") }
+            check(!PrayerLockRepository.read(context, fajr).blocked) { "Confirmed Fajr must unlock during its window" }
+            db().use { it.execSQL("UPDATE prayer_schedule SET sunrise_time=NULL WHERE prayer_name='Fajr'") }
+            check(!PrayerLockRepository.read(context, fajr).blocked) { "Missing sunrise must fail open rather than extend Fajr" }
+            db().use {
+                it.execSQL("UPDATE prayer_schedule SET sunrise_time=? WHERE prayer_name='Fajr'", arrayOf(sunrise))
+                for ((offset, name) in listOf("Asr", "Maghrib", "Isha", "Fajr").withIndex()) {
+                    val at = fajr + 24_000_000L + offset * 3_600_000L
+                    val date = if (offset == 3) "2026-10-30" else "2026-10-29"
+                    it.execSQL("INSERT INTO prayer_schedule VALUES(?,?,?,?,NULL)", arrayOf<Any>(date, name, at + 7_200_000, at))
+                    it.execSQL("INSERT INTO prayer_instances VALUES(?,?,'pending')", arrayOf(date, name))
+                }
+                it.execSQL("INSERT INTO prayer_instances VALUES('2026-10-29','Dhuhr','pending')")
+            }
+            for ((offset, name) in listOf("Dhuhr", "Asr", "Maghrib", "Isha").withIndex()) {
+                val at = if (offset == 0) fajr + 20_000_000L else fajr + 24_000_000L + (offset - 1) * 3_600_000L
+                val end = fajr + 24_000_000L + offset * 3_600_000L
+                check(PrayerLockRepository.read(context, at).let { it.prayer == name && it.blocked && it.boundary == end }) {
+                    "$name must block from its calculated start until the next prayer"
+                }
+                db().use { it.execSQL("UPDATE prayer_instances SET status='confirmed' WHERE prayer_name=?", arrayOf(name)) }
+                check(!PrayerLockRepository.read(context, end - 1).blocked) { "Confirmed $name must unlock until its window ends" }
+            }
             db().use { it.execSQL("DELETE FROM prayer_schedule WHERE prayer_name='Dhuhr'") }
             check(!PrayerLockRepository.read(context, fajr).blocked) { "Last stale row must fail open without a next boundary" }
             db().use { it.execSQL("UPDATE prayer_calculation_settings SET time_zone='Invalid/Zone'") }
@@ -58,7 +96,7 @@ object SocialBlockerChecks {
             check(!SocialBlockerConfig.read(context).blocks("com.instagram.android", pending))
             check("com.instagram.android" in SocialBlockerConfig.read(context).selected)
             check(runCatching { SocialBlockerConfig.setApp(context, "unrelated.app", true) }.isFailure)
-            return 12
+            return 27
         } finally {
             file.delete()
             context.getSharedPreferences("prayer_social_blocker", Context.MODE_PRIVATE).edit().clear().commit()
