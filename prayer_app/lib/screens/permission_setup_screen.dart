@@ -304,12 +304,6 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
                 : 'Set up PrayerApp',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
-          const SizedBox(height: 16),
-          Text(
-            widget.scope == PermissionScope.blocker
-                ? 'Enable the access needed to block selected social apps and pause their audio.'
-                : 'Enable the access needed for reliable prayer reminders. We will guide you through missing permissions one at a time.',
-          ),
           const SizedBox(height: 32),
           if (_loading)
             const Center(child: CircularProgressIndicator())
