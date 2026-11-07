@@ -58,7 +58,7 @@ object SocialBlockerRuntime {
         }
     }
 
-    fun reconcile(context: Context, retry: Boolean = true) {
+    fun reconcile(context: Context) {
         val application = context.applicationContext
         main.post {
             // The services own monitoring; a bridge/config/commit call never starts a service illegally.
@@ -75,8 +75,10 @@ object SocialBlockerRuntime {
                 main.post {
                     if (revision != generation) return@post
                     publish(application, SocialState(config, prayer, accessibility))
-                    if (prayer.problem != null && retry) {
-                        boundary = Runnable { reconcile(application, false) }.also { main.postDelayed(it, 1000) }
+                    if (prayer.problem != null) {
+                        // A busy database can outlast one retry. Recover while monitoring is active,
+                        // keeping the existing fail-open policy for unavailable/stale schedules.
+                        boundary = Runnable { reconcile(application) }.also { main.postDelayed(it, 5000) }
                     }
                 }
             }

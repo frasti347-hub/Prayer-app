@@ -21,7 +21,8 @@ object SocialBlockerConfig {
     }
     fun setEnabled(context: Context, enabled: Boolean) {
         val editor = prefs(context).edit().putBoolean("enabled", enabled)
-        if (enabled) apps.keys.forEach { editor.putBoolean(it, true) }
+        // Select defaults only on first use; an off/on cycle must retain the user's choices.
+        if (enabled && !prefs(context).contains("enabled")) apps.keys.forEach { editor.putBoolean(it, true) }
         check(editor.commit())
         SocialBlockerRuntime.reconcile(context)
     }

@@ -27,22 +27,42 @@ class PrayerAccessibilityService : AccessibilityService() {
             val info = serviceInfo
             val events = if (state.config.active) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0
             if (info.eventTypes != events) { info.eventTypes = events; serviceInfo = info }
-            val unlocked = getSystemService(PowerManager::class.java).isInteractive &&
-                !getSystemService(KeyguardManager::class.java).isKeyguardLocked
-            if (unlocked && state.blocks(foreground)) show() else hide()
+            render(state)
         }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val packageName = event.packageName?.toString() ?: return
-        // Adding our own accessibility overlay emits a window event. Do not mistake it for the app Activity.
-        if (overlay != null && packageName == this.packageName &&
-            event.className?.toString()?.startsWith("android.widget.") == true) return
+        val activity = ForegroundActivity.isActivity(this, packageName, event.className?.toString(),
+            event.contentChangeTypes)
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.util.Log.d("PrayerFocus", "Window $packageName/${event.className} activity=$activity")
+        }
+        // Panes, dialogs, IMEs and our own overlay also send window-state events.
+        // Only an Activity transition can replace the underlying foreground app.
+        if (!activity) return
+        if (foreground == packageName) {
+            // Unlock can send the same Activity after USER_PRESENT, once keyguard
+            // actually clears. Reapply the cached decision without another DB read.
+            SocialBlockerRuntime.latest?.let(::render)
+            return
+        }
+        val selected = SocialBlockerConfig.read(this).selected
+        // Credential/permission chooser Activities can belong to a different package
+        // while the selected social app remains visible underneath them.
+        if (packageName != this.packageName && foreground in selected && ForegroundActivity.isTransient(this, packageName,
+                event.className.toString())) return
         foreground = packageName
         // Clear immediately on leaving a target, before any database work.
-        if (packageName !in SocialBlockerConfig.read(this).selected) hide()
+        if (packageName !in selected) hide()
         SocialBlockerRuntime.reconcile(this)
+    }
+
+    private fun render(state: SocialState) {
+        val unlocked = getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (unlocked && state.blocks(foreground)) show() else hide()
     }
 
     private fun show() {
@@ -88,7 +108,8 @@ class PrayerAccessibilityService : AccessibilityService() {
         overlay = null
     }
 
-    override fun onInterrupt() { foreground = null; hide() }
+    // This interrupts spoken/haptic feedback, not the user's blocking session.
+    override fun onInterrupt() = Unit
     override fun onUnbind(intent: Intent?): Boolean { teardown(); return super.onUnbind(intent) }
     override fun onDestroy() { teardown(); super.onDestroy() }
     private fun teardown() {

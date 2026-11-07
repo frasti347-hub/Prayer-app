@@ -20,6 +20,48 @@ object SocialBlockerChecks {
         val sunrise = fajr + 3_600_000L
         fun db() = SQLiteDatabase.openOrCreateDatabase(file, null)
         try {
+            check(!ForegroundActivity.isTransient(base, base.packageName,
+                "com.example.prayer_app.MainActivity")) { "PrayerApp must not be mistaken for a temporary dialog" }
+            val chooser = "com.google.android.gms.identitycredentials.ui.CredentialChooserActivity"
+            if (runCatching { base.packageManager.getActivityInfo(
+                    android.content.ComponentName("com.google.android.gms", chooser), 0) }.isSuccess) {
+                check(ForegroundActivity.isTransient(base, "com.google.android.gms", chooser)) {
+                    "Reddit's delegated credential chooser must retain the blocked underlying app"
+                }
+            }
+            val home = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME)
+                .resolveActivity(base.packageManager)
+            check(home != null && ForegroundActivity.isActivity(base, home.packageName, home.className, 0)) {
+                "Home must be resolvable so the overlay clears when leaving a blocked app"
+            }
+            check(!ForegroundActivity.isTransient(base, home.packageName, home.className)) {
+                "Home must always exit blocking, even when the launcher uses a translucent theme"
+            }
+            val service = PrayerAccessibilityService()
+            val foreground = PrayerAccessibilityService::class.java.getDeclaredField("foreground").apply { isAccessible = true }
+            foreground.set(service, "com.instagram.android")
+            service.onInterrupt()
+            check(foreground.get(service) == "com.instagram.android") {
+                "Interrupting accessibility feedback must not forget the blocked foreground app"
+            }
+            check(ForegroundActivity.isActivity(base, base.packageName,
+                "com.example.prayer_app.MainActivity", 0)) { "PrayerApp must remain reachable to confirm prayer" }
+            for (className in listOf("android.widget.LinearLayout", "android.view.ViewGroup",
+                "android.app.Dialog", "missing.custom.Popup")) {
+                check(!ForegroundActivity.isActivity(base, base.packageName, className, 0)) {
+                    "An overlay or dialog must not be treated as leaving a social app: $className"
+                }
+            }
+            check(!ForegroundActivity.isActivity(base, base.packageName,
+                "com.example.prayer_app.MainActivity", 32)) { "Pane events are not app switches" }
+            for (pkg in listOf("com.instagram.android", "com.reddit.frontpage")) {
+                base.packageManager.getLaunchIntentForPackage(pkg)?.component?.let {
+                    check(ForegroundActivity.isActivity(base, pkg, it.className, 0)) {
+                        "Installed target must be detectable: $pkg"
+                    }
+                }
+            }
             check(!PrayerLockRepository.read(context, isha).blocked) { "Missing database must fail open" }
             db().use {
                 it.execSQL("CREATE TABLE prayer_calculation_settings(time_zone TEXT)")
@@ -95,8 +137,16 @@ object SocialBlockerChecks {
             SocialBlockerConfig.setEnabled(context, false)
             check(!SocialBlockerConfig.read(context).blocks("com.instagram.android", pending))
             check("com.instagram.android" in SocialBlockerConfig.read(context).selected)
+            SocialBlockerConfig.setEnabled(context, true)
+            check("com.twitter.android" !in SocialBlockerConfig.read(context).selected) {
+                "Re-enabling must preserve deselected apps"
+            }
+            for (pkg in SocialBlockerConfig.apps.keys) SocialBlockerConfig.setApp(context, pkg, false)
+            SocialBlockerConfig.setEnabled(context, false)
+            SocialBlockerConfig.setEnabled(context, true)
+            check(SocialBlockerConfig.read(context).selected.isEmpty()) { "An empty selection must stay empty" }
             check(runCatching { SocialBlockerConfig.setApp(context, "unrelated.app", true) }.isFailure)
-            return 27
+            return 39
         } finally {
             file.delete()
             context.getSharedPreferences("prayer_social_blocker", Context.MODE_PRIVATE).edit().clear().commit()

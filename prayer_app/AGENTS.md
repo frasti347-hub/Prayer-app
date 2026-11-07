@@ -30,3 +30,5 @@ flutter run -d <detected-emulator-id> --dart-define-from-file=.env
 ```
 
 Do not use plain `flutter run` for this project because it omits the `.env` configuration and leaves account services unavailable. Check `flutter emulators` for the available emulator ID rather than assuming the default ID in `run-android.ps1` is current.
+
+Unless the user explicitly asks to only open the emulator, prepare PrayerApp as a fresh install before launching it: clear data for `com.example.prayer_app`, revoke its runtime permissions, reset its special app access (including Accessibility, Notification Access, and draw-over-other-apps), and leave the account signed out and app settings at their defaults. Reset only PrayerApp. Keep Instagram and Reddit installed with their data, accounts, and settings intact. Do not wipe the emulator or reset other apps.
