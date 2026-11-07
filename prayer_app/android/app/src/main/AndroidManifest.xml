@@ -104,6 +104,8 @@
         <package android:name="com.instagram.android" />
         <package android:name="com.twitter.android" />
         <package android:name="com.reddit.frontpage" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.zhiliaoapp.musically" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

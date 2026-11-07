@@ -11,7 +11,8 @@ data class SocialConfig(val enabled: Boolean, val selected: Set<String>) {
 
 object SocialBlockerConfig {
     val apps = linkedMapOf("com.instagram.android" to "Instagram", "com.twitter.android" to "X",
-        "com.reddit.frontpage" to "Reddit")
+        "com.reddit.frontpage" to "Reddit", "com.facebook.katana" to "Facebook",
+        "com.zhiliaoapp.musically" to "TikTok")
     private fun prefs(context: Context) = context.getSharedPreferences("prayer_social_blocker", Context.MODE_PRIVATE)
     fun read(context: Context): SocialConfig {
         val preferences = prefs(context)

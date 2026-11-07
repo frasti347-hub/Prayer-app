@@ -80,6 +80,54 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets(
+    'Facebook and TikTok are selectable without changing other apps',
+    (tester) async {
+      (status['apps'] as List).addAll(<Map<String, Object>>[
+        {
+          'package': 'com.facebook.katana',
+          'name': 'Facebook',
+          'enabled': false,
+          'installed': false,
+        },
+        {
+          'package': 'com.zhiliaoapp.musically',
+          'name': 'TikTok',
+          'enabled': false,
+          'installed': true,
+        },
+      ]);
+      await open(tester);
+      for (final package in [
+        'com.facebook.katana',
+        'com.zhiliaoapp.musically',
+      ]) {
+        final tile = find.byKey(Key('social-app-$package'));
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      }
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('social-app-com.instagram.android')),
+            )
+            .value,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const Key('social-app-com.twitter.android')),
+            )
+            .value,
+        isFalse,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
   testWidgets('detail contains only app toggles and edits apps independently', (
     tester,
   ) async {

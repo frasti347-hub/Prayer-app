@@ -174,6 +174,15 @@ object SocialBlockerChecks {
             SocialBlockerConfig.setEnabled(context, true)
             check(SocialBlockerConfig.read(context).selected.isEmpty()) { "An empty selection must stay empty" }
             check(runCatching { SocialBlockerConfig.setApp(context, "unrelated.app", true) }.isFailure)
+            for (pkg in listOf("com.facebook.katana", "com.zhiliaoapp.musically")) {
+                SocialBlockerConfig.setApp(context, pkg, true)
+                check(SocialBlockerConfig.read(context).blocks(pkg, pending)) { "$pkg must block when selected" }
+                check(!SocialBlockerConfig.read(context).blocks(pkg, PrayerLockState("Fajr", false))) {
+                    "$pkg must unlock after prayer confirmation"
+                }
+                SocialBlockerConfig.setApp(context, pkg, false)
+                check(!SocialBlockerConfig.read(context).blocks(pkg, pending)) { "$pkg must respect deselection" }
+            }
             return 39
         } finally {
             file.delete()
