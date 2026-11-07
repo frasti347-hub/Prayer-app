@@ -20,3 +20,13 @@ These instructions apply to the entire PrayerApp project and all of its subdirec
 
 - Read and follow this file before making project changes.
 - Preserve unrelated existing work and do not use destructive Git commands unless the user explicitly requests them.
+
+## Android emulator launch
+
+Whenever the user asks to open or start the emulator, start an available Android emulator, wait until Flutter detects it, then launch PrayerApp with its Supabase configuration loaded from `.env`. Use:
+
+```powershell
+flutter run -d <detected-emulator-id> --dart-define-from-file=.env
+```
+
+Do not use plain `flutter run` for this project because it omits the `.env` configuration and leaves account services unavailable. Check `flutter emulators` for the available emulator ID rather than assuming the default ID in `run-android.ps1` is current.
