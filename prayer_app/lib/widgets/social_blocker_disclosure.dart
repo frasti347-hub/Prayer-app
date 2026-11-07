@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 const accessibilityDisclosure =
     'PrayerApp uses Accessibility access to detect which app is in the foreground '
     'and cover selected social apps while the current prayer is unconfirmed. '
-    'It receives app and window changes without reading screen content, text, or screenshots. '
+    'Android grants window-content access so PrayerApp can check which application window has focus, including when switching recent apps. '
+    'PrayerApp uses window and package identifiers only; it does not inspect screen text, controls, or screenshots. '
     'App activity and prayer checks stay on your phone and are not uploaded. '
     'Turn off the blocker in PrayerApp or revoke access in Android Settings at any time.';
 

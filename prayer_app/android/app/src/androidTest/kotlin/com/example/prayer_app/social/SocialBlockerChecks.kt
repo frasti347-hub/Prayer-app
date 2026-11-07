@@ -20,6 +20,34 @@ object SocialBlockerChecks {
         val sunrise = fajr + 3_600_000L
         fun db() = SQLiteDatabase.openOrCreateDatabase(file, null)
         try {
+            check(ForegroundActivity.isActivity(base, "${base.packageName}.test", "android.app.Activity", 0)) {
+                "A registered framework Activity must work for future apps too"
+            }
+            val futurePackage = "org.example.future.social"
+            val futureConfig = SocialConfig(true, setOf(futurePackage))
+            val futureState = SocialState(futureConfig, PrayerLockState("Asr", true), true)
+            check(futureState.blocks(futurePackage)) { "Blocking must support any configured package" }
+            check(!futureState.blocks("org.example.unselected.social")) { "Unselected future apps must stay open" }
+            check(!futureState.copy(prayer = PrayerLockState("Asr", false)).blocks(futurePackage)) {
+                "Prayer confirmation must unlock future apps too"
+            }
+            check(FocusedAppWindow.packageName(listOf(
+                AppWindow(1, "org.example.launcher", false), AppWindow(2, futurePackage, true))) == futurePackage) {
+                "Recents focus selection must not depend on known social app names"
+            }
+            check(FocusedAppWindow.packageName(listOf(
+                AppWindow(7, "com.google.android.apps.nexuslauncher", false),
+                AppWindow(9, "com.instagram.android", true))) == "com.instagram.android") {
+                "A late Recents event must not replace the actually focused social app"
+            }
+            check(FocusedAppWindow.packageName(listOf(
+                AppWindow(9, "com.instagram.android", false),
+                AppWindow(7, "com.google.android.apps.nexuslauncher", true))) == "com.google.android.apps.nexuslauncher") {
+                "Home must clear blocking when its window really has focus"
+            }
+            check(FocusedAppWindow.packageName(listOf(AppWindow(9, "com.instagram.android", false))) == null) {
+                "Background windows must not be mistaken for a foreground app"
+            }
             check(!ForegroundActivity.isTransient(base, base.packageName,
                 "com.example.prayer_app.MainActivity")) { "PrayerApp must not be mistaken for a temporary dialog" }
             val chooser = "com.google.android.gms.identitycredentials.ui.CredentialChooserActivity"

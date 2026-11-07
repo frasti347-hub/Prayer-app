@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import com.example.prayer_app.R
 
@@ -19,41 +20,111 @@ class PrayerAccessibilityService : AccessibilityService() {
     companion object { @Volatile var connected = false; private set }
     private var foreground: String? = null
     private var overlay: View? = null
+    private val packages = mutableMapOf<Int, String>()
+    private val activities = android.util.LruCache<Int, String>(64)
+    private val dialogOwners = android.util.LruCache<Int, String>(64)
+    private val refreshWindow = Runnable { refreshForeground() }
+    private var unresolvedRetries = 0
+    private val retryDelays = longArrayOf(100, 250, 500, 1000)
+    private var recentSelected: Pair<String, Long>? = null
+    private var activityFallback: AppWindow? = null
+    private fun isHome(pkg: String) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        .resolveActivity(packageManager)?.packageName == pkg
     private val manager get() = getSystemService(WindowManager::class.java)
 
     override fun onServiceConnected() {
         connected = true
         SocialBlockerRuntime.observe(this, this) { state ->
             val info = serviceInfo
-            val events = if (state.config.active) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED else 0
+            val events = if (state.config.active) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED else 0
             if (info.eventTypes != events) { info.eventTypes = events; serviceInfo = info }
             render(state)
+            if (state.config.active) scheduleWindowRefresh()
         }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val packageName = event.packageName?.toString() ?: return
-        val activity = ForegroundActivity.isActivity(this, packageName, event.className?.toString(),
-            event.contentChangeTypes)
-        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            android.util.Log.d("PrayerFocus", "Window $packageName/${event.className} activity=$activity")
+        if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            event.packageName?.toString()?.let { pkg ->
+                packages[event.windowId] = pkg
+                if (ForegroundActivity.isActivity(this, pkg, event.className?.toString(), event.contentChangeTypes)) {
+                    activities.put(event.windowId, event.className.toString())
+                    if (!isHome(pkg)) activityFallback = AppWindow(event.windowId, pkg, true)
+                    if (pkg in SocialBlockerConfig.read(this).selected)
+                        recentSelected = pkg to android.os.SystemClock.uptimeMillis()
+                }
+            }
         }
-        // Panes, dialogs, IMEs and our own overlay also send window-state events.
-        // Only an Activity transition can replace the underlying foreground app.
-        if (!activity) return
+        scheduleWindowRefresh()
+    }
+
+    private fun scheduleWindowRefresh() {
+        unresolvedRetries = 0
+        SocialBlockerRuntime.main.removeCallbacks(refreshWindow)
+        SocialBlockerRuntime.main.postDelayed(refreshWindow, 50)
+    }
+
+    private fun refreshForeground() {
+        val visible = windows
+        val ids = visible.map { it.id }.toSet()
+        packages.keys.retainAll(ids)
+        val apps = visible.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.map { window ->
+            // Use event metadata when available. On service reconnect/Recents resume,
+            // inspect only the root's package identifier, never its text or descendants.
+            val pkg = packages[window.id] ?: run {
+                val root = if (Build.VERSION.SDK_INT >= 33) window.getRoot(0) else window.root
+                try {
+                    root?.packageName?.toString()?.also { packages[window.id] = it }
+                } finally { root?.recycle() }
+            }
+            AppWindow(window.id, pkg, window.isFocused)
+        }.toMutableList()
+        // Some apps exclude their window from Accessibility metadata. Use their
+        // validated Activity event only in that case. A late launcher event cannot
+        // replace it: Home must actually appear as the focused application window.
+        if (apps.isEmpty()) activityFallback?.let(apps::add)
+        var packageName = FocusedAppWindow.packageName(apps)
+        if (packageName == null) {
+            // A newly restored window can exist before its root is available.
+            if (apps.any { it.focused } && unresolvedRetries < retryDelays.size) {
+                SocialBlockerRuntime.main.removeCallbacks(refreshWindow)
+                SocialBlockerRuntime.main.postDelayed(refreshWindow, retryDelays[unresolvedRetries++])
+            }
+            return
+        }
+        val focusedId = apps.first { it.focused }.id
+        if (isHome(packageName)) activityFallback = null
+        val selected = SocialBlockerConfig.read(this).selected
+        val activity = activities.get(focusedId)
+        if (foreground in selected && packageName != foreground && packageName !in selected) {
+            // Remember provenance before a delegate's Activity event arrives. Its
+            // underlying app may not be exposed as an interactive window at all.
+            dialogOwners.put(focusedId, foreground!!)
+        }
+        if (dialogOwners.get(focusedId) == null && packageName !in selected) {
+            // A social Activity may hand focus to its chooser inside the 50ms
+            // coalescing interval, before it ever becomes our tracked foreground.
+            recentSelected?.takeIf { android.os.SystemClock.uptimeMillis() - it.second < 1500 }
+                ?.first?.let { dialogOwners.put(focusedId, it) }
+        }
+        if (packageName != this.packageName && activity != null &&
+            ForegroundActivity.isTransient(this, packageName, activity)) {
+            // Recents may restore a credential chooser above a selected task.
+            // Recover its underlying app even if the previous foreground was Home.
+            packageName = dialogOwners.get(focusedId)?.takeIf { it in selected }
+                ?: foreground?.takeIf { it in selected } ?: packageName
+        }
         if (foreground == packageName) {
             // Unlock can send the same Activity after USER_PRESENT, once keyguard
             // actually clears. Reapply the cached decision without another DB read.
             SocialBlockerRuntime.latest?.let(::render)
             return
         }
-        val selected = SocialBlockerConfig.read(this).selected
-        // Credential/permission chooser Activities can belong to a different package
-        // while the selected social app remains visible underneath them.
-        if (packageName != this.packageName && foreground in selected && ForegroundActivity.isTransient(this, packageName,
-                event.className.toString())) return
         foreground = packageName
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            android.util.Log.d("PrayerFocus", "Focused app=$packageName window=$focusedId")
         // Clear immediately on leaving a target, before any database work.
         if (packageName !in selected) hide()
         SocialBlockerRuntime.reconcile(this)
@@ -113,6 +184,10 @@ class PrayerAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean { teardown(); return super.onUnbind(intent) }
     override fun onDestroy() { teardown(); super.onDestroy() }
     private fun teardown() {
+        SocialBlockerRuntime.main.removeCallbacks(refreshWindow)
+        packages.clear(); activities.evictAll(); dialogOwners.evictAll()
+        recentSelected = null
+        activityFallback = null
         connected = false; foreground = null; hide()
         SocialBlockerRuntime.remove(this)
         SocialBlockerRuntime.reconcile(this)

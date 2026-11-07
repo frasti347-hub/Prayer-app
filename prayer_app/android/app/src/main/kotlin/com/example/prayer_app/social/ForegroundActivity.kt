@@ -24,7 +24,9 @@ object ForegroundActivity {
     }
 
     fun isActivity(context: Context, packageName: String, className: String?, changes: Int): Boolean {
-        if (className == null || changes != 0 || className.startsWith("android.")) return false
+        // Registered framework Activities are valid too; views/dialogs are rejected
+        // by component lookup rather than by a class-name prefix.
+        if (className == null || changes != 0) return false
         return try {
             context.packageManager.getActivityInfo(ComponentName(packageName, className), 0)
             true
