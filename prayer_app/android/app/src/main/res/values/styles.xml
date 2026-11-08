@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Keep the native ringing-alarm picker aligned with PrayerTheme.dark. -->
+    <style name="PrayerDelayDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#E6BF79</item>
+        <item name="android:textColorPrimary">#F6F3EC</item>
+        <item name="android:textColorSecondary">#B2BECD</item>
+        <item name="android:colorControlNormal">#E6BF79</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowMinWidthMajor">88%</item>
+        <item name="android:windowMinWidthMinor">88%</item>
+    </style>
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <!-- Show a splash screen on the activity. Automatically removed when

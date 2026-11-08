@@ -17,6 +17,8 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.widget.Toast
 import android.view.Gravity
+import android.view.ContextThemeWrapper
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -25,6 +27,7 @@ import android.widget.TextView
 import android.widget.TextClock
 import android.widget.NumberPicker
 import org.json.JSONObject
+import com.example.prayer_app.R
 
 class PrayerAlarmActivity : Activity() {
     private var id = 0L
@@ -119,7 +122,20 @@ class PrayerAlarmActivity : Activity() {
     private fun chooseReminder(row: JSONObject) {
         if (reminderDialog?.isShowing == true) return
         val expectedId = id
-        val picker = NumberPicker(this).apply {
+        val dialogContext = ContextThemeWrapper(this, R.style.PrayerDelayDialog)
+        val surface = Color.rgb(26, 37, 52)
+        val raised = Color.rgb(34, 49, 66)
+        val secondary = Color.rgb(178, 190, 205)
+        val border = Color.rgb(52, 67, 84)
+        fun panel(color: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            stroke?.let { setStroke(dp(1), it) }
+        }
+        fun label(text: String, size: Float, color: Int) = TextView(dialogContext).apply {
+            this.text = text; textSize = size; setTextColor(color)
+        }
+        val picker = NumberPicker(dialogContext).apply {
             minValue = 0
             maxValue = 120
             displayedValues = Array(121) { minutes ->
@@ -129,18 +145,40 @@ class PrayerAlarmActivity : Activity() {
             wrapSelectorWheel = false
             descendantFocusability = NumberPicker.FOCUS_BLOCK_DESCENDANTS
             contentDescription = "Delay minutes"
+            if (Build.VERSION.SDK_INT >= 29) {
+                textColor = this@PrayerAlarmActivity.textColor
+                textSize = 24 * resources.displayMetrics.scaledDensity
+                selectionDividerHeight = dp(1)
+            }
         }
-        val error = TextView(this).apply { setTextColor(Color.rgb(245, 156, 156)); textSize = 16f }
+        val error = label("", 14f, Color.rgb(240, 164, 155)).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
         reminderError = error
-        val content = LinearLayout(this).apply {
+        val content = LinearLayout(dialogContext).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), dp(8))
-            addView(picker, LinearLayout.LayoutParams(-1, dp(180)))
-            addView(error)
+            setPadding(dp(24), dp(24), dp(24), dp(8))
+            addView(label("Delay alarm", 21f, textColor).apply {
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+            })
+            addView(label("Choose how many minutes to wait before your next reminder.", 14f, secondary),
+                LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(20) })
+            addView(LinearLayout(dialogContext).apply {
+                orientation = LinearLayout.VERTICAL
+                background = panel(raised, 20, border)
+                setPadding(dp(16), dp(16), dp(16), dp(12))
+                addView(label("MINUTES", 12f, gold).apply {
+                    gravity = Gravity.CENTER; letterSpacing = .12f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                })
+                addView(picker, LinearLayout.LayoutParams(-1, dp(180)))
+                addView(label("Scroll to choose · 1–120 min", 12f, secondary).apply { gravity = Gravity.CENTER })
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(error, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
-        val dialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("How many minutes to delay?")
-            .setView(ScrollView(this).apply { addView(content) })
+        val dialog = AlertDialog.Builder(dialogContext)
+            .setView(ScrollView(dialogContext).apply { addView(content) })
             .setPositiveButton("Delay alarm", null)
             .setNegativeButton("Back", null)
             .setCancelable(false)
@@ -151,6 +189,24 @@ class PrayerAlarmActivity : Activity() {
             if (reminderDialog === dialog) { reminderDialog = null; reminderError = null }
         }
         dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(panel(surface, 24, border))
+            for (which in listOf(DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE)) {
+                dialog.getButton(which).apply {
+                    val filled = which == DialogInterface.BUTTON_POSITIVE
+                    isAllCaps = false; textSize = 15f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(if (filled) backgroundColor else textColor)
+                    backgroundTintList = null
+                    background = panel(if (filled) gold else surface, 16, if (filled) gold else border)
+                    minHeight = dp(56)
+                    setPadding(dp(20), dp(12), dp(20), dp(12))
+                    (layoutParams as? LinearLayout.LayoutParams)?.let {
+                        it.marginStart = dp(6); it.marginEnd = dp(6)
+                        it.topMargin = dp(8); it.bottomMargin = dp(16)
+                        layoutParams = it
+                    }
+                }
+            }
             dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener {
                 // Return to the ringing screen without responding or stopping playback.
                 if (!responding) dialog.dismiss()
