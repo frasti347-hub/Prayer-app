@@ -42,6 +42,19 @@ class PausedInstanceReadDatabase extends DatabaseHelper {
   }
 }
 
+class CountingReadDatabase extends DatabaseHelper {
+  CountingReadDatabase()
+    : super(factory: databaseFactoryFfi, path: inMemoryDatabasePath);
+
+  var scheduleReads = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> getPrayerSchedule(String date) {
+    scheduleReads++;
+    return super.getPrayerSchedule(date);
+  }
+}
+
 void main() {
   sqfliteFfiInit();
   late DatabaseHelper database;
@@ -704,4 +717,78 @@ void main() {
       expect(artworkForTime(now: DateTime(2026, 10, 8, 22)), HomeArtwork.night);
     },
   );
+
+  test('alarm preferences apply to the rows already read', () async {
+    final counting = CountingReadDatabase();
+    database = counting;
+    await seed();
+    controller.dispose();
+    controller = HomeController(
+      database: counting,
+      clock: () => now,
+      loadAlarmPreferences: () async => [
+        const PrayerAlarmConfig(prayer: PrayerName.fajr, offset: 4),
+      ],
+    );
+    now = DateTime(2026, 10, 8, 4);
+    await controller.refresh();
+    expect(counting.scheduleReads, 3, reason: 'today, tomorrow, yesterday');
+    expect(
+      controller.today.first.configuredAlarmTime,
+      DateTime(2026, 10, 8, 5, 4),
+    );
+  });
+
+  test(
+    'alarm preferences arriving after midnight apply to the new day',
+    () async {
+      await seed();
+      controller.dispose();
+      final preferences = Completer<List<PrayerAlarmConfig>>();
+      final visible = Completer<void>();
+      now = DateTime(2026, 10, 8, 23, 59);
+      controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: () => preferences.future,
+      );
+      controller.addListener(() {
+        if (controller.today.first.effectiveTime != null &&
+            !visible.isCompleted) {
+          visible.complete();
+        }
+      });
+      final refresh = controller.refresh();
+      await visible.future;
+      now = DateTime(2026, 10, 9, 0, 1);
+      preferences.complete([
+        const PrayerAlarmConfig(prayer: PrayerName.fajr, offset: 4),
+      ]);
+      await refresh;
+      expect(controller.today.first.effectiveTime, DateTime(2026, 10, 9, 5));
+      expect(
+        controller.today.first.configuredAlarmTime,
+        DateTime(2026, 10, 9, 5, 4),
+      );
+    },
+  );
+
+  test('daylight is recalculated only when the location day changes', () async {
+    await database.saveCalculationSettings(
+      PrayerCalculationSettings(
+        latitude: 24.8607,
+        longitude: 67.0011,
+        timeZone: 'Asia/Karachi',
+      ),
+    );
+    now = DateTime.utc(2026, 10, 8, 12);
+    await controller.refresh();
+    final first = controller.daylight;
+    expect(first, isNotNull);
+    await controller.refresh();
+    expect(identical(controller.daylight, first), isTrue);
+    now = DateTime.utc(2026, 10, 9, 12);
+    await controller.refresh();
+    expect(controller.daylight!.sunrise.day, 9);
+  });
 }

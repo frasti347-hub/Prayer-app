@@ -57,6 +57,19 @@ class PrayerCalculationSettings {
 
   DateTime atLocation(DateTime instant) =>
       tz.TZDateTime.from(instant, PrayerTimeZones.location(timeZone));
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrayerCalculationSettings &&
+      other.latitude == latitude &&
+      other.longitude == longitude &&
+      other.timeZone == timeZone &&
+      other.method == method &&
+      other.madhab == madhab;
+
+  @override
+  int get hashCode =>
+      Object.hash(latitude, longitude, timeZone, method, madhab);
 }
 
 abstract final class PrayerTimeZones {

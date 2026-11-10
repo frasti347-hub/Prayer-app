@@ -99,14 +99,7 @@ class PrayerScheduleService {
       for (var offset = 0; offset < (daysAhead ?? scheduleDays); offset++)
         DateTime.utc(local.year, local.month, local.day + offset),
     ];
-    final saved = await database.getCalculationSettings();
-    final unchanged =
-        saved != null &&
-        saved.latitude == settings.latitude &&
-        saved.longitude == settings.longitude &&
-        saved.timeZone == settings.timeZone &&
-        saved.method == settings.method &&
-        saved.madhab == settings.madhab;
+    final unchanged = await database.getCalculationSettings() == settings;
     final complete = unchanged && !forceRecalculation
         ? await database.completeScheduleDates(
             dates.map(historyDateKey).toList(),

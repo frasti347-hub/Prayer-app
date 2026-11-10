@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/database_helper.dart';
 import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../data/prayer_values.dart';
@@ -62,9 +61,11 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     _loading = true;
     try {
       if (widget.load == null && PrayerAlarmService.supported) {
-        await PrayerScheduleService.instance.refresh(DateTime.now());
-        await PrayerAlarmService.instance.reconcile();
-        _location = await DatabaseHelper.instance.getCalculationSettings();
+        // Building schedules reconciles alarms through onSchedulesChanged.
+        _location = await PrayerScheduleService.instance.refresh(
+          DateTime.now(),
+        );
+        if (_location == null) await PrayerAlarmService.instance.reconcile();
       }
       final overview =
           await (widget.load?.call() ?? PrayerAlarmService.instance.overview());

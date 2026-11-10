@@ -74,6 +74,10 @@ class HomeController extends ChangeNotifier {
   List<HomePrayer> _previous = [];
   List<HomePrayer> _tomorrow = [];
   Map<PrayerName, PrayerAlarmConfig> _alarmPreferences = {};
+  // The rows today, _tomorrow, and _previous were built from; null once a
+  // day rollover shifts those lists away from them.
+  List<List<Map<String, Object?>>>? _savedRows;
+  (String, PrayerCalculationSettings)? _daylightKey;
   bool _loading = false;
   Future<void>? _refreshing;
   bool get isLoading => _loading;
@@ -124,14 +128,9 @@ class HomeController extends ChangeNotifier {
           ? _tomorrow
           : [for (final prayer in PrayerName.values) HomePrayer(name: prayer)];
       _tomorrow = [];
+      _savedRows = null;
       _lastLoadedDay = day;
-      try {
-        daylight = _locationSettings == null
-            ? null
-            : PrayerScheduleService.daylightFor(now, _locationSettings!);
-      } catch (_) {
-        daylight = null;
-      }
+      _updateDaylight(now);
     }
     final upcoming =
         [..._previous, ...today, ..._tomorrow].where((prayer) {
@@ -207,8 +206,15 @@ class HomeController extends ChangeNotifier {
           _alarmPreferences = {
             for (final value in preferences) value.prayer: value,
           };
-          await _readSaved(source, savedSettings);
           if (_disposed) return;
+          // A day rollover while preferences loaded discards the old rows.
+          _updateTime();
+          if (_savedRows == null) {
+            await _readSaved(source, savedSettings);
+            if (_disposed) return;
+          } else {
+            _applySaved();
+          }
           _updateTime();
           notifyListeners();
         } catch (error) {
@@ -263,7 +269,16 @@ class HomeController extends ChangeNotifier {
       source.getPrayerInstances(historyDateKey(previous)),
     ]);
     if (_disposed) return;
+    _savedRows = rows;
     _locationSettings = settings;
+    _lastLoadedDay = day;
+    _applySaved();
+    _updateDaylight(time);
+  }
+
+  void _applySaved() {
+    final rows = _savedRows!;
+    final settings = _locationSettings;
     final prayerTimes = {
       for (final day in [rows[0], rows[2], rows[4]])
         for (final row in day)
@@ -293,7 +308,14 @@ class HomeController extends ChangeNotifier {
       _alarmPreferences,
       prayerTimes,
     );
-    _lastLoadedDay = day;
+  }
+
+  /// Sunrise and sunset only change with the location day and settings.
+  void _updateDaylight(DateTime time) {
+    final settings = _locationSettings;
+    final key = settings == null ? null : (historyDateKey(time), settings);
+    if (key == _daylightKey) return;
+    _daylightKey = key;
     try {
       daylight = settings == null
           ? null
