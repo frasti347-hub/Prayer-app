@@ -9,7 +9,6 @@ import 'history_page_cache.dart';
 abstract final class BackendServices {
   static AuthService? auth;
   static PrayerHistoryService? history;
-  static bool initializationFailed = false;
   static HistoryPageCache? _historyPages;
   static PrayerHistoryService? _cachedService;
   static AuthService? _cachedAuth;
@@ -37,7 +36,6 @@ abstract final class BackendServices {
   static Future<void> initialize(SupabaseConfig config) async {
     auth = null;
     history = null;
-    initializationFailed = false;
     if (!config.hasAnyValue) return;
     try {
       config.validate();
@@ -60,10 +58,8 @@ abstract final class BackendServices {
       } catch (_) {
         _preferences = null;
       }
-      initializationFailed = false;
     } catch (_) {
       // Never log configuration values, credentials, or session tokens.
-      initializationFailed = true;
     }
   }
 }

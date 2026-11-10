@@ -3,6 +3,16 @@ import 'package:flutter/material.dart';
 import '../theme/prayer_theme.dart';
 import '../theme/home_palette.dart';
 
+String clockTime(DateTime? time) => time == null
+    ? '--:--'
+    : '${time.hour % 12 == 0 ? 12 : time.hour % 12}:${time.minute.toString().padLeft(2, '0')}';
+
+String clockPeriod(DateTime? time) => time == null
+    ? ''
+    : time.hour < 12
+    ? 'AM'
+    : 'PM';
+
 class PrayerEyebrow extends StatelessWidget {
   const PrayerEyebrow(this.text, {this.color = PrayerColors.gold, super.key});
   final String text;

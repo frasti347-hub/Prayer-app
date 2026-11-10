@@ -193,14 +193,17 @@ class HistoryPageCache extends ChangeNotifier {
     PrayerHistoryPage page,
     DateTime from,
     DateTime through,
-  ) => PrayerHistoryPage(
-    records: List.unmodifiable(
-      page.records.where((record) {
-        final date = historyDateKey(record.date);
-        return date.compareTo(historyDateKey(from)) >= 0 &&
-            date.compareTo(historyDateKey(through)) <= 0;
-      }),
-    ),
-    hasMore: page.hasMore,
-  );
+  ) {
+    final first = historyDateKey(from);
+    final last = historyDateKey(through);
+    return PrayerHistoryPage(
+      records: List.unmodifiable(
+        page.records.where((record) {
+          final date = historyDateKey(record.date);
+          return date.compareTo(first) >= 0 && date.compareTo(last) <= 0;
+        }),
+      ),
+      hasMore: page.hasMore,
+    );
+  }
 }

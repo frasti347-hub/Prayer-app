@@ -38,9 +38,7 @@ class PrayerAlarmConfig {
   });
   factory PrayerAlarmConfig.fromMap(Map<Object?, Object?> map) =>
       PrayerAlarmConfig(
-        prayer: PrayerName.values.firstWhere(
-          (p) => p.storedValue == map['prayer'],
-        ),
+        prayer: PrayerName.fromStored(map['prayer']),
         enabled: map['enabled'] != false,
         offset: (map['offset'] as num?)?.toInt() ?? 0,
         ringtone: map['ringtone'] as String? ?? '',
@@ -94,9 +92,7 @@ class UpcomingPrayerAlarm {
             isUtc: true,
           );
     return UpcomingPrayerAlarm(
-      prayer: PrayerName.values.firstWhere(
-        (p) => p.storedValue == map['prayer'],
-      ),
+      prayer: PrayerName.fromStored(map['prayer']),
       date: map['date'] as String,
       due: time('due')!,
       prayerTime: time('prayerTime')!,

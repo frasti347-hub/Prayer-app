@@ -4,6 +4,7 @@ import '../config/debug_time.dart';
 import '../data/database_helper.dart';
 import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
+import '../data/prayer_history.dart';
 import '../data/home_artwork.dart';
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
@@ -111,14 +112,15 @@ class HomeController extends ChangeNotifier {
     now = _locationSettings?.atLocation(instant) ?? instant;
     final loadedDay = _lastLoadedDay;
     final day = DateTime(now.year, now.month, now.day);
-    if (loadedDay != null && _date(day) != _date(loadedDay)) {
-      final nextDay = DateTime(
-        loadedDay.year,
-        loadedDay.month,
-        loadedDay.day + 1,
-      );
-      _previous = _date(day) == _date(nextDay) ? today : [];
-      today = _date(day) == _date(nextDay) && _tomorrow.isNotEmpty
+    final dayKey = historyDateKey(day);
+    if (loadedDay != null && dayKey != historyDateKey(loadedDay)) {
+      final rolledForward =
+          dayKey ==
+          historyDateKey(
+            DateTime(loadedDay.year, loadedDay.month, loadedDay.day + 1),
+          );
+      _previous = rolledForward ? today : [];
+      today = rolledForward && _tomorrow.isNotEmpty
           ? _tomorrow
           : [for (final prayer in PrayerName.values) HomePrayer(name: prayer)];
       _tomorrow = [];
@@ -253,12 +255,12 @@ class HomeController extends ChangeNotifier {
     final tomorrow = DateTime(day.year, day.month, day.day + 1);
     final previous = DateTime(day.year, day.month, day.day - 1);
     final rows = await Future.wait([
-      source.getPrayerSchedule(_date(day)),
-      source.getPrayerInstances(_date(day)),
-      source.getPrayerSchedule(_date(tomorrow)),
-      source.getPrayerInstances(_date(tomorrow)),
-      source.getPrayerSchedule(_date(previous)),
-      source.getPrayerInstances(_date(previous)),
+      source.getPrayerSchedule(historyDateKey(day)),
+      source.getPrayerInstances(historyDateKey(day)),
+      source.getPrayerSchedule(historyDateKey(tomorrow)),
+      source.getPrayerInstances(historyDateKey(tomorrow)),
+      source.getPrayerSchedule(historyDateKey(previous)),
+      source.getPrayerInstances(historyDateKey(previous)),
     ]);
     if (_disposed) return;
     _locationSettings = settings;
@@ -300,11 +302,6 @@ class HomeController extends ChangeNotifier {
       daylight = null;
     }
   }
-
-  static String _date(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
 
   static List<HomePrayer> _prayers(
     List<Map<String, Object?>> schedule,
@@ -367,7 +364,7 @@ class HomeController extends ChangeNotifier {
     if (base == null) return null;
     final date = DateTime.parse(row['date'] as String);
     final nextDate = prayer == PrayerName.isha
-        ? _date(DateTime.utc(date.year, date.month, date.day + 1))
+        ? historyDateKey(DateTime.utc(date.year, date.month, date.day + 1))
         : row['date'];
     final nextPrayer =
         PrayerName.values[(prayer.index + 1) % PrayerName.values.length];

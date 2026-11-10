@@ -119,12 +119,8 @@ class SupabasePrayerHistoryService implements PrayerHistoryService {
     }
     return PrayerHistoryRecord(
       date: date,
-      prayer: PrayerName.values.firstWhere(
-        (prayer) => prayer.storedValue == row['prayer_name'],
-      ),
-      bucket: ResponseBucket.values.firstWhere(
-        (bucket) => bucket.storedValue == row['response_bucket'],
-      ),
+      prayer: PrayerName.fromStored(row['prayer_name']),
+      bucket: ResponseBucket.fromStored(row['response_bucket']),
     );
   }
 }

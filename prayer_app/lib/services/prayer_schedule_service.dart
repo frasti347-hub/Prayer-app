@@ -116,12 +116,11 @@ class PrayerScheduleService {
     final days = <String, Map<PrayerName, DateTime>>{};
     final sunrises = <String, DateTime>{};
     for (final date in dates) {
-      if (complete.contains(historyDateKey(date))) continue;
-      days[historyDateKey(date)] = calculate(date, settings);
-      sunrises[historyDateKey(date)] = _calculateTimes(
-        date,
-        settings,
-      ).sunrise.toUtc();
+      final key = historyDateKey(date);
+      if (complete.contains(key)) continue;
+      final times = _calculateTimes(date, settings);
+      days[key] = _prayerTimes(times);
+      sunrises[key] = times.sunrise.toUtc();
     }
     if (days.isNotEmpty || !unchanged) {
       await database.saveCalculatedSchedules(
@@ -137,8 +136,9 @@ class PrayerScheduleService {
   static Map<PrayerName, DateTime> calculate(
     DateTime date,
     PrayerCalculationSettings settings,
-  ) {
-    final times = _calculateTimes(date, settings);
+  ) => _prayerTimes(_calculateTimes(date, settings));
+
+  static Map<PrayerName, DateTime> _prayerTimes(adhan.PrayerTimes times) {
     return {
       PrayerName.fajr: times.fajr.toUtc(),
       PrayerName.dhuhr: times.dhuhr.toUtc(),

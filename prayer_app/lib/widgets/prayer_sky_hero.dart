@@ -169,7 +169,7 @@ class PrayerSkyHero extends StatelessWidget {
                         spacing: 6,
                         children: [
                           Text(
-                            _time(nextAt),
+                            clockTime(nextAt),
                             key: const Key('next-prayer-time'),
                             style: const TextStyle(
                               fontSize: 36,
@@ -183,11 +183,7 @@ class PrayerSkyHero extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 4),
                             child: Text(
-                              nextAt == null
-                                  ? ''
-                                  : nextAt.hour < 12
-                                  ? 'AM'
-                                  : 'PM',
+                              clockPeriod(nextAt),
                               style: const TextStyle(
                                 color: HomePalette.heroText,
                                 fontSize: 13,
@@ -282,10 +278,6 @@ class PrayerSkyHero extends StatelessWidget {
     );
   }
 }
-
-String _time(DateTime? date) => date == null
-    ? '--:--'
-    : '${date.hour % 12 == 0 ? 12 : date.hour % 12}:${date.minute.toString().padLeft(2, '0')}';
 
 class _SkyOrbit extends StatelessWidget {
   const _SkyOrbit({required this.cycle});
