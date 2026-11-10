@@ -372,14 +372,6 @@ class _HomeLayout extends StatelessWidget {
   );
 }
 
-String _time(DateTime? time) => time == null
-    ? '--:--'
-    : '${time.hour % 12 == 0 ? 12 : time.hour % 12}:${time.minute.toString().padLeft(2, '0')}';
-String _period(DateTime? time) => time == null
-    ? ''
-    : time.hour < 12
-    ? 'AM'
-    : 'PM';
 String _status(HomePrayer prayer, DateTime now) => switch (prayer.status) {
   PrayerStatus.confirmed => 'Prayed',
   PrayerStatus.missed => 'Missed',
@@ -464,7 +456,7 @@ class _PrayerRow extends StatelessWidget {
                 ],
               );
               final value = Text(
-                '${_time(time)} ${_period(time)}',
+                '${clockTime(time)} ${clockPeriod(time)}',
                 style: TextStyle(
                   fontSize: 20,
                   height: 1.2,

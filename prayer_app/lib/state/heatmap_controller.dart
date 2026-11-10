@@ -69,15 +69,11 @@ class HeatmapController extends ChangeNotifier {
       _records[_key(date, prayer)]?.bucket;
 
   Map<PrayerName, int> get missedCounts {
-    final counts = {for (final prayer in PrayerName.values) prayer: 0};
-    if (_allMissedCounts != null) {
-      for (final prayer in PrayerName.values) {
-        counts[prayer] = _allMissedCounts![prayer] ?? 0;
-      }
-    } else {
-      return loadedMissedCounts;
-    }
-    return Map.unmodifiable(counts);
+    final all = _allMissedCounts;
+    if (all == null) return loadedMissedCounts;
+    return Map.unmodifiable({
+      for (final prayer in PrayerName.values) prayer: all[prayer] ?? 0,
+    });
   }
 
   /// Counts only the days currently loaded in the history grid.
@@ -98,14 +94,16 @@ class HeatmapController extends ChangeNotifier {
         _days.isEmpty ||
         historyDateKey(days.first) != historyDateKey(_days.first)) {
       _days = days;
-      _records.removeWhere(
-        (_, record) =>
-            days.isEmpty ||
-            historyDateKey(record.date).compareTo(historyDateKey(days.last)) <
-                0 ||
-            historyDateKey(record.date).compareTo(historyDateKey(days.first)) >
-                0,
-      );
+      if (days.isEmpty) {
+        _records.clear();
+      } else {
+        final first = historyDateKey(days.last);
+        final last = historyDateKey(days.first);
+        _records.removeWhere((_, record) {
+          final date = historyDateKey(record.date);
+          return date.compareTo(first) < 0 || date.compareTo(last) > 0;
+        });
+      }
       hasSnapshot = false;
       hasMore = false;
       _allMissedCounts = null;

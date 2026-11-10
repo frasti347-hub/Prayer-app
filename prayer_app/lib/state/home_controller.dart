@@ -4,6 +4,7 @@ import '../config/debug_time.dart';
 import '../data/database_helper.dart';
 import '../data/prayer_alarm.dart';
 import '../data/prayer_calculation_settings.dart';
+import '../data/prayer_history.dart';
 import '../data/home_artwork.dart';
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
@@ -73,6 +74,10 @@ class HomeController extends ChangeNotifier {
   List<HomePrayer> _previous = [];
   List<HomePrayer> _tomorrow = [];
   Map<PrayerName, PrayerAlarmConfig> _alarmPreferences = {};
+  // The rows today, _tomorrow, and _previous were built from; null once a
+  // day rollover shifts those lists away from them.
+  List<List<Map<String, Object?>>>? _savedRows;
+  (String, PrayerCalculationSettings)? _daylightKey;
   bool _loading = false;
   Future<void>? _refreshing;
   bool get isLoading => _loading;
@@ -111,25 +116,21 @@ class HomeController extends ChangeNotifier {
     now = _locationSettings?.atLocation(instant) ?? instant;
     final loadedDay = _lastLoadedDay;
     final day = DateTime(now.year, now.month, now.day);
-    if (loadedDay != null && _date(day) != _date(loadedDay)) {
-      final nextDay = DateTime(
-        loadedDay.year,
-        loadedDay.month,
-        loadedDay.day + 1,
-      );
-      _previous = _date(day) == _date(nextDay) ? today : [];
-      today = _date(day) == _date(nextDay) && _tomorrow.isNotEmpty
+    final dayKey = historyDateKey(day);
+    if (loadedDay != null && dayKey != historyDateKey(loadedDay)) {
+      final rolledForward =
+          dayKey ==
+          historyDateKey(
+            DateTime(loadedDay.year, loadedDay.month, loadedDay.day + 1),
+          );
+      _previous = rolledForward ? today : [];
+      today = rolledForward && _tomorrow.isNotEmpty
           ? _tomorrow
           : [for (final prayer in PrayerName.values) HomePrayer(name: prayer)];
       _tomorrow = [];
+      _savedRows = null;
       _lastLoadedDay = day;
-      try {
-        daylight = _locationSettings == null
-            ? null
-            : PrayerScheduleService.daylightFor(now, _locationSettings!);
-      } catch (_) {
-        daylight = null;
-      }
+      _updateDaylight(now);
     }
     final upcoming =
         [..._previous, ...today, ..._tomorrow].where((prayer) {
@@ -205,8 +206,15 @@ class HomeController extends ChangeNotifier {
           _alarmPreferences = {
             for (final value in preferences) value.prayer: value,
           };
-          await _readSaved(source, savedSettings);
           if (_disposed) return;
+          // A day rollover while preferences loaded discards the old rows.
+          _updateTime();
+          if (_savedRows == null) {
+            await _readSaved(source, savedSettings);
+            if (_disposed) return;
+          } else {
+            _applySaved();
+          }
           _updateTime();
           notifyListeners();
         } catch (error) {
@@ -253,15 +261,24 @@ class HomeController extends ChangeNotifier {
     final tomorrow = DateTime(day.year, day.month, day.day + 1);
     final previous = DateTime(day.year, day.month, day.day - 1);
     final rows = await Future.wait([
-      source.getPrayerSchedule(_date(day)),
-      source.getPrayerInstances(_date(day)),
-      source.getPrayerSchedule(_date(tomorrow)),
-      source.getPrayerInstances(_date(tomorrow)),
-      source.getPrayerSchedule(_date(previous)),
-      source.getPrayerInstances(_date(previous)),
+      source.getPrayerSchedule(historyDateKey(day)),
+      source.getPrayerInstances(historyDateKey(day)),
+      source.getPrayerSchedule(historyDateKey(tomorrow)),
+      source.getPrayerInstances(historyDateKey(tomorrow)),
+      source.getPrayerSchedule(historyDateKey(previous)),
+      source.getPrayerInstances(historyDateKey(previous)),
     ]);
     if (_disposed) return;
+    _savedRows = rows;
     _locationSettings = settings;
+    _lastLoadedDay = day;
+    _applySaved();
+    _updateDaylight(time);
+  }
+
+  void _applySaved() {
+    final rows = _savedRows!;
+    final settings = _locationSettings;
     final prayerTimes = {
       for (final day in [rows[0], rows[2], rows[4]])
         for (final row in day)
@@ -291,7 +308,14 @@ class HomeController extends ChangeNotifier {
       _alarmPreferences,
       prayerTimes,
     );
-    _lastLoadedDay = day;
+  }
+
+  /// Sunrise and sunset only change with the location day and settings.
+  void _updateDaylight(DateTime time) {
+    final settings = _locationSettings;
+    final key = settings == null ? null : (historyDateKey(time), settings);
+    if (key == _daylightKey) return;
+    _daylightKey = key;
     try {
       daylight = settings == null
           ? null
@@ -300,11 +324,6 @@ class HomeController extends ChangeNotifier {
       daylight = null;
     }
   }
-
-  static String _date(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
 
   static List<HomePrayer> _prayers(
     List<Map<String, Object?>> schedule,
@@ -367,7 +386,7 @@ class HomeController extends ChangeNotifier {
     if (base == null) return null;
     final date = DateTime.parse(row['date'] as String);
     final nextDate = prayer == PrayerName.isha
-        ? _date(DateTime.utc(date.year, date.month, date.day + 1))
+        ? historyDateKey(DateTime.utc(date.year, date.month, date.day + 1))
         : row['date'];
     final nextPrayer =
         PrayerName.values[(prayer.index + 1) % PrayerName.values.length];

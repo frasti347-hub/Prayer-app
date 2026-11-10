@@ -8,6 +8,9 @@ enum PrayerName {
 
   const PrayerName(this.storedValue);
   final String storedValue;
+
+  static PrayerName fromStored(Object? value) =>
+      values.firstWhere((prayer) => prayer.storedValue == value);
 }
 
 enum PrayerStatus { pending, firing, confirmed, missed }
@@ -22,4 +25,7 @@ enum ResponseBucket {
 
   const ResponseBucket(this.storedValue);
   final String storedValue;
+
+  static ResponseBucket fromStored(Object? value) =>
+      values.firstWhere((bucket) => bucket.storedValue == value);
 }

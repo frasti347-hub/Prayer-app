@@ -203,15 +203,11 @@ class OutcomeUploader {
         if (rows.isEmpty) continue;
         final row = rows.single;
         if (row['status'] != 'confirmed' && row['status'] != 'missed') continue;
-        final bucket = ResponseBucket.values.firstWhere(
-          (b) => b.storedValue == row['response_bucket'],
-        );
+        final bucket = ResponseBucket.fromStored(row['response_bucket']);
         final confirmed = row['confirmed_at'] as int?;
         await write(
           date: DateTime.parse(row['date'] as String),
-          prayer: PrayerName.values.firstWhere(
-            (p) => p.storedValue == row['prayer_name'],
-          ),
+          prayer: PrayerName.fromStored(row['prayer_name']),
           bucket: bucket,
           confirmedAt: confirmed == null
               ? null

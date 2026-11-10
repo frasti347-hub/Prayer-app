@@ -218,12 +218,12 @@ def device_journey(serial, directory, record, checkpoint):
         checkpoint()
         device.capture(directory, 'locked-alarm-ringing')
         device.tap('Delay')
-        device.wait('DELAY ALARM')
-        device.tap('DELAY ALARM')
+        device.wait('Delay alarm')
+        device.tap('Delay alarm')
         device.wait('Choose a delay from 1 to 120 minutes.')
         require(device.playing(), 'Invalid delay silenced the ringing alarm.')
         device.tap('1 minute')
-        device.tap('DELAY ALARM')
+        device.tap('Delay alarm')
         deadline = time.monotonic() + 15
         while device.playing() and time.monotonic() < deadline:
             time.sleep(.3)
@@ -236,7 +236,7 @@ def device_journey(serial, directory, record, checkpoint):
         checkpoint()
         device.capture(directory, 'delayed-alarm-ringing')
         device.tap('Delay')
-        device.tap('BACK')
+        device.tap('Back')
         device.tap("I'm praying")
         deadline = time.monotonic() + 15
         while device.playing() and time.monotonic() < deadline:

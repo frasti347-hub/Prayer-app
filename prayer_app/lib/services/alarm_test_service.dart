@@ -88,12 +88,8 @@ class AlarmTestService implements PrayerHistoryService {
           .map(
             (row) => PrayerHistoryRecord(
               date: DateTime.parse(row['date'] as String),
-              prayer: PrayerName.values.firstWhere(
-                (p) => p.storedValue == row['prayer_name'],
-              ),
-              bucket: ResponseBucket.values.firstWhere(
-                (b) => b.storedValue == row['response_bucket'],
-              ),
+              prayer: PrayerName.fromStored(row['prayer_name']),
+              bucket: ResponseBucket.fromStored(row['response_bucket']),
             ),
           )
           .toList(),

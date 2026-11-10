@@ -249,81 +249,84 @@ class _HeatmapScreenState extends State<HeatmapScreen>
     ],
   );
 
-  Widget _grid() => ListView.builder(
-    key: const Key('history-grid'),
-    controller: _scroll,
-    reverse: true,
-    padding: EdgeInsets.zero,
-    itemCount: _controller.days.length,
-    itemBuilder: (context, index) {
-      final day = _controller.days[index];
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 52,
-              child: Text(
-                _shortDate(day),
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: PrayerColors.secondary,
-                ),
-              ),
-            ),
-            for (final prayer in PrayerName.values)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Builder(
-                    builder: (context) {
-                      final bucket = _controller.bucketFor(day, prayer);
-                      final label =
-                          '${historyDateKey(day)}, ${prayer.storedValue}: ${_bucketLabel(bucket)}';
-                      final color = PrayerResponseColors.forBucket(bucket);
-                      return Semantics(
-                        label: label,
-                        excludeSemantics: true,
-                        child: Tooltip(
-                          message: label,
-                          triggerMode: TooltipTriggerMode.tap,
-                          child: Container(
-                            key: Key(
-                              'history-cell-${historyDateKey(day)}-${prayer.name}',
-                            ),
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: color,
-                              border: Border.all(
-                                color: color ?? PrayerColors.border,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              bucket == null
-                                  ? Icons.remove_rounded
-                                  : bucket == ResponseBucket.red
-                                  ? Icons.close_rounded
-                                  : bucket == ResponseBucket.brightGreen
-                                  ? Icons.check_rounded
-                                  : Icons.schedule_outlined,
-                              size: 15,
-                              color: bucket == null
-                                  ? PrayerColors.muted
-                                  : PrayerColors.background,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+  Widget _grid() {
+    final days = _controller.days;
+    return ListView.builder(
+      key: const Key('history-grid'),
+      controller: _scroll,
+      reverse: true,
+      padding: EdgeInsets.zero,
+      itemCount: days.length,
+      itemBuilder: (context, index) {
+        final day = days[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 52,
+                child: Text(
+                  _shortDate(day),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: PrayerColors.secondary,
                   ),
                 ),
               ),
-          ],
-        ),
-      );
-    },
-  );
+              for (final prayer in PrayerName.values)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Builder(
+                      builder: (context) {
+                        final bucket = _controller.bucketFor(day, prayer);
+                        final label =
+                            '${historyDateKey(day)}, ${prayer.storedValue}: ${_bucketLabel(bucket)}';
+                        final color = PrayerResponseColors.forBucket(bucket);
+                        return Semantics(
+                          label: label,
+                          excludeSemantics: true,
+                          child: Tooltip(
+                            message: label,
+                            triggerMode: TooltipTriggerMode.tap,
+                            child: Container(
+                              key: Key(
+                                'history-cell-${historyDateKey(day)}-${prayer.name}',
+                              ),
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: color,
+                                border: Border.all(
+                                  color: color ?? PrayerColors.border,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                bucket == null
+                                    ? Icons.remove_rounded
+                                    : bucket == ResponseBucket.red
+                                    ? Icons.close_rounded
+                                    : bucket == ResponseBucket.brightGreen
+                                    ? Icons.check_rounded
+                                    : Icons.schedule_outlined,
+                                size: 15,
+                                color: bucket == null
+                                    ? PrayerColors.muted
+                                    : PrayerColors.background,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 String _shortDate(DateTime day) {
