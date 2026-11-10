@@ -32,6 +32,18 @@ class HomePalette extends ThemeExtension<HomePalette> {
   static const heroText = Color(0xFFFFF9EF);
   static const heroSurface = Color(0xFF203447);
 
+  static const dawn = HomePalette(
+    background: Color(0xFFCFA5A1),
+    surface: Color(0xFFE6CBC6),
+    text: Color(0xFF2B2024),
+    secondary: Color(0xFF47323A),
+    accent: Color(0xFF5B2A3A),
+    track: Color(0xFF8F6E70),
+    selected: Color(0xFFC2CDB8),
+    error: Color(0xFF6A1620),
+    brightness: Brightness.light,
+  );
+
   static const daytime = HomePalette(
     background: Color(0xFFEDC589),
     surface: Color(0xFFF3DEBA),
@@ -69,6 +81,7 @@ class HomePalette extends ThemeExtension<HomePalette> {
   );
 
   static HomePalette forAsset(String asset) {
+    if (asset == HomeArtwork.dawn.asset) return dawn;
     if (asset == HomeArtwork.evening.asset) return evening;
     if (asset == HomeArtwork.night.asset) return night;
     return daytime;

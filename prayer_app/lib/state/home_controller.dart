@@ -145,6 +145,18 @@ class HomeController extends ChangeNotifier {
     nextPrayer = upcoming.isEmpty ? null : upcoming.first;
   }
 
+  /// When the stretch leading to [nextPrayer] began: the latest prayer time
+  /// already passed, reaching back to yesterday just after midnight.
+  DateTime? get previousPrayerAt {
+    DateTime? latest;
+    for (final prayer in [..._previous, ...today, ..._tomorrow]) {
+      final time = prayer.effectiveTime;
+      if (time == null || time.isAfter(now)) continue;
+      if (latest == null || time.isAfter(latest)) latest = time;
+    }
+    return latest;
+  }
+
   HomeArtwork get artwork {
     final artworkNow = _usesAppClock ? DebugTime.apply(now) : now;
     final manualPreview =
@@ -164,6 +176,7 @@ class HomeController extends ChangeNotifier {
     return artworkForTime(
       now: artworkNow,
       fajr: prayerTime(PrayerName.fajr),
+      sunrise: daylight?.sunrise,
       asr:
           prayerTime(PrayerName.asr) ??
           previewBoundary(DebugTime.previewAsrHour),

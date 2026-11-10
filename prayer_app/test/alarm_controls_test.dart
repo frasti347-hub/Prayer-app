@@ -80,6 +80,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.byTooltip('Edit Fajr alarm'), 200);
       expect(find.text('Fajr'), findsWidgets);
+      await tester.ensureVisible(find.byType(Switch).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(configs.first.enabled, isFalse);
@@ -388,6 +390,9 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+      // The list builds rows just past the edge, so scroll the row itself in.
+      await tester.ensureVisible(find.text('Ringtone'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ringtone'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Morning light'));

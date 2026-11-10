@@ -75,10 +75,28 @@ flutter:
     - Images/kaaba_palms-daytime.png
     - Images/kaaba_palms-evening.png
     - Images/kaaba_palms-night.png
+    - Images/homepage-dawn.png
     - Images/homepage-daytime.png
     - Images/homepage-evening.png
     - Images/homepage-night.png
+    - assets/fonts/OFL-Outfit.txt
+    - assets/fonts/OFL-Fraunces.txt
   fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Outfit-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Outfit-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-Bold.ttf
+          weight: 700
+    # Fraunces cut at SOFT 100, opsz 72, WONK 0: titles and section headings.
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-SemiBold.ttf
+          weight: 600
     - family: SFRounded
       fonts:
         - asset: assets/fonts/SF-Pro-Rounded-Heavy.ttf

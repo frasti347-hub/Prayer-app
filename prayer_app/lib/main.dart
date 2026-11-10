@@ -34,6 +34,11 @@ Future<void> main() async {
       'https://opendatacommons.org/licenses/odbl/1-0/\n'
       'https://github.com/evansiroky/timezone-boundary-builder',
     );
+    for (final font in ['Outfit', 'Fraunces']) {
+      yield LicenseEntryWithLineBreaks([
+        '$font font',
+      ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
+    }
   });
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(

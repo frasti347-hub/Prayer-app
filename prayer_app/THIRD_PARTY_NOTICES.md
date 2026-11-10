@@ -7,3 +7,7 @@ Time zone boundary data © OpenStreetMap contributors, available under the Open 
 - https://github.com/evansiroky/timezone-boundary-builder
 
 The `timezone_finder` dependency embeds this data for offline coordinate lookup. Its code is MIT licensed. Attribution is also available in Settings > About > Licenses.
+
+# Fonts
+
+Outfit, Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts). Fraunces, Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Both are licensed under the SIL Open Font License 1.1, included in `assets/fonts/OFL-Outfit.txt` and `assets/fonts/OFL-Fraunces.txt`. The bundled files are static instances cut from the variable fonts (Fraunces at SOFT 100, opsz 72, WONK 0). Attribution is also available in Settings > About > Licenses.

@@ -15,12 +15,32 @@ abstract final class PrayerColors {
   static const error = Color(0xFFF0A49B);
 }
 
+/// Outfit carries the interface. Fraunces (soft) is kept for page titles and
+/// section headings so the screens have a second, warmer voice.
+abstract final class PrayerFonts {
+  static const sans = 'Outfit';
+  static const serif = 'Fraunces';
+  static const tabular = [FontFeature.tabularFigures()];
+
+  /// Page and section headings. [size] follows the type scale: 30 for page
+  /// titles, 20 for section headings.
+  static TextStyle heading(double size, {Color color = PrayerColors.text}) =>
+      TextStyle(
+        fontFamily: serif,
+        fontSize: size,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: size >= 24 ? -.5 : -.2,
+        color: color,
+      );
+}
+
 abstract final class PrayerTheme {
   static final dark = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: PrayerColors.background,
-    fontFamily: 'Roboto',
+    fontFamily: PrayerFonts.sans,
     visualDensity: VisualDensity.standard,
     colorScheme: const ColorScheme.dark(
       primary: PrayerColors.gold,
@@ -33,54 +53,82 @@ abstract final class PrayerTheme {
       outline: PrayerColors.outline,
       error: PrayerColors.error,
     ),
+    // One scale for the whole app: display 50, headline 30, title 18,
+    // body 15, label 13, overline 11.
     textTheme: const TextTheme(
+      displaySmall: TextStyle(
+        fontSize: 50,
+        height: 1,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -1.4,
+        color: PrayerColors.text,
+      ),
       headlineLarge: TextStyle(
-        fontSize: 36,
-        height: 1.18,
-        fontWeight: FontWeight.w400,
-        letterSpacing: -1.3,
+        fontFamily: PrayerFonts.serif,
+        fontSize: 30,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.5,
         color: PrayerColors.text,
       ),
       headlineMedium: TextStyle(
+        fontFamily: PrayerFonts.serif,
         fontSize: 30,
-        height: 1.25,
-        fontWeight: FontWeight.w400,
-        letterSpacing: -.8,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.5,
+        color: PrayerColors.text,
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: PrayerFonts.serif,
+        fontSize: 20,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.2,
         color: PrayerColors.text,
       ),
       titleLarge: TextStyle(
-        fontSize: 21,
+        fontSize: 18,
         height: 1.3,
-        fontWeight: FontWeight.w500,
-        letterSpacing: -.4,
+        fontWeight: FontWeight.w600,
         color: PrayerColors.text,
       ),
       titleMedium: TextStyle(
         fontSize: 16,
-        height: 1.4,
-        fontWeight: FontWeight.w500,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
         color: PrayerColors.text,
       ),
       bodyLarge: TextStyle(
-        fontSize: 16,
-        height: 1.55,
+        fontSize: 15,
+        height: 1.45,
         color: PrayerColors.text,
       ),
       bodyMedium: TextStyle(
-        fontSize: 14,
-        height: 1.55,
+        fontSize: 15,
+        height: 1.45,
         color: PrayerColors.secondary,
       ),
       bodySmall: TextStyle(
-        fontSize: 12,
-        height: 1.5,
+        fontSize: 13,
+        height: 1.4,
         color: PrayerColors.secondary,
       ),
       labelLarge: TextStyle(
-        fontSize: 15,
-        height: 1.3,
+        fontSize: 16,
+        height: 1.25,
         fontWeight: FontWeight.w600,
-        letterSpacing: .2,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 13,
+        height: 1.35,
+        fontWeight: FontWeight.w500,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 11,
+        height: 1.4,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1.3,
       ),
     ),
     appBarTheme: const AppBarTheme(
@@ -109,13 +157,13 @@ abstract final class PrayerTheme {
       minLeadingWidth: 24,
       iconColor: PrayerColors.secondary,
       titleTextStyle: TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: PrayerFonts.sans,
         fontSize: 16,
         height: 1.4,
         color: PrayerColors.text,
       ),
       subtitleTextStyle: TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: PrayerFonts.sans,
         fontSize: 13,
         height: 1.5,
         color: PrayerColors.secondary,
@@ -123,7 +171,11 @@ abstract final class PrayerTheme {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: PrayerColors.raised,
-      contentTextStyle: const TextStyle(color: PrayerColors.text),
+      contentTextStyle: const TextStyle(
+        fontFamily: PrayerFonts.sans,
+        fontSize: 15,
+        color: PrayerColors.text,
+      ),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
@@ -157,7 +209,7 @@ abstract final class PrayerTheme {
       filled: true,
       fillColor: PrayerColors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-      hintStyle: const TextStyle(color: PrayerColors.muted, fontSize: 14),
+      hintStyle: const TextStyle(color: PrayerColors.muted, fontSize: 15),
       labelStyle: const TextStyle(color: PrayerColors.secondary),
       floatingLabelStyle: const TextStyle(color: PrayerColors.gold),
       prefixIconColor: PrayerColors.secondary,

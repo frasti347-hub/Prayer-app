@@ -25,7 +25,7 @@ Use the tokens in `lib/theme/prayer_theme.dart`. This app has one dark appearanc
 
 ## Type and spacing
 
-Use the system Roboto family. Page headings are 36 logical pixels at regular weight, section headings 21, body text 14 to 16. Small uppercase eyebrows establish context. Prayer times use tabular figures. Respect system text scaling, including 3.2x.
+Outfit, bundled in `assets/fonts/`, sets the interface. Fraunces (soft, semi-bold) is reserved for page titles and section headings, through `headline*` text styles or `PrayerFonts.heading`. Use the theme's scale rather than ad hoc sizes: display 50 (the next prayer on Home), headline 30 (page titles), section headings 20, title 18, body 15, label 13, overline 11 with 1.3 letter spacing. Prayer times use tabular figures (`PrayerFonts.tabular`). Respect system text scaling, including 3.2x.
 
 Use a 4/8 spacing rhythm, 24-pixel page gutters, and 16 to 24 pixels inside cards. Auth forms stop at 480 pixels wide; main content stops at 720. Cards use 18 to 28 pixel corners. Buttons and standalone controls have at least a 48-pixel touch target.
 
