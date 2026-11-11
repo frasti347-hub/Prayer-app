@@ -89,9 +89,7 @@ class PrayerNavigationBar extends StatelessWidget {
         'Alarms',
         'Alarms',
         onAlarms ??
-            () => Navigator.of(
-              context,
-            ).push(PrayerTabRoute<void>(builder: (_) => const AlarmsScreen())),
+            () => PrayerTabRoute.open(context, (_) => const AlarmsScreen()),
         position,
       ),
       _item(

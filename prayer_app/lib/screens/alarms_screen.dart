@@ -181,29 +181,11 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     if (value != null) await _refresh();
   }
 
-  void _openHistory() {
-    final navigator = Navigator.of(context);
-    navigator.popUntil((route) => route.isFirst);
-    navigator.push(PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()));
-  }
+  void _openHistory() =>
+      PrayerTabRoute.open(context, (_) => const HeatmapScreen());
 
-  void _openSettings() {
-    final navigator = Navigator.of(context);
-    void home() => navigator.popUntil((route) => route.isFirst);
-    void history() {
-      home();
-      navigator.push(
-        PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
-      );
-    }
-
-    home();
-    navigator.push(
-      PrayerTabRoute<void>(
-        builder: (_) => SettingsScreen(onOpenHome: home, onOpenGrid: history),
-      ),
-    );
-  }
+  void _openSettings() =>
+      PrayerTabRoute.open(context, (_) => const SettingsScreen());
 
   @override
   Widget build(BuildContext context) {
@@ -225,7 +207,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
       navigationBar: PrayerNavigationBar(
         activeTab: PrayerTab.alarms,
         onAlarms: () {},
-        onHome: () => Navigator.of(context).popUntil((route) => route.isFirst),
+        onHome: () => PrayerTabRoute.home(context),
         onGrid: _openHistory,
         onSettings: _openSettings,
       ),

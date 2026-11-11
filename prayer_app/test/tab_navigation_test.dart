@@ -6,7 +6,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/navigation/prayer_tab_route.dart';
+import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/services/app_route_observer.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/artwork_page.dart';
@@ -192,6 +194,51 @@ void main() {
     expect(title.opacity.value, inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('page-title')), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('switching between two tabs runs one transition over the first', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final home = HomeFixture();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      home.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark.copyWith(platform: TargetPlatform.android),
+        navigatorObservers: [appRouteObserver],
+        home: PostLoginScreen(controller: home),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _select(tester, PrayerTab.settings);
+    await tester.pumpAndSettle();
+
+    await _select(tester, PrayerTab.grid);
+    await tester.pump();
+    await tester.pump(PrayerTabRoute.duration ~/ 2);
+    // History fades in over Settings; Home is never uncovered.
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.byType(HeatmapScreen), findsOneWidget);
+    expect(find.byType(PostLoginScreen), findsNothing);
+    final art = find.byType(ArtworkImage);
+    expect(tester.getRect(art.first), tester.getRect(art.last));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsNothing);
+
+    // Only one tab sits over Home, so one step goes back to it.
+    await _select(tester, PrayerTab.home);
+    await tester.pumpAndSettle();
+    expect(find.byType(PostLoginScreen), findsOneWidget);
+    expect(find.byType(HeatmapScreen), findsNothing);
+    expect(
+      Navigator.of(tester.element(find.byType(PostLoginScreen))).canPop(),
+      isFalse,
+    );
     debugDefaultTargetPlatformOverride = null;
   });
 }

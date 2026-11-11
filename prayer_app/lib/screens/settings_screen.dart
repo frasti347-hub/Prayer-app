@@ -9,7 +9,9 @@ import '../services/prayer_schedule_service.dart';
 import '../services/backend_services.dart';
 import '../services/perf_trace.dart';
 import '../state/settings_controller.dart';
+import '../navigation/prayer_tab_route.dart';
 import '../widgets/artwork_page.dart';
+import 'heatmap_screen.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import 'intro_screen.dart';
 import 'alarm_test_screen.dart';
@@ -140,8 +142,10 @@ class _SettingsScreenState extends State<SettingsScreen>
       title: 'Settings',
       navigationBar: PrayerNavigationBar(
         activeTab: PrayerTab.settings,
-        onHome: widget.onOpenHome ?? () => Navigator.of(context).maybePop(),
-        onGrid: widget.onOpenGrid ?? () {},
+        onHome: widget.onOpenHome ?? () => PrayerTabRoute.home(context),
+        onGrid:
+            widget.onOpenGrid ??
+            () => PrayerTabRoute.open(context, (_) => const HeatmapScreen()),
         onSettings: () {},
       ),
       body: (context) => Column(

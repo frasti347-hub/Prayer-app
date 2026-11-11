@@ -61,10 +61,9 @@ class _PostLoginScreenState extends State<PostLoginScreen>
       openGrid();
       return;
     }
-    Navigator.of(context).push(
-      PrayerTabRoute<void>(
-        builder: (_) => HeatmapScreen(onOpenSettings: widget.onOpenSettings),
-      ),
+    PrayerTabRoute.open(
+      context,
+      (_) => HeatmapScreen(onOpenSettings: widget.onOpenSettings),
     );
   }
 
@@ -73,19 +72,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
       widget.onOpenSettings!();
       return;
     }
-    final navigator = Navigator.of(context);
-    final homeRoute = ModalRoute.of(context)!;
-    navigator.push(
-      PrayerTabRoute<void>(
-        builder: (_) => SettingsScreen(
-          onOpenHome: () => navigator.popUntil((route) => route == homeRoute),
-          onOpenGrid: () {
-            navigator.popUntil((route) => route == homeRoute);
-            _openGrid();
-          },
-        ),
-      ),
-    );
+    PrayerTabRoute.open(context, (_) => const SettingsScreen());
   }
 
   @override

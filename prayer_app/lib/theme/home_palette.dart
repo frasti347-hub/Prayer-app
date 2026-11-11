@@ -162,7 +162,9 @@ class HomePalette extends ThemeExtension<HomePalette> {
       (_themes[base] ??= {})[this] ??= _theme(base);
 
   ThemeData _theme(ThemeData base) {
-    final noBorder = OutlineInputBorder(
+    // A filled border, so a field's label floats inside its box. An outline
+    // with no line left the label hanging on an edge that is not drawn.
+    final noBorder = UnderlineInputBorder(
       borderRadius: BorderRadius.circular(14),
       borderSide: BorderSide.none,
     );

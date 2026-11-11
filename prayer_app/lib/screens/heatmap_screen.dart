@@ -44,19 +44,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
       widget.onOpenSettings!();
       return;
     }
-    final navigator = Navigator.of(context);
-    final gridRoute = ModalRoute.of(context)!;
-    navigator.push(
-      PrayerTabRoute<void>(
-        builder: (_) => SettingsScreen(
-          onOpenHome: () {
-            navigator.popUntil((route) => route == gridRoute);
-            navigator.maybePop();
-          },
-          onOpenGrid: () => navigator.popUntil((route) => route == gridRoute),
-        ),
-      ),
-    );
+    PrayerTabRoute.open(context, (_) => const SettingsScreen());
   }
 
   @override
@@ -123,7 +111,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
           ? null
           : PrayerNavigationBar(
               activeTab: PrayerTab.grid,
-              onHome: () => Navigator.of(context).maybePop(),
+              onHome: () => PrayerTabRoute.home(context),
               onGrid: () {},
               onSettings: _openSettings,
             ),
