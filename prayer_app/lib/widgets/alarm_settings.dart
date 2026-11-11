@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../navigation/prayer_tab_route.dart';
 import '../services/device_settings_service.dart';
+import '../services/perf_trace.dart';
 import '../services/prayer_alarm_service.dart';
 import '../screens/alarms_screen.dart';
 
@@ -14,7 +15,9 @@ class AlarmSettings extends StatefulWidget {
 
 class _AlarmSettingsState extends State<AlarmSettings>
     with WidgetsBindingObserver {
-  AlarmDeliveryStatus? _status;
+  // The last status read, shown at once when Settings reopens.
+  static AlarmDeliveryStatus? _lastStatus;
+  AlarmDeliveryStatus? _status = _lastStatus;
   String? _error;
   bool _busy = false;
   @override
@@ -37,8 +40,14 @@ class _AlarmSettingsState extends State<AlarmSettings>
 
   Future<void> _refresh() async {
     try {
+      if (_status == null) {
+        // Show the current access first; reconciling can only add alarms.
+        final current = await PrayerAlarmService.instance.status();
+        if (mounted) setState(() => _status = current);
+      }
+      PerfTrace.markDrawn('settings_reminders_ready');
       await PrayerAlarmService.instance.reconcile();
-      final value = await PrayerAlarmService.instance.status();
+      final value = _lastStatus = await PrayerAlarmService.instance.status();
       await widget.onChanged?.call();
       if (mounted) {
         setState(() {
@@ -147,9 +156,9 @@ class _AlarmSettingsState extends State<AlarmSettings>
               'Upcoming alarms, timing and ringtone for each namaz',
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              PrayerTabRoute<void>(builder: (_) => const AlarmsScreen()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(PrayerTabRoute<void>(builder: (_) => const AlarmsScreen())),
           ),
         ],
       ),

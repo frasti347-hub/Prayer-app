@@ -33,6 +33,21 @@ abstract interface class PrayerLocationService {
 }
 
 class PhonePrayerLocationService implements PrayerLocationService {
+  /// A fix the phone already holds from the last few minutes is as good for
+  /// prayer times as a new one, and avoids waiting seconds for the GPS.
+  static const _recentFix = Duration(minutes: 10);
+
+  static Future<Position?> _recentPosition() async {
+    try {
+      final position = await Geolocator.getLastKnownPosition();
+      if (position == null) return null;
+      final age = DateTime.now().difference(position.timestamp);
+      return age.isNegative || age > _recentFix ? null : position;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<PrayerCalculationSettings> locate({
     required bool requestPermission,
@@ -56,14 +71,16 @@ class PhonePrayerLocationService implements PrayerLocationService {
       );
     }
     try {
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          // Balanced accuracy can wait for an unavailable network fix on an
-          // emulator. High accuracy also activates its GPS provider.
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
+      final position =
+          await _recentPosition() ??
+          await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              // Balanced accuracy can wait for an unavailable network fix on
+              // an emulator. High accuracy also activates its GPS provider.
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 20),
+            ),
+          );
       PrayerTimeZones.initialize();
       final zone = finder.findLocation(position.longitude, position.latitude);
       if (zone == null) {

@@ -186,6 +186,35 @@ class HomeController extends ChangeNotifier {
     );
   }
 
+  /// Reads only what is already saved, so startup can draw Home in its first
+  /// frame. [refresh] still follows to update the location and schedules.
+  Future<void> loadSaved() async {
+    if (_disposed) return;
+    final source =
+        database ?? scheduleService?.database ?? DatabaseHelper.instance;
+    try {
+      final preferences = loadAlarmPreferences
+          ?.call()
+          .then<List<PrayerAlarmConfig>?>(
+            (value) => value,
+            onError: (Object _) => null,
+          );
+      final settings = await source.getCalculationSettings();
+      final saved = _readSaved(source, settings);
+      final configs = await preferences;
+      if (configs != null) {
+        _alarmPreferences = {for (final value in configs) value.prayer: value};
+      }
+      await saved;
+      if (_disposed) return;
+      _applySaved();
+      _updateTime();
+      notifyListeners();
+    } catch (_) {
+      // The refresh that follows reports storage problems.
+    }
+  }
+
   Future<void> refresh({bool updateLocation = false}) {
     if (_disposed) return Future.value();
     final active = _refreshing;

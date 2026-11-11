@@ -7,6 +7,7 @@ import '../data/prayer_values.dart';
 import '../navigation/prayer_tab_route.dart';
 import '../state/heatmap_controller.dart';
 import '../services/backend_services.dart';
+import '../services/perf_trace.dart';
 import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
@@ -67,7 +68,14 @@ class _HeatmapScreenState extends State<HeatmapScreen>
         );
     _scroll.addListener(_loadOlderNearTop);
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_controller.refresh());
+    PerfTrace.markDrawn(
+      _controller.hasSnapshot ? 'history_ready' : 'history_first_frame',
+    );
+    unawaited(
+      _controller.refresh().whenComplete(
+        () => PerfTrace.markDrawn('history_loaded'),
+      ),
+    );
   }
 
   void _loadOlderNearTop() {

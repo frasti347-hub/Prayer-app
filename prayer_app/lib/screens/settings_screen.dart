@@ -7,6 +7,7 @@ import '../services/device_settings_service.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../services/prayer_schedule_service.dart';
 import '../services/backend_services.dart';
+import '../services/perf_trace.dart';
 import '../state/settings_controller.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_navigation_bar.dart';
@@ -37,19 +38,38 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen>
     with WidgetsBindingObserver {
+  // The last values read from the phone, shown at once when the tab reopens.
+  static DeviceSettingsSnapshot? _lastSnapshot;
+  static PrayerCalculationSettings? _lastCalculation;
+
   late final SettingsController _controller;
 
   @override
   void initState() {
     super.initState();
+    final shared = widget.controller;
+    final remembered = shared == null && _lastSnapshot != null;
     _controller =
-        widget.controller ??
-        SettingsController(
-          scheduleService: PrayerScheduleService.instance,
-          signOut: BackendServices.auth?.signOut,
-        );
+        shared ??
+        (SettingsController(
+            scheduleService: PrayerScheduleService.instance,
+            signOut: BackendServices.auth?.signOut,
+          )
+          ..snapshot = _lastSnapshot ?? const DeviceSettingsSnapshot()
+          ..calculationSettings = _lastCalculation
+          ..addListener(_remember));
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_controller.refresh());
+    PerfTrace.markDrawn(remembered ? 'settings_ready' : 'settings_first_frame');
+    unawaited(
+      _controller.refresh().whenComplete(
+        () => PerfTrace.markDrawn('settings_ready'),
+      ),
+    );
+  }
+
+  void _remember() {
+    _lastSnapshot = _controller.snapshot;
+    _lastCalculation = _controller.calculationSettings;
   }
 
   @override

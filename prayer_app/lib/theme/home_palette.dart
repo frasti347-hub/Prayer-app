@@ -102,7 +102,13 @@ class HomePalette extends ThemeExtension<HomePalette> {
         : Brightness.light,
   );
 
-  ThemeData theme(ThemeData base) => base.copyWith(
+  // Home rebuilds every minute; its theme only changes with the artwork.
+  static final _themes = Expando<Map<HomePalette, ThemeData>>();
+
+  ThemeData theme(ThemeData base) =>
+      (_themes[base] ??= {})[this] ??= _theme(base);
+
+  ThemeData _theme(ThemeData base) => base.copyWith(
     extensions: [...base.extensions.values, this],
     brightness: brightness,
     scaffoldBackgroundColor: background,

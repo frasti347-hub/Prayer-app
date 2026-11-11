@@ -9,6 +9,7 @@ import '../data/prayer_values.dart';
 import '../navigation/prayer_tab_route.dart';
 import '../services/prayer_alarm_service.dart';
 import '../services/debug_alarm_service.dart';
+import '../services/perf_trace.dart';
 import '../services/prayer_schedule_service.dart';
 import '../theme/prayer_theme.dart';
 import '../widgets/prayer_components.dart';
@@ -29,8 +30,13 @@ class AlarmsScreen extends StatefulWidget {
 
 class _AlarmsScreenState extends State<AlarmsScreen>
     with WidgetsBindingObserver {
-  AlarmOverview? _overview;
-  PrayerCalculationSettings? _location;
+  // The last alarms read from the phone, shown at once when the tab reopens.
+  static AlarmOverview? _lastOverview;
+  static PrayerCalculationSettings? _lastLocation;
+
+  bool get _live => widget.load == null && PrayerAlarmService.supported;
+  late AlarmOverview? _overview = _live ? _lastOverview : null;
+  late PrayerCalculationSettings? _location = _live ? _lastLocation : null;
   String? _error;
   bool _loading = false;
   PrayerName? _saving;
@@ -40,6 +46,9 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PerfTrace.markDrawn(
+      _overview == null ? 'alarms_first_frame' : 'alarms_ready',
+    );
     unawaited(_refresh());
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => _refresh());
   }
@@ -60,21 +69,24 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     if (_loading) return;
     _loading = true;
     try {
-      if (widget.load == null && PrayerAlarmService.supported) {
+      if (_live) {
+        if (_overview == null) {
+          // Show what is already scheduled without waiting for the reconcile.
+          try {
+            _location = await PrayerScheduleService.instance.database
+                .getCalculationSettings();
+            await _show();
+          } catch (_) {
+            // The reconciled read below reports what went wrong.
+          }
+        }
         // Building schedules reconciles alarms through onSchedulesChanged.
         _location = await PrayerScheduleService.instance.refresh(
           DateTime.now(),
         );
         if (_location == null) await PrayerAlarmService.instance.reconcile();
       }
-      final overview =
-          await (widget.load?.call() ?? PrayerAlarmService.instance.overview());
-      if (mounted) {
-        setState(() {
-          _overview = overview;
-          _error = null;
-        });
-      }
+      await _show();
     } catch (_) {
       if (mounted) {
         setState(
@@ -84,6 +96,21 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     } finally {
       _loading = false;
     }
+  }
+
+  Future<void> _show() async {
+    final overview =
+        await (widget.load?.call() ?? PrayerAlarmService.instance.overview());
+    if (_live) {
+      _lastOverview = overview;
+      _lastLocation = _location;
+    }
+    if (!mounted) return;
+    setState(() {
+      _overview = overview;
+      _error = null;
+    });
+    PerfTrace.markDrawn('alarms_ready');
   }
 
   DateTime _local(DateTime time) =>
@@ -155,9 +182,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   void _openHistory() {
     final navigator = Navigator.of(context);
     navigator.popUntil((route) => route.isFirst);
-    navigator.push(
-      PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
-    );
+    navigator.push(PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()));
   }
 
   void _openSettings() {

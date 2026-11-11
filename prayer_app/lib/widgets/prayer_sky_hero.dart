@@ -7,6 +7,7 @@ import '../config/home_artwork_settings.dart';
 import '../data/hijri_date.dart';
 import '../data/moon_phase.dart';
 import '../data/sky_cycle.dart';
+import '../services/perf_trace.dart';
 import '../state/home_controller.dart';
 import '../theme/home_palette.dart';
 import '../theme/prayer_theme.dart';
@@ -251,6 +252,12 @@ class _Artwork extends StatelessWidget {
               key: const Key('home-artwork'),
               fit: BoxFit.cover,
               alignment: Alignment.bottomCenter,
+              frameBuilder: PerfTrace.enabled
+                  ? (context, child, frame, _) {
+                      if (frame != null) PerfTrace.markDrawn('home_artwork');
+                      return child;
+                    }
+                  : null,
             ),
           ),
         ),
