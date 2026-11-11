@@ -92,6 +92,22 @@ void main() {
         ).readAsBytes().then(ByteData.sublistView),
       );
       await icons.load();
+      for (final (family, files) in [
+        ('Outfit', ['Regular', 'Medium', 'SemiBold', 'Bold']),
+        ('Fraunces', ['SemiBold']),
+        ('SFRounded', ['SF-Pro-Rounded-Heavy']),
+      ]) {
+        final app = FontLoader(family);
+        for (final file in files) {
+          final name = file.startsWith('SF') ? file : '$family-$file';
+          app.addFont(
+            File('assets/fonts/$name.ttf')
+                .readAsBytes()
+                .then(ByteData.sublistView),
+          );
+        }
+        await app.load();
+      }
     });
 
     final home = HomeFixture();
@@ -215,6 +231,12 @@ void main() {
         for (final scene in ['daytime', 'evening', 'night']) {
           await precacheImage(
             AssetImage('Images/kaaba_palms-$scene.png'),
+            context,
+          );
+        }
+        for (final scene in ['dawn', 'daytime', 'evening', 'night']) {
+          await precacheImage(
+            AssetImage('Images/homepage-$scene.png'),
             context,
           );
         }

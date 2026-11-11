@@ -51,6 +51,22 @@ void main() {
         ).readAsBytes().then(ByteData.sublistView),
       );
       await icons.load();
+      for (final (family, files) in [
+        ('Outfit', ['Regular', 'Medium', 'SemiBold', 'Bold']),
+        ('Fraunces', ['SemiBold']),
+        ('SFRounded', ['SF-Pro-Rounded-Heavy']),
+      ]) {
+        final app = FontLoader(family);
+        for (final file in files) {
+          final name = file.startsWith('SF') ? file : '$family-$file';
+          app.addFont(
+            File('assets/fonts/$name.ttf')
+                .readAsBytes()
+                .then(ByteData.sublistView),
+          );
+        }
+        await app.load();
+      }
     });
     final boundary = GlobalKey();
     final controller = HomeFixture();

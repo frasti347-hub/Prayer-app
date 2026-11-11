@@ -17,7 +17,7 @@ A Flutter app for Android that helps you keep track of the five daily prayers. I
 
 ## Screenshots
 
-Fresh renders from the app on `main`, updated 20 October 2026, including the redesigned alarm screens and compact upcoming-alarm cards. These use the actual Flutter screens with sample schedules, history, device permissions, and ringtone names, not live account data.
+Fresh renders from the app on `main`, updated 11 November 2026, showing the Outfit and Fraunces typography, the Home sky arc, and the time-adaptive Kaaba artwork across every page. These use the actual Flutter screens with sample schedules, history, device permissions, and ringtone names, not live account data.
 
 <table>
   <tr>
@@ -26,7 +26,7 @@ Fresh renders from the app on `main`, updated 20 October 2026, including the red
     <th>Onboarding 3 of 3</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/onboarding-1.png" alt="First onboarding screen with daytime Kaaba artwork and an introduction to daily prayer" width="240"></td>
+    <td><img src="docs/screenshots/onboarding-1.png" alt="First onboarding screen with daytime Kaaba artwork in an arch and an introduction to daily prayer" width="240"></td>
     <td><img src="docs/screenshots/onboarding-2.png" alt="Second onboarding screen with evening Kaaba artwork and a message about prayer reminders" width="240"></td>
     <td><img src="docs/screenshots/onboarding-3.png" alt="Third onboarding screen with nighttime Kaaba artwork and an introduction to the app as a prayer reminder" width="240"></td>
   </tr>
@@ -36,9 +36,9 @@ Fresh renders from the app on `main`, updated 20 October 2026, including the red
     <th>Prayer schedule</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/home-day.png" alt="Daytime Kaaba artwork with the sun path, next prayer countdown, and Hijri date" width="240"></td>
-    <td><img src="docs/screenshots/home-night.png" alt="Nighttime Kaaba artwork with the moon path and tomorrow's next prayer" width="240"></td>
-    <td><img src="docs/screenshots/prayer-schedule.png" alt="Today's five prayer times with status labels and the next prayer highlighted" width="240"></td>
+    <td><img src="docs/screenshots/home-day.png" alt="Daytime Home screen with the next prayer countdown, Hijri date, sun arc over the Kaaba, and today's prayer list" width="240"></td>
+    <td><img src="docs/screenshots/home-night.png" alt="Nighttime Home screen with the moon arc over the Kaaba, tomorrow's Fajr countdown, and completed prayers" width="240"></td>
+    <td><img src="docs/screenshots/prayer-schedule.png" alt="Evening Home screen with all five prayer times, status labels, and Maghrib highlighted as next" width="240"></td>
   </tr>
   <tr>
     <th>Prayer history</th>
@@ -46,9 +46,9 @@ Fresh renders from the app on `main`, updated 20 October 2026, including the red
     <th>Sign in</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/history.png" alt="Prayer history grid with a date column and five prayer columns" width="240"></td>
-    <td><img src="docs/screenshots/settings.png" alt="Location, prayer calculation, and Android settings controls" width="240"></td>
-    <td><img src="docs/screenshots/sign-in.png" alt="Email and password sign-in form" width="240"></td>
+    <td><img src="docs/screenshots/history.png" alt="Prayer history grid under evening Kaaba artwork, with a date column, five prayer columns, and an outcome legend" width="240"></td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings with location, calculation method, Asr calculation, and prayer reminder controls" width="240"></td>
+    <td><img src="docs/screenshots/sign-in.png" alt="Welcome back sign-in form with email, password, and Continue with Google" width="240"></td>
   </tr>
   <tr>
     <th>Prayer alarms</th>
