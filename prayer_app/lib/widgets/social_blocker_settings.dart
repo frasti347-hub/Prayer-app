@@ -67,15 +67,14 @@ class _SocialBlockerSettingsState extends State<SocialBlockerSettings>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => ListTile(
+    builder: (context, _) => PageTile(
       key: const Key('social-blocker-settings'),
-      leading: const PageIconTile(Icons.self_improvement),
-      title: const Text('Social app blocker'),
-      subtitle: Text(
-        _controller.error ??
-            _controller.status?.summary ??
-            'Checking blocker...',
-      ),
+      icon: Icons.self_improvement,
+      title: 'Social app blocker',
+      subtitle:
+          _controller.error ??
+          _controller.status?.summary ??
+          'Checking blocker...',
       trailing: Switch(
         key: const Key('social-blocker-settings-switch'),
         value: _controller.status?.enabled ?? false,

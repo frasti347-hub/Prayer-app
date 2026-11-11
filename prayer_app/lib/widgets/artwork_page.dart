@@ -441,6 +441,83 @@ class PagePanel extends StatelessWidget {
   }
 }
 
+/// A titled box of rows on an artwork page, with a line between rows.
+class PageSection extends StatelessWidget {
+  const PageSection({
+    required this.title,
+    required this.children,
+    this.highlighted = false,
+    super.key,
+  });
+  final String title;
+  final List<Widget> children;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageSectionHeading(
+          title,
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+        ),
+        PagePanel(
+          padding: EdgeInsets.zero,
+          highlighted: highlighted,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A row in a [PageSection]: an icon tile, a title and an optional detail.
+/// Rows that open something show a chevron unless given another [trailing].
+class PageTile extends StatelessWidget {
+  const PageTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.iconActive = true,
+    super.key,
+  });
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool iconActive;
+
+  /// The spinner a row shows in place of its chevron while it works.
+  static const busy = SizedBox.square(
+    dimension: 20,
+    child: CircularProgressIndicator(strokeWidth: 2),
+  );
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+    leading: PageIconTile(icon, active: iconActive),
+    title: Text(title),
+    subtitle: subtitle == null ? null : Text(subtitle!),
+    trailing:
+        trailing ?? (onTap == null ? null : const Icon(Icons.chevron_right)),
+    onTap: onTap,
+  );
+}
+
 /// A section title on an artwork page.
 class PageSectionHeading extends StatelessWidget {
   const PageSectionHeading(

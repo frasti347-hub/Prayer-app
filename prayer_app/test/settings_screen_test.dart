@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/screens/app_permissions_screen.dart';
 import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/intro_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
@@ -74,22 +75,37 @@ void main() {
     },
   );
 
-  testWidgets('permission row opens Android settings only after being tapped', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(theme: PrayerTheme.dark, home: const SettingsScreen()),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Not allowed'), findsWidgets);
-    expect(opened, isEmpty);
-    final notifications = find.byKey(const Key('setting-notifications'));
-    await tester.ensureVisible(notifications);
-    await tester.tap(notifications);
-    await tester.pumpAndSettle();
-    expect(opened, ['notifications']);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'App permissions lists each permission and opens its Android setting',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(theme: PrayerTheme.dark, home: const SettingsScreen()),
+      );
+      await tester.pumpAndSettle();
+      // Settings shows one row for every permission, with how many are off.
+      expect(find.byKey(const Key('setting-notifications')), findsNothing);
+      final permissions = find.byKey(const Key('open-app-permissions'));
+      await tester.ensureVisible(permissions);
+      expect(
+        find.descendant(
+          of: permissions,
+          matching: find.text('3 permissions are off'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(permissions);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppPermissionsScreen), findsOneWidget);
+      expect(find.textContaining('Not allowed'), findsWidgets);
+      expect(opened, isEmpty);
+      final notifications = find.byKey(const Key('setting-notifications'));
+      await tester.ensureVisible(notifications);
+      await tester.tap(notifications);
+      await tester.pumpAndSettle();
+      expect(opened, ['notifications']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'logout runs sign-out and removes the authenticated navigation stack',

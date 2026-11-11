@@ -11,6 +11,7 @@ import '../services/perf_trace.dart';
 import '../state/settings_controller.dart';
 import '../navigation/prayer_tab_route.dart';
 import '../widgets/artwork_page.dart';
+import 'app_permissions_screen.dart';
 import 'heatmap_screen.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import 'intro_screen.dart';
@@ -19,7 +20,6 @@ import '../services/prayer_alarm_service.dart';
 import '../widgets/alarm_settings.dart';
 import '../services/social_blocker_repository.dart';
 import '../widgets/social_blocker_settings.dart';
-import '../widgets/social_blocker_permissions.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -153,20 +153,15 @@ class _SettingsScreenState extends State<SettingsScreen>
         children: [
           if (_controller.scheduleService != null)
             _section('Prayer calculation', [
-              ListTile(
+              PageTile(
                 key: const Key('update-prayer-location'),
-                leading: const PageIconTile(Icons.my_location_outlined),
-                title: const Text('Use current location'),
-                subtitle: Text(
-                  _controller.calculationSettings?.timeZone ??
-                      'Allow location access to calculate prayer times',
-                ),
+                icon: Icons.my_location_outlined,
+                title: 'Use current location',
+                subtitle:
+                    _controller.calculationSettings?.timeZone ??
+                    'Allow location access to calculate prayer times',
                 trailing: _controller.isUpdatingSchedule
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? PageTile.busy
                     : const Icon(Icons.refresh),
                 onTap: _controller.isUpdatingSchedule
                     ? null
@@ -270,96 +265,45 @@ class _SettingsScreenState extends State<SettingsScreen>
               'Manage automatic time and timezone',
             ),
           ]),
-          _section('Permissions', [
-            if (SocialBlockerRepository.supported)
-              const SocialBlockerPermissions(),
-            _setting(
-              DeviceSetting.locationPermission,
-              Icons.location_on_outlined,
-              'Location access',
-              'Allow location access to calculate prayer times',
-            ),
-            _setting(
-              DeviceSetting.locationServices,
-              Icons.my_location_outlined,
-              'Location services',
-              'Manage the phone’s location services',
-            ),
-            _setting(
-              DeviceSetting.notifications,
-              Icons.notifications_outlined,
-              'Notifications',
-              'Allow prayer reminder notifications',
-            ),
-            _setting(
-              DeviceSetting.exactAlarms,
-              Icons.alarm_outlined,
-              'Exact alarms',
-              'Allow alarms at their scheduled times',
-            ),
-            _setting(
-              DeviceSetting.fullScreenAlarms,
-              Icons.fullscreen_outlined,
-              'Full-screen alarms',
-              'Allow alarms over the lock screen',
-            ),
-            _setting(
-              DeviceSetting.displayOverApps,
-              Icons.layers_outlined,
-              'Display over other apps',
-              'Show the alarm screen while using another app',
-            ),
-            _setting(
-              DeviceSetting.batteryOptimisation,
-              Icons.battery_saver_outlined,
-              'Background battery access',
-              'Review background battery restrictions',
-            ),
-            _setting(
-              DeviceSetting.appPermissions,
-              Icons.shield_outlined,
-              'App permissions',
-              'Review this app’s permissions',
-            ),
-          ]),
           _section('App', [
-            if (kDebugMode)
-              ListTile(
-                key: const Key('open-alarm-test-tools'),
-                leading: const PageIconTile(Icons.science_outlined),
-                title: const Text('Alarm test tools'),
-                subtitle: const Text(
-                  'Password required. Separate test history.',
+            PageTile(
+              key: const Key('open-app-permissions'),
+              icon: Icons.shield_outlined,
+              title: 'App permissions',
+              subtitle: _permissionsSummary(),
+              onTap: () => Navigator.of(context).push(
+                PrayerTabRoute<void>(
+                  builder: (_) => AppPermissionsScreen(controller: _controller),
                 ),
-                trailing: const Icon(Icons.chevron_right),
+              ),
+            ),
+            if (kDebugMode)
+              PageTile(
+                key: const Key('open-alarm-test-tools'),
+                icon: Icons.science_outlined,
+                title: 'Alarm test tools',
+                subtitle: 'Password required. Separate test history.',
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const AlarmTestScreen(),
                   ),
                 ),
               ),
-            ListTile(
-              leading: const PageIconTile(Icons.info_outline),
-              title: const Text('About'),
+            PageTile(
+              icon: Icons.info_outline,
+              title: 'About',
               subtitle: _controller.snapshot.appVersion == null
                   ? null
-                  : Text('Version ${_controller.snapshot.appVersion}'),
-              trailing: const Icon(Icons.chevron_right),
+                  : 'Version ${_controller.snapshot.appVersion}',
               onTap: _about,
             ),
           ]),
           _section('Account', [
-            ListTile(
+            PageTile(
               key: const Key('settings-logout'),
-              leading: const PageIconTile(Icons.logout_outlined),
-              title: const Text('Log out'),
-              trailing: _controller.isLoggingOut
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chevron_right),
+              icon: Icons.logout_outlined,
+              title: 'Log out',
+              trailing: _controller.isLoggingOut ? PageTile.busy : null,
               onTap: _controller.isLoggingOut ? null : _logOut,
             ),
           ]),
@@ -372,30 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     String title,
     List<Widget> rows, {
     bool highlighted = false,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PageSectionHeading(
-          title,
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-        ),
-        PagePanel(
-          padding: EdgeInsets.zero,
-          highlighted: highlighted,
-          child: Column(
-            children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                rows[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  }) => PageSection(title: title, highlighted: highlighted, children: rows);
 
   Widget _setting(
     DeviceSetting setting,
@@ -404,14 +325,21 @@ class _SettingsScreenState extends State<SettingsScreen>
     String hint,
   ) {
     final status = _controller.snapshot.statuses[setting];
-    return ListTile(
+    return PageTile(
       key: Key('setting-${setting.name}'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-      leading: PageIconTile(icon),
-      title: Text(title),
-      subtitle: Text(status == null ? hint : '$hint\n$status'),
-      trailing: const Icon(Icons.chevron_right),
+      icon: icon,
+      title: title,
+      subtitle: status == null ? hint : '$hint\n$status',
       onTap: () => _open(setting),
     );
+  }
+
+  String _permissionsSummary() {
+    final missing = AppPermissionsScreen.missing(_controller.snapshot);
+    return switch (missing) {
+      0 => 'Location, alarms and app blocking access',
+      1 => '1 permission is off',
+      _ => '$missing permissions are off',
+    };
   }
 }

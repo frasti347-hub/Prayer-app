@@ -80,6 +80,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The blocker's access rows live on the App permissions page in Settings.
+  Future<void> openPermissions(WidgetTester tester) async {
+    final row = find.byKey(const Key('open-app-permissions'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'Facebook and TikTok are selectable without changing other apps',
     (tester) async {
@@ -173,6 +181,7 @@ void main() {
       await open(tester);
       await tester.pageBack();
       await tester.pumpAndSettle();
+      await openPermissions(tester);
       final access = find.byKey(const Key('social-blocker-accessibility'));
       await tester.ensureVisible(access);
       await tester.tap(access);
@@ -206,6 +215,7 @@ void main() {
     await open(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await openPermissions(tester);
     final access = find.byKey(const Key('social-blocker-audio-access'));
     await tester.ensureVisible(access);
     await tester.tap(access);
@@ -404,6 +414,7 @@ void main() {
     await open(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await openPermissions(tester);
     final access = find.byKey(const Key('social-blocker-accessibility'));
     await tester.ensureVisible(access);
     await tester.tap(access);

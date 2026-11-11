@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../state/social_blocker_controller.dart';
+import 'artwork_page.dart';
 import 'social_blocker_disclosure.dart';
 
 class SocialBlockerPermissions extends StatefulWidget {
@@ -47,33 +48,32 @@ class _SocialBlockerPermissionsState extends State<SocialBlockerPermissions>
         : controller.repository.openAccessibility());
   });
 
+  String _status(bool audio) {
+    final status = controller.status;
+    if (controller.error != null) return controller.error!;
+    if (status == null) return 'Checking access...';
+    return (audio ? status.audioAccess : status.accessibility)
+        ? 'Allowed'
+        : 'Not allowed';
+  }
+
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
-    builder: (context, _) => Column(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => PageSection(
+      title: 'Social app blocker',
       children: [
         for (final audio in [false, true])
-          ListTile(
+          PageTile(
             key: Key(
               audio
                   ? 'social-blocker-audio-access'
                   : 'social-blocker-accessibility',
             ),
-            leading: Icon(
-              audio ? Icons.volume_off_outlined : Icons.accessibility_new,
-            ),
-            title: Text(audio ? 'Audio pausing access' : 'Accessibility'),
-            subtitle: Text(
-              controller.error ??
-                  (controller.status == null
-                      ? 'Checking access...'
-                      : (audio
-                            ? controller.status!.audioAccess
-                            : controller.status!.accessibility)
-                      ? 'Allowed'
-                      : 'Not allowed'),
-            ),
-            trailing: const Icon(Icons.chevron_right),
+            icon: audio ? Icons.volume_off_outlined : Icons.accessibility_new,
+            iconActive: _status(audio) == 'Allowed',
+            title: audio ? 'Audio pausing access' : 'Accessibility',
+            subtitle: _status(audio),
             onTap: controller.busy ? null : () => open(audio),
           ),
       ],
