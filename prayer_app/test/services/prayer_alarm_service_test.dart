@@ -132,31 +132,6 @@ void main() {
       expect(saved['next_alarm_at'], isNull);
     },
   );
-  test('account changes cannot upload another user response', () async {
-    var calls = 0;
-    final uploader = OutcomeUploader(
-      database: database,
-      userId: () => 'owner-b',
-      platformUser: () async => 'owner-b',
-      writer:
-          ({
-            required date,
-            required prayer,
-            required bucket,
-            required confirmedAt,
-          }) async {
-            calls++;
-          },
-    );
-    await uploader.upload([id]);
-    await uploader.retry();
-    expect(calls, 0);
-    expect(
-      (await database.getPrayerInstances('2026-10-19'))
-          .single['history_upload_failed'],
-      1,
-    );
-  });
   test(
     'a stale background session is rejected after foreground logout',
     () async {

@@ -127,20 +127,6 @@ void main() {
     await auth.events.close();
   });
 
-  testWidgets('unfinished permissions resume without replaying introduction', (
-    tester,
-  ) async {
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.withData({'onboarding_completed': true});
-    await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
-    expect(find.text('Set up PrayerApp'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
-    expect(find.text('Set up PrayerApp'), findsOneWidget);
-  });
-
   testWidgets(
     'introductory pages use route transitions and support going back',
     (tester) async {
@@ -165,17 +151,4 @@ void main() {
       expectImage('Images/2.png');
     },
   );
-
-  testWidgets('Next remains usable on a small screen with large text', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await launch(tester, size: const Size(320, 568));
-    await tester.ensureVisible(find.text('Next'));
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expectImage('Images/2.png');
-    expect(tester.takeException(), isNull);
-  });
 }

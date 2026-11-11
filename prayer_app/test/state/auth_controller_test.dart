@@ -81,15 +81,12 @@ void main() {
     expect(await absent.signIn('person@example.com', 'password123'), isFalse);
     expect(absent.error, contains('unavailable'));
   });
-  test(
-    'finishing a request after disposal does not notify listeners',
-    () async {
-      service.pending = Completer<void>();
-      final disposable = AuthController(service: service);
-      final request = disposable.signUp('person@example.com', 'password123');
-      disposable.dispose();
-      service.pending!.complete();
-      expect(await request, isTrue);
-    },
-  );
+  test('finishing a request after disposal completes without errors', () async {
+    service.pending = Completer<void>();
+    final disposable = AuthController(service: service);
+    final request = disposable.signUp('person@example.com', 'password123');
+    disposable.dispose();
+    service.pending!.complete();
+    expect(await request, isTrue);
+  });
 }

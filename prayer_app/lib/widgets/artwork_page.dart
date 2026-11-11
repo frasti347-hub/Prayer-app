@@ -459,10 +459,7 @@ class PageSection extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageSectionHeading(
-          title,
-          padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
-        ),
+        PageSectionHeading(title),
         PagePanel(
           padding: EdgeInsets.zero,
           highlighted: highlighted,
@@ -523,7 +520,7 @@ class PageSectionHeading extends StatelessWidget {
   const PageSectionHeading(
     this.title, {
     this.detail,
-    this.padding = const EdgeInsets.fromLTRB(4, 24, 4, 10),
+    this.padding = const EdgeInsets.fromLTRB(4, 18, 4, 10),
     super.key,
   });
   final String title;

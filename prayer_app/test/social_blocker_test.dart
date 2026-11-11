@@ -5,6 +5,8 @@ import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/social_blocker_settings.dart';
 
+import 'support/app_lifecycle.dart';
+
 void main() {
   const channel = MethodChannel('prayer_app/social_blocker');
   final calls = <MethodCall>[];
@@ -198,8 +200,7 @@ void main() {
       expect(calls.where((c) => c.method == 'openAccessibility').length, 1);
       status['accessibility'] = true;
       status['serviceRunning'] = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(
         find.descendant(of: access, matching: find.text('Allowed')),
@@ -239,8 +240,7 @@ void main() {
       1,
     );
     status['audioAccess'] = true;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    leaveAndReturn(tester);
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: access, matching: find.text('Allowed')),
@@ -344,8 +344,7 @@ void main() {
       );
       expect(status['enabled'], isFalse);
       status['audioAccess'] = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(status['enabled'], isTrue);
       expect(find.text('Set up social app blocking'), findsNothing);
@@ -394,15 +393,13 @@ void main() {
     await activate(tester);
     expect(find.text('Social app blocking'), findsOneWidget);
     status['accessibility'] = true;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    leaveAndReturn(tester);
     await tester.pumpAndSettle();
     expect(find.text('Social app audio pausing'), findsOneWidget);
     expect(status['enabled'], isFalse);
     expect(calls.where((c) => c.method.startsWith('open')), isEmpty);
     status['audioAccess'] = true;
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    leaveAndReturn(tester);
     await tester.pumpAndSettle();
     expect(status['enabled'], isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));

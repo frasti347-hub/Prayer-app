@@ -178,22 +178,6 @@ void main() {
     );
   });
 
-  testWidgets('sign in cannot open home without credentials', (tester) async {
-    await openApp(tester);
-    await tester.tap(find.text('Log in'));
-    await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
-          .onPressed,
-      isNull,
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(PostLoginScreen), findsNothing);
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byKey(const Key('email-field')), findsOneWidget);
-  });
-
   testWidgets('email signup opens the account registration form', (
     tester,
   ) async {

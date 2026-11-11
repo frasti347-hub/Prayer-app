@@ -30,8 +30,8 @@ class AlarmsScreen extends StatefulWidget {
   State<AlarmsScreen> createState() => _AlarmsScreenState();
 }
 
-class _AlarmsScreenState extends State<AlarmsScreen>
-    with WidgetsBindingObserver {
+class _AlarmsScreenState extends State<AlarmsScreen> {
+  late final AppLifecycleListener _lifecycle;
   // The last alarms read from the phone, shown at once when the tab reopens.
   static AlarmOverview? _lastOverview;
   static PrayerCalculationSettings? _lastLocation;
@@ -47,7 +47,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_refresh()));
     PerfTrace.markDrawn(
       _overview == null ? 'alarms_first_frame' : 'alarms_ready',
     );
@@ -58,13 +58,8 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refresh());
   }
 
   Future<void> _refresh() async {
@@ -215,7 +210,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_error != null) ...[
-            AlarmPanel(child: AlarmNotice(_error!, error: true)),
+            PagePanel(child: AlarmNotice(_error!, error: true)),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -234,16 +229,16 @@ class _AlarmsScreenState extends State<AlarmsScreen>
               ),
             ),
           if (overview != null) ...[
-            _nextAlarmPanel(queued),
-            const AlarmSectionHeading(
+            _nextPagePanel(queued),
+            const PageSectionHeading(
               'Daily alarms',
               detail: 'Tap a prayer to edit.',
             ),
             for (final config in overview.preferences)
               _prayerRow(context, config),
-            const AlarmSectionHeading('Upcoming alarms'),
+            const PageSectionHeading('Upcoming alarms'),
             if (queued.isEmpty)
-              AlarmPanel(
+              PagePanel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -285,9 +280,9 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     );
   }
 
-  Widget _nextAlarmPanel(List<UpcomingPrayerAlarm> queued) {
+  Widget _nextPagePanel(List<UpcomingPrayerAlarm> queued) {
     final next = queued.isEmpty ? null : queued.first;
-    return AlarmPanel(
+    return PagePanel(
       highlighted: next != null,
       padding: const EdgeInsets.all(22),
       child: Builder(
@@ -364,7 +359,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     required bool expanded,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: AlarmPanel(
+    child: PagePanel(
       padding: EdgeInsets.zero,
       child: ExpansionTile(
         initiallyExpanded: expanded,
@@ -407,7 +402,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     final enabled = _saving == null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: AlarmPanel(
+      child: PagePanel(
         padding: EdgeInsets.zero,
         child: Tooltip(
           message: 'Edit ${config.prayer.storedValue} alarm',
@@ -619,7 +614,7 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
     body: (context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AlarmPanel(
+        PagePanel(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           child: SwitchListTile.adaptive(
             title: const Text('Alarm enabled'),
@@ -632,11 +627,11 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
                 : (v) => setState(() => _value = _value.copyWith(enabled: v)),
           ),
         ),
-        const AlarmSectionHeading(
+        const PageSectionHeading(
           'When to ring',
           detail: 'Follows your prayer schedule automatically.',
         ),
-        AlarmPanel(
+        PagePanel(
           highlighted: _value.enabled,
           child: Builder(
             builder: (context) => Column(
@@ -687,11 +682,11 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
               'Fajr alarms and reminders stay before sunrise. Longer delays adjust as the window changes.',
             ),
           ),
-        const AlarmSectionHeading(
+        const PageSectionHeading(
           'Sound',
           detail: 'Choose what you hear when it is time.',
         ),
-        AlarmPanel(
+        PagePanel(
           padding: EdgeInsets.zero,
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(
@@ -853,7 +848,7 @@ class _AlarmRingtoneScreenState extends State<AlarmRingtoneScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) ...[
-          AlarmPanel(child: AlarmNotice(_error!, error: true)),
+          PagePanel(child: AlarmNotice(_error!, error: true)),
           TextButton(onPressed: _load, child: const Text('Retry')),
         ],
         if (_sounds == null && _error == null)
@@ -866,13 +861,13 @@ class _AlarmRingtoneScreenState extends State<AlarmRingtoneScreen>
             ),
           ),
         if (_sounds != null && _sounds!.isEmpty)
-          const AlarmPanel(
+          const PagePanel(
             child: AlarmNotice('No alarm sounds are available on this device.'),
           ),
         for (final sound in _sounds ?? <AlarmRingtone>[])
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: AlarmPanel(
+            child: PagePanel(
               highlighted: sound.uri == widget.selected,
               padding: EdgeInsets.zero,
               child: ListTile(

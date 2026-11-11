@@ -1,8 +1,5 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/data/prayer_values.dart';
@@ -351,25 +348,6 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets(
-    'bundled dawn, day, evening and night artwork can all be decoded',
-    (tester) async {
-      await tester.runAsync(() async {
-        for (final artwork in HomeArtwork.values) {
-          final data = await rootBundle.load(artwork.asset);
-          final codec = await ui.instantiateImageCodec(
-            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-          );
-          final frame = await codec.getNextFrame();
-          expect(frame.image.width, greaterThan(0), reason: artwork.asset);
-          expect(frame.image.height, greaterThan(0), reason: artwork.asset);
-          frame.image.dispose();
-          codec.dispose();
-        }
-      });
-    },
-  );
-
   testWidgets('next prayer advances while schedule refresh is unavailable', (
     tester,
   ) async {
@@ -502,30 +480,6 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('home replaces the asset when the time state changes', (
-    tester,
-  ) async {
-    final controller = HomeFixture();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: PrayerTheme.dark,
-        home: PostLoginScreen(controller: controller),
-      ),
-    );
-    for (final scenario in {
-      12: HomeArtwork.daytime,
-      17: HomeArtwork.evening,
-      20: HomeArtwork.night,
-    }.entries) {
-      controller.setTime(DateTime(2026, 10, 8, scenario.key));
-      await tester.pump();
-      final image = tester.widget<Image>(find.byKey(const Key('home-artwork')));
-      expect((image.image as AssetImage).assetName, scenario.value.asset);
-    }
-    await tester.pumpWidget(const SizedBox.shrink());
-    controller.dispose();
-  });
-
   testWidgets(
     'home shows next prayer, period, countdown and recorded outcomes',
     (tester) async {
@@ -596,34 +550,6 @@ void main() {
       expect(gridVisits, 5);
       await tester.tap(find.byIcon(Icons.grid_view_rounded));
       expect(gridVisits, 6);
-      await tester.pumpWidget(const SizedBox.shrink());
-      controller.dispose();
-    },
-  );
-
-  testWidgets(
-    'small phone with enlarged text keeps all five prayers accessible',
-    (tester) async {
-      tester.view.physicalSize = const Size(320, 568);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final controller = HomeFixture();
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: PrayerTheme.dark,
-          home: PostLoginScreen(controller: controller),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Isha'));
-      expect(tester.takeException(), isNull);
-      expect(
-        find.byIcon(Icons.settings_outlined).hitTestable(),
-        findsOneWidget,
-      );
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
     },

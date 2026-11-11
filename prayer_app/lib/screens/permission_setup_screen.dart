@@ -152,8 +152,8 @@ class PermissionSetupScreen extends StatefulWidget {
   State<PermissionSetupScreen> createState() => _PermissionSetupScreenState();
 }
 
-class _PermissionSetupScreenState extends State<PermissionSetupScreen>
-    with WidgetsBindingObserver {
+class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
+  late final AppLifecycleListener _lifecycle;
   late final PermissionSetupService _service;
   final _skipped = <String>{};
   DeviceSettingsSnapshot? _snapshot;
@@ -184,7 +184,11 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
         AndroidPermissionSetupService(
           blockerOnly: widget.scope == PermissionScope.blocker,
         );
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (!_loading) unawaited(_refresh());
+      },
+    );
     unawaited(_load());
   }
 
@@ -228,11 +232,6 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
         _loading = false;
       });
     }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_loading) unawaited(_refresh());
   }
 
   Future<void> _enable([_PermissionStep? requestedStep]) async {
@@ -309,7 +308,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
   }
 

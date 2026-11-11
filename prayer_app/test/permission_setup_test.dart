@@ -7,6 +7,8 @@ import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'support/app_lifecycle.dart';
+
 class PermissionFixture implements PermissionSetupService {
   final grants = <DeviceSetting, String>{
     for (final s in DeviceSetting.values) s: 'Not allowed',
@@ -68,8 +70,7 @@ void main() {
       expect(service.requested, [DeviceSetting.locationPermission]);
       expect(finished, isFalse);
       service.grants[DeviceSetting.locationPermission] = 'Allowed';
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(find.text('Notifications'), findsOneWidget);
       expect(service.requested.length, 1);
@@ -187,6 +188,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Destination'), findsOneWidget);
     expect(find.text('Set up PrayerApp'), findsNothing);
+    expect(find.text('Background battery access'), findsNothing);
     expect(service.requested, isEmpty);
   });
 
@@ -271,33 +273,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(completed, 1);
     },
   );
-  testWidgets(
-    'already allowed background battery access never shows its prompt',
-    (tester) async {
-      final service = PermissionFixture();
-      service.grants.addAll({
-        for (final s in DeviceSetting.values) s: 'Allowed',
-      });
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PermissionGate(
-            service: service,
-            child: const Scaffold(body: Text('Destination')),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Background battery access'), findsNothing);
-      expect(find.text('Destination'), findsOneWidget);
-    },
-  );
-
   testWidgets(
     'allowing background battery access advances automatically on return',
     (tester) async {
@@ -323,8 +303,7 @@ void main() {
       expect(service.requested, [DeviceSetting.batteryOptimisation]);
       expect(find.text('Next'), findsNothing);
       service.grants[DeviceSetting.batteryOptimisation] = 'Allowed';
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(find.text('Next'), findsNothing);
       expect(find.text('Not now'), findsNothing);

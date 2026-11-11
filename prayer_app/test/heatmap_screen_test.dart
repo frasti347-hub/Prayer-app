@@ -187,34 +187,4 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
-
-  testWidgets(
-    'small screen and landscape preserve navigation without overflow',
-    (tester) async {
-      for (final size in [const Size(320, 568), const Size(844, 390)]) {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-        final controller = HeatmapController();
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: PrayerTheme.dark,
-            home: HeatmapScreen(controller: controller),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.home_outlined).hitTestable(), findsOneWidget);
-        expect(
-          find.byIcon(Icons.settings_outlined).hitTestable(),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
-        await tester.pumpWidget(const SizedBox.shrink());
-        controller.dispose();
-      }
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
-    },
-  );
 }

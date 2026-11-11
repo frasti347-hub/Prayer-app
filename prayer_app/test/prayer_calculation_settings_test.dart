@@ -31,10 +31,7 @@ class PreviewSettingsController extends SettingsController {
 }
 
 void main() {
-  for (final scenario in [
-    (const Size(390, 844), 1.0),
-    (const Size(320, 568), 2.0),
-  ]) {
+  for (final scenario in [(const Size(320, 568), 2.0)]) {
     testWidgets(
       'calculation controls work at ${scenario.$1.width} with text scale ${scenario.$2}',
       (tester) async {

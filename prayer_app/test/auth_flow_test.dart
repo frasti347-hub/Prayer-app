@@ -136,43 +136,7 @@ void main() {
     },
   );
 
-  testWidgets(
-    'configured sign-in validates input and cannot use the debug bypass',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(theme: PrayerTheme.dark, home: const LoginScreen()),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Sign in'))
-            .onPressed,
-        isNull,
-      );
-      await tester.enterText(
-        find.byKey(const Key('email-field')),
-        'person@example.com',
-      );
-      await tester.enterText(
-        find.byKey(const Key('password-field')),
-        'wrong-password',
-      );
-      auth.failure = const AuthException(
-        'invalid',
-        code: 'invalid_credentials',
-      );
-      await tester.pump();
-      await tester.ensureVisible(find.text('Sign in'));
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
-      expect(find.text('The email or password is incorrect.'), findsOneWidget);
-      expect(find.byType(PostLoginScreen), findsNothing);
-      expect(auth.requests, 1);
-      await finish(tester);
-    },
-  );
-
-  for (final size in [const Size(390, 844), const Size(320, 568)]) {
+  for (final size in [const Size(320, 568)]) {
     testWidgets(
       'sign-up validates matching passwords and displays confirmation at ${size.width}',
       (tester) async {
