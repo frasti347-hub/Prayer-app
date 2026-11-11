@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../data/prayer_values.dart';
+import '../theme/home_palette.dart';
 import '../theme/prayer_theme.dart';
+import 'artwork_page.dart';
 
-/// Visual elements scoped to alarm screens. The app's shared theme is unchanged.
+/// Alarm screens use the artwork page boxes and headings.
 class AlarmPanel extends StatelessWidget {
   const AlarmPanel({
     required this.child,
@@ -17,19 +19,8 @@ class AlarmPanel extends StatelessWidget {
   final bool highlighted;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: highlighted ? PrayerColors.raised : PrayerColors.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(24),
-      side: BorderSide(
-        color: highlighted
-            ? PrayerColors.gold.withValues(alpha: .5)
-            : PrayerColors.border,
-      ),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: Padding(padding: padding, child: child),
-  );
+  Widget build(BuildContext context) =>
+      PagePanel(padding: padding, highlighted: highlighted, child: child);
 }
 
 class AlarmSectionHeading extends StatelessWidget {
@@ -38,21 +29,10 @@ class AlarmSectionHeading extends StatelessWidget {
   final String? detail;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 28, bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-        ),
-        if (detail != null) ...[
-          const SizedBox(height: 4),
-          Text(detail!, style: Theme.of(context).textTheme.bodyMedium),
-        ],
-      ],
-    ),
+  Widget build(BuildContext context) => PageSectionHeading(
+    title,
+    detail: detail,
+    padding: const EdgeInsets.fromLTRB(4, 26, 4, 12),
   );
 }
 
@@ -62,23 +42,25 @@ class AlarmTag extends StatelessWidget {
   final bool active;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: active
-          ? PrayerColors.gold.withValues(alpha: .12)
-          : PrayerColors.background,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: active ? PrayerColors.gold : PrayerColors.secondary,
+  Widget build(BuildContext context) {
+    final palette = HomePalette.maybeOf(context) ?? HomePalette.highlight;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: active ? palette.accent.withValues(alpha: .16) : palette.track,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: active ? palette.accent : palette.secondary,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class AlarmPrayerIcon extends StatelessWidget {
@@ -95,23 +77,8 @@ class AlarmPrayerIcon extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: active
-            ? PrayerColors.gold.withValues(alpha: .10)
-            : PrayerColors.background,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Icon(
-        iconFor(prayer),
-        size: 24,
-        color: active ? PrayerColors.gold : PrayerColors.secondary,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      PageIconTile(iconFor(prayer), size: 44, active: active);
 }
 
 class AlarmNotice extends StatelessWidget {
@@ -120,31 +87,36 @@ class AlarmNotice extends StatelessWidget {
   final bool error;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: error,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              error ? Icons.error_outline : Icons.info_outline,
-              size: 20,
-              color: error ? PrayerColors.error : PrayerColors.secondary,
+  Widget build(BuildContext context) {
+    final palette = HomePalette.maybeOf(context);
+    final color = error
+        ? palette?.error ?? PrayerColors.error
+        : palette?.secondary ?? PrayerColors.secondary;
+    return Semantics(
+      liveRegion: error,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                error ? Icons.error_outline : Icons.info_outline,
+                size: 20,
+                color: color,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            message,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: error ? PrayerColors.error : PrayerColors.secondary,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: color),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

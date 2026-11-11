@@ -74,6 +74,43 @@ void main() {
     await database.close();
   });
 
+  test('startup load shows saved times and alarm offsets without the '
+      'schedule service', () async {
+    for (final prayer in PrayerName.values) {
+      await database.upsertPrayerSchedule(
+        date: '2026-10-08',
+        prayer: prayer,
+        calculatedTime: DateTime(2026, 10, 8, 5 + prayer.index * 3),
+      );
+    }
+    final never = Completer<PrayerCalculationSettings?>();
+    controller.dispose();
+    controller = HomeController(
+      database: database,
+      scheduleService: PausedScheduleService(database, never.future),
+      loadAlarmPreferences: () async => [
+        const PrayerAlarmConfig(prayer: PrayerName.isha, offset: 10),
+      ],
+      clock: () => now,
+    );
+    var notified = 0;
+    controller.addListener(() => notified++);
+
+    await controller.loadSaved();
+
+    expect(notified, 1);
+    expect(controller.isLoading, isFalse);
+    expect(controller.today.map((prayer) => prayer.effectiveTime), [
+      for (final prayer in PrayerName.values)
+        DateTime(2026, 10, 8, 5 + prayer.index * 3),
+    ]);
+    expect(controller.nextPrayer?.name, PrayerName.isha);
+    expect(
+      controller.nextPrayer?.displayedAlarmTime,
+      DateTime(2026, 10, 8, 17, 10),
+    );
+  });
+
   Future<void> seed() async {
     final hours = [5, 14, 16, 18, 20];
     for (final prayer in PrayerName.values) {

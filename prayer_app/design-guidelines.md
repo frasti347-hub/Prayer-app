@@ -2,30 +2,31 @@
 
 ## Direction
 
-A quiet, dark interface built around daily prayer. Midnight surfaces, warm gold details, sage highlights, and the existing Kaaba illustrations give every screen a shared identity. The next prayer is the home screen's focal point. Other information follows in reading order.
+Every page is built around the Kaaba artwork for the time of day: dawn, day, evening or night. The picture sits at the top and its ground fades into the page, which stays that ground colour down to the tab bar. Delft Blue, Taupe Gray and Earth Yellow sit on top of the ground. The next prayer is the home screen's focal point. Other information follows in reading order.
 
-The UI/UX Pro Max skill informed the layout, accessibility, and Flutter implementation. Its general wellness palette and marketing-page suggestions were not a fit for this app. The palette below is the product-specific decision.
+The UI/UX Pro Max skill informed the layout, accessibility, and Flutter implementation. Its suggested palettes were not a fit for this app. The colours below are the product-specific decision.
 
 ## Color tokens
 
-| Token | Value | Use |
-| --- | --- | --- |
-| Background | `#101824` | App canvas |
-| Surface | `#1A2534` | Cards and fields |
-| Raised | `#223142` | Icon containers and disabled controls |
-| Gold | `#E6BF79` | Primary actions and small accents |
-| Green | `#A4D9BC` | Next prayer and confirmed outcomes |
-| Text | `#F6F3EC` | Headings and main content |
-| Secondary | `#B2BECD` | Supporting text |
-| Border | `#344354` | Decorative card separators |
-| Outline | `#748499` | Form and button boundaries |
-| Error | `#F0A49B` | Error feedback |
+Artwork pages take their colours from `HomePalette` in `lib/theme/home_palette.dart`, one palette per artwork:
 
-Use the tokens in `lib/theme/prayer_theme.dart`. This app has one dark appearance. Do not add per-screen color schemes.
+| Role | Day | Evening | Dawn | Night |
+| --- | --- | --- | --- | --- |
+| Page (the artwork's ground) | `#EDC589` | `#DA9766` | `#CFA5A1` | `#375773` |
+| Box | `#F5E2BF` | `#E8C09D` | `#E2C5C1` | `#2D4560` |
+| Text | `#262A3D` | `#221E29` | `#25222F` | `#F6F1EA` |
+| Accent (links, icons, headings) | Delft `#353B56` | `#2B3047` | Delft `#353B56` | `#FCC57F` |
+| Buttons and switches | Delft | Delft | Delft | Earth Yellow `#FBB45E` |
+
+- One box per page that should stand out is filled Delft Blue `#353B56`, with cream text and Earth Yellow. Examples are Home's next prayer, the next alarm, the missed-prayer summary, the app blocker and the alarm time. `PagePanel(highlighted: true)` re-themes its contents.
+- Boxes have no borders. They are told apart by fill only.
+- Prayed green, missed red and the history response colours stay the same on every page.
+
+Sign in, sign up and dialogs use the deep tokens in `PrayerColors` (`lib/theme/prayer_theme.dart`): background `#1C2032`, surface `#2A2F45`, raised `#353B56`, Earth Yellow `#FBB45E` for actions with `#251211` button text, text `#F6F1EA`, secondary `#C4BDCB`, outline `#847C8C`. Account screens add a sunset band at the top that fades from Delft Blue through Taupe and Persian Orange to Earth Yellow.
 
 ## Type and spacing
 
-Use the system Roboto family. Page headings are 36 logical pixels at regular weight, section headings 21, body text 14 to 16. Small uppercase eyebrows establish context. Prayer times use tabular figures. Respect system text scaling, including 3.2x.
+Outfit, bundled in `assets/fonts/`, sets the whole interface, headings included. Fraunces (soft, semi-bold) is used only for the sign-in welcome. Use the theme's scale rather than ad hoc sizes: display 50 (the next prayer on Home), headline 30 (page titles), section headings 18 to 20, title 18, body 15, label 13, overline 11 with 1.3 letter spacing. Prayer and alarm times use tabular figures (`PrayerFonts.tabular`). Respect system text scaling, including 3.2x.
 
 Use a 4/8 spacing rhythm, 24-pixel page gutters, and 16 to 24 pixels inside cards. Auth forms stop at 480 pixels wide; main content stops at 720. Cards use 18 to 28 pixel corners. Buttons and standalone controls have at least a 48-pixel touch target.
 
@@ -37,6 +38,8 @@ Use a 4/8 spacing rhythm, 24-pixel page gutters, and 16 to 24 pixels inside card
 - Onboarding uses three artwork scenes, page indicators, and a manual Next action. Account screens reuse an arch-shaped artwork frame, labeled fields, and shared buttons.
 - Alarms lists each namaz with its next dated ring time and on/off switch. Its editor keeps prayer time separate from the alarm offset and previews sunrise for Fajr. A dated list below the controls shows the native queued alarms. Sound previews use Android's alarm tones and stop when the picker closes.
 - The persistent navigation shows Today, History, Alarms, and Settings with a visible selected state and screen-reader selection semantics.
+- Pages other than Home use `ArtworkPage` (`lib/widgets/artwork_page.dart`): a shorter band of the same artwork with the title and actions on the sky, sized so the Kaaba sits below the title. Setup, the alarm editor, the ringtone list and the app blocker use it too.
+- Switching tabs takes 420 ms (`PrayerTabRoute`). The new page fades in over the old one. Both draw the artwork at the same height on every frame, so the picture seems to resize in place. The old page's text fades out first, then the new page's text rises 10 pixels into place. The tab bar's highlight slides to the new tab. With reduced motion the switch is instant.
 
 ## Accessibility and interaction
 

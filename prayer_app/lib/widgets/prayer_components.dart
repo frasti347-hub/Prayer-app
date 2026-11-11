@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/prayer_theme.dart';
 import '../theme/home_palette.dart';
+import 'artwork_page.dart';
 
 String clockTime(DateTime? time) => time == null
     ? '--:--'
@@ -14,14 +15,17 @@ String clockPeriod(DateTime? time) => time == null
     : 'PM';
 
 class PrayerEyebrow extends StatelessWidget {
-  const PrayerEyebrow(this.text, {this.color = PrayerColors.gold, super.key});
+  const PrayerEyebrow(this.text, {this.color, super.key});
   final String text;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
     style: TextStyle(
-      color: color,
+      color:
+          color ??
+          Theme.of(context).extension<HomePalette>()?.accent ??
+          PrayerColors.gold,
       fontSize: 11,
       height: 1.5,
       letterSpacing: 2,
@@ -30,74 +34,19 @@ class PrayerEyebrow extends StatelessWidget {
   );
 }
 
-class PrayerPageHeader extends StatelessWidget {
-  const PrayerPageHeader({
-    required this.eyebrow,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    super.key,
-  });
-  final String eyebrow;
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12, bottom: 28),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PrayerEyebrow(eyebrow),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineLarge,
-                ),
-              ),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 16), trailing!],
-          ],
-        ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 10),
-          Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
-        ],
-      ],
-    ),
-  );
-}
-
 class PrayerPanel extends StatelessWidget {
   const PrayerPanel({
     required this.child,
     this.padding = const EdgeInsets.all(20),
+    this.highlighted = false,
     super.key,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final bool highlighted;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color:
-          Theme.of(context).extension<HomePalette>()?.surface ??
-          PrayerColors.surface,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(
-        color:
-            Theme.of(context).extension<HomePalette>()?.track ??
-            PrayerColors.border,
-      ),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) =>
+      PagePanel(padding: padding, highlighted: highlighted, child: child);
 }
 
 /// Bounded reading width for tablets and landscape.

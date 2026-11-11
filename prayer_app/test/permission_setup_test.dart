@@ -190,6 +190,30 @@ void main() {
     expect(service.requested, isEmpty);
   });
 
+  testWidgets('a startup check that found every grant shows no loading frame', (
+    tester,
+  ) async {
+    final service = PermissionFixture();
+    service.grants.addAll({for (final s in DeviceSetting.values) s: 'Allowed'});
+    service.grants[DeviceSetting.blockerAccessibility] = 'Not allowed';
+    expect(await PermissionGate.prayerAccessGranted(service), isTrue);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PermissionGate(
+          service: service,
+          granted: true,
+          child: const Scaffold(body: Text('Destination')),
+        ),
+      ),
+    );
+    expect(find.text('Destination'), findsOneWidget);
+
+    service.grants[DeviceSetting.exactAlarms] = 'Not allowed';
+    expect(await PermissionGate.prayerAccessGranted(service), isFalse);
+    service.failRead = true;
+    expect(await PermissionGate.prayerAccessGranted(service), isFalse);
+  });
+
   testWidgets('unknown grants offer retry instead of Enable', (tester) async {
     final service = PermissionFixture();
     service.grants.addAll({for (final s in DeviceSetting.values) s: 'Allowed'});

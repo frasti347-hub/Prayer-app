@@ -164,7 +164,7 @@ void main() {
           .value,
       isTrue,
     );
-    expect(find.text('BLOCK APPS'), findsOneWidget);
+    expect(find.text('Block apps'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets(

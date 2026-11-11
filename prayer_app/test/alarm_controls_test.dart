@@ -48,6 +48,13 @@ void main() {
   );
 
   Widget app(Widget child) => MaterialApp(theme: PrayerTheme.dark, home: child);
+  // The artwork band pushes the editor's buttons below a test screen's fold.
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+  }
+
   (int, int) initialClock(WidgetTester tester) => (
     tester
         .widget<CupertinoPicker>(find.byType(CupertinoPicker).first)
@@ -80,6 +87,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.byTooltip('Edit Fajr alarm'), 200);
       expect(find.text('Fajr'), findsWidgets);
+      await tester.ensureVisible(find.byType(Switch).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       expect(configs.first.enabled, isFalse);
@@ -118,7 +127,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('Alarm at 4:01'), findsOneWidget);
-      await tester.tap(find.text('Change alarm time'));
+      await tapVisible(tester, find.text('Change alarm time'));
       await tester.pumpAndSettle();
       expect(find.byType(CupertinoPicker), findsNWidgets(2));
       expect(initialClock(tester), (4, 1));
@@ -151,7 +160,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Change alarm time'));
+      await tapVisible(tester, find.text('Change alarm time'));
       await tester.pumpAndSettle();
       selectClock(tester, 10, 0);
       await tester.tap(find.text('Set time'));
@@ -190,7 +199,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     selectClock(tester, 3, 36);
     await tester.tap(find.text('Cancel'));
@@ -242,7 +251,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     expect(initialClock(tester), (18, 12));
     selectClock(tester, 17, 47);
@@ -285,14 +294,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     expect(initialClock(tester), (1, 30));
     await tester.tap(find.text('Set time'));
     await tester.pumpAndSettle();
     expect(find.byType(CupertinoPicker), findsNothing);
     expect(find.textContaining('Alarm at 1:30'), findsOneWidget);
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     selectClock(tester, 2, 30);
     await tester.tap(find.text('Set time'));
@@ -333,7 +342,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Change alarm time'));
+      await tapVisible(tester, find.text('Change alarm time'));
       await tester.pumpAndSettle();
       // 03:30 exists in Karachi, even when skipped on this date in Helsinki.
       // The wheels contain only clock fields and never construct a device date.
@@ -388,6 +397,9 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+      // The list builds rows just past the edge, so scroll the row itself in.
+      await tester.ensureVisible(find.text('Ringtone'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ringtone'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Morning light'));
@@ -447,7 +459,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Change alarm time'));
+      await tapVisible(tester, find.text('Change alarm time'));
       await tester.pumpAndSettle();
       expect(find.byType(CupertinoPicker), findsNWidgets(2));
       expect(tester.takeException(), isNull);
@@ -484,7 +496,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     await tester.timedDrag(
       find.byType(CupertinoPicker).last,
@@ -517,7 +529,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('10 min before'));
     await tester.pumpAndSettle();
@@ -563,7 +575,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Change alarm time'));
+    await tapVisible(tester, find.text('Change alarm time'));
     await tester.pumpAndSettle();
     expect(initialClock(tester), (3, 30));
     await tester.tap(find.text('At prayer time'));

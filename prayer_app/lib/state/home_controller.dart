@@ -145,6 +145,18 @@ class HomeController extends ChangeNotifier {
     nextPrayer = upcoming.isEmpty ? null : upcoming.first;
   }
 
+  /// When the stretch leading to [nextPrayer] began: the latest prayer time
+  /// already passed, reaching back to yesterday just after midnight.
+  DateTime? get previousPrayerAt {
+    DateTime? latest;
+    for (final prayer in [..._previous, ...today, ..._tomorrow]) {
+      final time = prayer.effectiveTime;
+      if (time == null || time.isAfter(now)) continue;
+      if (latest == null || time.isAfter(latest)) latest = time;
+    }
+    return latest;
+  }
+
   HomeArtwork get artwork {
     final artworkNow = _usesAppClock ? DebugTime.apply(now) : now;
     final manualPreview =
@@ -164,6 +176,7 @@ class HomeController extends ChangeNotifier {
     return artworkForTime(
       now: artworkNow,
       fajr: prayerTime(PrayerName.fajr),
+      sunrise: daylight?.sunrise,
       asr:
           prayerTime(PrayerName.asr) ??
           previewBoundary(DebugTime.previewAsrHour),
@@ -171,6 +184,35 @@ class HomeController extends ChangeNotifier {
           prayerTime(PrayerName.isha) ??
           previewBoundary(DebugTime.previewIshaHour),
     );
+  }
+
+  /// Reads only what is already saved, so startup can draw Home in its first
+  /// frame. [refresh] still follows to update the location and schedules.
+  Future<void> loadSaved() async {
+    if (_disposed) return;
+    final source =
+        database ?? scheduleService?.database ?? DatabaseHelper.instance;
+    try {
+      final preferences = loadAlarmPreferences
+          ?.call()
+          .then<List<PrayerAlarmConfig>?>(
+            (value) => value,
+            onError: (Object _) => null,
+          );
+      final settings = await source.getCalculationSettings();
+      final saved = _readSaved(source, settings);
+      final configs = await preferences;
+      if (configs != null) {
+        _alarmPreferences = {for (final value in configs) value.prayer: value};
+      }
+      await saved;
+      if (_disposed) return;
+      _applySaved();
+      _updateTime();
+      notifyListeners();
+    } catch (_) {
+      // The refresh that follows reports storage problems.
+    }
   }
 
   Future<void> refresh({bool updateLocation = false}) {

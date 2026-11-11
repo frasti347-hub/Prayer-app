@@ -94,7 +94,10 @@ void main() {
           palette.background,
         );
         expect(
-          tester.widget<Text>(find.text("Today's prayers")).style?.color,
+          tester
+              .widget<Text>(find.byKey(const Key('home-today-heading')))
+              .style
+              ?.color,
           palette.text,
         );
         expect(
@@ -144,9 +147,7 @@ void main() {
     },
   );
 
-  testWidgets('the homepage palette does not leak into the other tabs', (
-    tester,
-  ) async {
+  testWidgets('the other tabs share the homepage palette', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final controller = HomeFixture()..setTime(DateTime(2026, 10, 8, 12));
@@ -167,8 +168,8 @@ void main() {
       final theme = Theme.of(
         tester.element(find.byType(PrayerNavigationBar).last),
       );
-      expect(theme.extension<HomePalette>(), isNull);
-      expect(theme.scaffoldBackgroundColor, PrayerColors.background);
+      expect(theme.extension<HomePalette>(), HomePalette.daytime);
+      expect(theme.scaffoldBackgroundColor, HomePalette.daytime.background);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
@@ -231,7 +232,7 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('next-prayer-time'))).data,
       '5:20',
     );
-    expect(find.text('In 1h 20m'), findsOneWidget);
+    expect(find.text('in 1h 20m'), findsOneWidget);
     final row = find.byKey(const Key('prayer-time-button-fajr'));
     expect(
       find.descendant(of: row, matching: find.text('5:20 AM')),
@@ -295,7 +296,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.alarm_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PrayerNavigationBar),
+        matching: find.byIcon(Icons.settings_outlined),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     await tester.tap(find.byIcon(Icons.alarm_outlined).last);
@@ -336,33 +342,33 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('NEXT PRAYER, TOMORROW'), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('next-prayer-time'))).data,
       '12:10',
     );
-    expect(find.text('In 15m'), findsOneWidget);
+    expect(find.text('Tomorrow · in 15m'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
 
-  testWidgets('bundled day, evening and night artwork can all be decoded', (
-    tester,
-  ) async {
-    await tester.runAsync(() async {
-      for (final artwork in HomeArtwork.values) {
-        final data = await rootBundle.load(artwork.asset);
-        final codec = await ui.instantiateImageCodec(
-          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        );
-        final frame = await codec.getNextFrame();
-        expect(frame.image.width, greaterThan(0), reason: artwork.asset);
-        expect(frame.image.height, greaterThan(0), reason: artwork.asset);
-        frame.image.dispose();
-        codec.dispose();
-      }
-    });
-  });
+  testWidgets(
+    'bundled dawn, day, evening and night artwork can all be decoded',
+    (tester) async {
+      await tester.runAsync(() async {
+        for (final artwork in HomeArtwork.values) {
+          final data = await rootBundle.load(artwork.asset);
+          final codec = await ui.instantiateImageCodec(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          );
+          final frame = await codec.getNextFrame();
+          expect(frame.image.width, greaterThan(0), reason: artwork.asset);
+          expect(frame.image.height, greaterThan(0), reason: artwork.asset);
+          frame.image.dispose();
+          codec.dispose();
+        }
+      });
+    },
+  );
 
   testWidgets('next prayer advances while schedule refresh is unavailable', (
     tester,
@@ -431,7 +437,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(painter().isNight, isTrue);
     expect(painter().progress, .25);
-    expect(find.text('26 Rabi al-Thani 1448 AH'), findsOneWidget);
+    expect(find.text('26 Rabi al-Thani 1448'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
@@ -459,10 +465,10 @@ void main() {
                   .painter!
               as SkyPathPainter;
       expect(painter.progress, .5);
-      expect(find.text('In 6h 3m'), findsOneWidget);
+      expect(find.text('in 6h 3m'), findsOneWidget);
       controller.setTime(DateTime(2026, 10, 8, 18, 2, 30));
       await tester.pumpAndSettle();
-      expect(find.text('In 1m'), findsOneWidget);
+      expect(find.text('in 1m'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
     },
@@ -539,32 +545,13 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('next-prayer-time'))).data,
         '6:03',
       );
-      expect(find.text("Today's prayers"), findsOneWidget);
+      expect(find.byKey(const Key('home-today-heading')), findsOneWidget);
       expect(find.text('Isha'), findsOneWidget);
-      final circles = find.byWidgetPredicate(
-        (widget) =>
-            widget is Container &&
-            widget.key.toString().contains('prayer-circle-'),
-      );
-      expect(circles, findsNWidgets(5));
-      final upcoming = tester.widget<Container>(
-        find.byKey(const Key('prayer-circle-maghrib')),
-      );
-      expect(
-        (upcoming.decoration! as BoxDecoration).color,
-        HomePalette.evening.track,
-      );
-      final confirmed = tester.widget<Container>(
-        find.byKey(const Key('prayer-circle-fajr')),
-      );
-      expect(
-        (confirmed.decoration! as BoxDecoration).color,
-        PrayerColors.green,
-      );
       expect(find.text('PM'), findsOneWidget);
-      expect(find.text('In 1h 3m'), findsOneWidget);
-      expect(find.text('2 of 5 prayers completed'), findsOneWidget);
-      expect(find.text('Up next'), findsOneWidget);
+      expect(find.text('in 1h 3m'), findsOneWidget);
+      expect(find.text('2 of 5 prayed'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Prayed'), findsNWidgets(2));
       for (final prayer in PrayerName.values) {
         expect(
           find.byKey(Key('prayer-time-button-${prayer.name}')),
@@ -576,43 +563,43 @@ void main() {
     },
   );
 
-  testWidgets('whole second region and grid icon share the grid destination', (
-    tester,
-  ) async {
-    final controller = HomeFixture();
-    var gridVisits = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: PrayerTheme.dark,
-        home: PostLoginScreen(
-          controller: controller,
-          onOpenGrid: () => gridVisits++,
+  testWidgets(
+    'the prayed tally link and grid icon share the grid destination',
+    (tester) async {
+      final controller = HomeFixture();
+      var gridVisits = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PostLoginScreen(
+            controller: controller,
+            onOpenGrid: () => gridVisits++,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('home-grid-region')));
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const Key('home-grid-arrow'))),
-    );
-    expect(gridVisits, 1);
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const Key('prayer-circle-fajr'))),
-    );
-    expect(gridVisits, 2);
-    final region = tester.getRect(find.byKey(const Key('home-grid-region')));
-    await tester.tapAt(region.topLeft + const Offset(4, 24));
-    expect(gridVisits, 3);
-    // The entire progress card opens history, including its edges.
-    await tester.tapAt(region.topCenter + const Offset(0, 5));
-    expect(gridVisits, 4);
-    await tester.tapAt(region.bottomCenter - const Offset(0, 5));
-    expect(gridVisits, 5);
-    await tester.tap(find.byIcon(Icons.grid_view_rounded));
-    expect(gridVisits, 6);
-    await tester.pumpWidget(const SizedBox.shrink());
-    controller.dispose();
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('home-grid-region')));
+      await tester.tapAt(
+        tester.getCenter(find.byKey(const Key('home-grid-arrow'))),
+      );
+      expect(gridVisits, 1);
+      await tester.tap(find.text('2 of 5 prayed'));
+      expect(gridVisits, 2);
+      // The whole link opens history, edges included, as a 48 px touch target.
+      final region = tester.getRect(find.byKey(const Key('home-grid-region')));
+      expect(region.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(region.centerLeft + const Offset(4, 0));
+      expect(gridVisits, 3);
+      await tester.tapAt(region.topCenter + const Offset(0, 4));
+      expect(gridVisits, 4);
+      await tester.tapAt(region.bottomCenter - const Offset(0, 4));
+      expect(gridVisits, 5);
+      await tester.tap(find.byIcon(Icons.grid_view_rounded));
+      expect(gridVisits, 6);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
 
   testWidgets(
     'small phone with enlarged text keeps all five prayers accessible',

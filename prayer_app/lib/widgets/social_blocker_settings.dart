@@ -6,7 +6,8 @@ import '../screens/social_blocker_screen.dart';
 import '../screens/permission_setup_screen.dart';
 import '../services/permission_setup_service.dart';
 import '../state/social_blocker_controller.dart';
-import '../theme/prayer_theme.dart';
+import '../navigation/prayer_tab_route.dart';
+import 'artwork_page.dart';
 
 class SocialBlockerSettings extends StatefulWidget {
   const SocialBlockerSettings({super.key});
@@ -68,7 +69,7 @@ class _SocialBlockerSettingsState extends State<SocialBlockerSettings>
     animation: _controller,
     builder: (context, _) => ListTile(
       key: const Key('social-blocker-settings'),
-      leading: const Icon(Icons.self_improvement, color: PrayerColors.gold),
+      leading: const PageIconTile(Icons.self_improvement),
       title: const Text('Social app blocker'),
       subtitle: Text(
         _controller.error ??
@@ -83,7 +84,7 @@ class _SocialBlockerSettingsState extends State<SocialBlockerSettings>
             : _setEnabled,
       ),
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        PrayerTabRoute<void>(
           builder: (_) => SocialBlockerScreen(controller: _controller),
         ),
       ),

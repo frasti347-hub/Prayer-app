@@ -46,4 +46,7 @@ class HijriDate {
   }
 
   String get label => '$day ${monthNames[month - 1]} $year AH';
+
+  /// The home header already reads as a date, so it drops the era.
+  String get shortLabel => '$day ${monthNames[month - 1]} $year';
 }

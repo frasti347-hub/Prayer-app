@@ -9,6 +9,7 @@ import 'screens/permission_setup_screen.dart';
 import 'screens/intro_screen.dart';
 import 'screens/post_login_screen.dart';
 import 'screens/password_recovery_screen.dart';
+import 'config/home_artwork_settings.dart';
 import 'config/supabase_config.dart';
 import 'services/auth_service.dart';
 import 'services/backend_services.dart';
@@ -17,14 +18,18 @@ import 'data/database_helper.dart';
 import 'services/alarm_background.dart';
 import 'services/app_clock.dart';
 import 'services/app_route_observer.dart';
+import 'services/perf_trace.dart';
 import 'services/prayer_alarm_service.dart';
 import 'services/prayer_schedule_service.dart';
+import 'state/home_controller.dart';
+import 'state/page_artwork.dart';
 
 @pragma('vm:entry-point')
 Future<void> alarmBackgroundMain() => runAlarmBackground();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PerfTrace.mark('main_start');
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(
       ['timezone_finder boundary data'],
@@ -34,6 +39,11 @@ Future<void> main() async {
       'https://opendatacommons.org/licenses/odbl/1-0/\n'
       'https://github.com/evansiroky/timezone-boundary-builder',
     );
+    for (final font in ['Outfit', 'Fraunces']) {
+      yield LicenseEntryWithLineBreaks([
+        '$font font',
+      ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
+    }
   });
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -43,7 +53,36 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  await BackendServices.initialize(SupabaseConfig.fromEnvironment);
+  // Everything the first screen needs is read together, so the first frame is
+  // already Home with its saved prayer times and artwork.
+  final home = HomeController(
+    scheduleService: PrayerScheduleService.instance,
+    loadAlarmPreferences: PrayerAlarmService.instance.preferences,
+  );
+  final backend = BackendServices.initialize(SupabaseConfig.fromEnvironment)
+      .whenComplete(() => PerfTrace.mark('backend_ready'));
+  bool? onboarded;
+  var permissionsGranted = false;
+  await Future.wait([
+    backend,
+    home
+        .loadSaved()
+        .then((_) => _decodeArtwork(home))
+        .whenComplete(() => PerfTrace.mark('home_loaded')),
+    LaunchScreen.loadCompletion()
+        .then<void>((value) => onboarded = value, onError: (Object _) {})
+        .whenComplete(() => PerfTrace.mark('onboarding_read')),
+    if (PrayerAlarmService.supported)
+      PermissionGate.prayerAccessGranted()
+          .then((value) => permissionsGranted = value)
+          .whenComplete(() => PerfTrace.mark('permissions_read')),
+  ]).timeout(const Duration(seconds: 2), onTimeout: () => const []);
+  // Setup and the other pages show the same artwork as Home.
+  PageArtwork.current.value = HomeArtworkSettings.selectAsset(
+    home.artwork.asset,
+  );
+  // Signing in or out must not wait on the rest, only the first frame does.
+  await backend;
   Future<void>? alarmReady;
   if (PrayerAlarmService.supported) {
     final alarms = PrayerAlarmService.instance;
@@ -75,13 +114,52 @@ Future<void> main() async {
       }());
     });
   }
-  runApp(MyApp(alarmReady: alarmReady));
+  PerfTrace.mark('run_app');
+  runApp(
+    MyApp(
+      alarmReady: alarmReady,
+      home: home,
+      onboarded: onboarded,
+      permissionsGranted: permissionsGranted,
+    ),
+  );
+}
+
+/// Decodes the artwork Home is about to show, so it is in the first frame.
+Future<void> _decodeArtwork(HomeController home) {
+  final done = Completer<void>();
+  final stream = AssetImage(HomeArtworkSettings.selectAsset(home.artwork.asset))
+      .resolve(ImageConfiguration(bundle: rootBundle));
+  late final ImageStreamListener listener;
+  void finish() {
+    stream.removeListener(listener);
+    if (!done.isCompleted) done.complete();
+  }
+
+  listener = ImageStreamListener(
+    (_, _) => finish(),
+    onError: (_, _) => finish(),
+  );
+  stream.addListener(listener);
+  return done.future;
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({this.auth, this.alarmReady, super.key});
+  const MyApp({
+    this.auth,
+    this.alarmReady,
+    this.home,
+    this.onboarded,
+    this.permissionsGranted = false,
+    super.key,
+  });
   final Future<void>? alarmReady;
   final AuthService? auth;
+
+  /// Startup reads made before the first frame. The first Home uses [home].
+  final HomeController? home;
+  final bool? onboarded;
+  final bool permissionsGranted;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -158,6 +236,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void dispose() {
     _subscription?.cancel();
+    widget.home?.dispose();
     super.dispose();
   }
 
@@ -171,8 +250,10 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       theme: PrayerTheme.dark,
       home: LaunchScreen(
+        completed: widget.onboarded,
+        permissionsGranted: widget.permissionsGranted,
         nextScreen: _auth?.userId != null
-            ? const PostLoginScreen()
+            ? PostLoginScreen(controller: widget.home)
             : const IntroScreen(),
       ),
     );

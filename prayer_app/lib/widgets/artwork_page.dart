@@ -1,0 +1,513 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../config/home_artwork_settings.dart';
+import '../services/perf_trace.dart';
+import '../state/page_artwork.dart';
+import '../theme/home_palette.dart';
+import 'prayer_components.dart';
+
+const heroTextShadow = [Shadow(color: Color(0x40000000), blurRadius: 12)];
+
+/// The Kaaba artwork, fading into the ground colour at its lower edge.
+class ArtworkImage extends StatelessWidget {
+  const ArtworkImage({required this.asset, super.key});
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = HomeArtworkSettings.forAsset(asset);
+    return ExcludeSemantics(
+      child: ClipRect(
+        child: Transform.translate(
+          offset: Offset(0, -layout.moveUp),
+          child: Transform.scale(
+            scale: layout.scale,
+            alignment: Alignment.bottomCenter,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (bounds) {
+                final imageSide = math.max(bounds.width, bounds.height);
+                final groundHeight = imageSide * .14;
+                final fadeHeight = HomeArtworkSettings.bottomFadeHeight.clamp(
+                  0.0,
+                  math.min(groundHeight, bounds.height),
+                );
+                final fadeStart = bounds.height > 0
+                    ? 1 - fadeHeight / bounds.height
+                    : 1.0;
+                final fadeSpan = 1 - fadeStart;
+                return LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white,
+                    Colors.white.withValues(alpha: .84375),
+                    Colors.white.withValues(alpha: .5),
+                    Colors.white.withValues(alpha: .15625),
+                    fadeHeight > 0 ? Colors.transparent : Colors.white,
+                  ],
+                  stops: [
+                    fadeStart,
+                    fadeStart + fadeSpan * .25,
+                    fadeStart + fadeSpan * .5,
+                    fadeStart + fadeSpan * .75,
+                    1.0,
+                  ],
+                ).createShader(bounds);
+              },
+              child: Image.asset(
+                asset,
+                key: const Key('home-artwork'),
+                fit: BoxFit.cover,
+                alignment: Alignment.bottomCenter,
+                gaplessPlayback: true,
+                frameBuilder: PerfTrace.enabled
+                    ? (context, child, frame, _) {
+                        if (frame != null) PerfTrace.markDrawn('home_artwork');
+                        return child;
+                      }
+                    : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The artwork filling its box, which may run taller while a tab switch
+/// resizes it to the other page's height.
+class SharedArtwork extends StatelessWidget {
+  const SharedArtwork({required this.asset, super.key});
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final route = ModalRoute.of(context);
+      final own = constraints.maxHeight;
+      if (route == null) return ArtworkImage(asset: asset);
+      PageArtwork.setHeight(route, own);
+      return AnimatedBuilder(
+        animation: Listenable.merge([
+          route.animation,
+          PageArtwork.leavingOf(route),
+        ]),
+        builder: (context, child) => OverflowBox(
+          alignment: Alignment.topCenter,
+          minHeight: 0,
+          maxHeight: double.infinity,
+          child: SizedBox(
+            height: PageArtwork.heightDuringSwitch(route, own),
+            width: constraints.maxWidth,
+            child: child,
+          ),
+        ),
+        child: ArtworkImage(asset: asset),
+      );
+    },
+  );
+}
+
+/// A page's text and boxes during a tab switch: the leaving page's fade out
+/// first, the arriving page's rise into place.
+class PageMotion extends StatelessWidget {
+  const PageMotion({required this.child, this.leaveBy = .35, super.key});
+  final Widget child;
+
+  /// How far into a switch the leaving page's part is gone. Things drawn
+  /// against the artwork, like Home's sun path, should go sooner.
+  final double leaveBy;
+
+  static const _rise = Interval(.15, 1, curve: Curves.easeOutCubic);
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route == null) return child;
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        route.animation,
+        PageArtwork.leavingOf(route),
+      ]),
+      builder: (context, child) {
+        final coming = route.animation;
+        final leaving = PageArtwork.leavingOf(route);
+        var offset = 0.0;
+        var opacity = 1.0;
+        if (coming != null &&
+            !coming.isCompleted &&
+            PageArtwork.belowOf(route) != null) {
+          offset = 10 * (1 - _rise.transform(coming.value));
+        }
+        if (!leaving.isDismissed && PageArtwork.aboveOf(route) != null) {
+          opacity =
+              1 -
+              Interval(
+                0,
+                leaveBy,
+                curve: Curves.easeIn,
+              ).transform(leaving.value);
+        }
+        // Always the same two wrappers, so the page's state survives a switch.
+        return Opacity(
+          opacity: opacity,
+          child: Transform.translate(offset: Offset(0, offset), child: child),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Darkens the top of the sky so white text and status icons stay readable.
+class ArtworkShade extends StatelessWidget {
+  const ArtworkShade({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF0A1428).withValues(alpha: .34),
+            const Color(0xFF0A1428).withValues(alpha: .08),
+            Colors.transparent,
+          ],
+          stops: const [0, .45, .62],
+        ),
+      ),
+    ),
+  );
+}
+
+/// A round, see-through button that sits on the sky.
+class GlassIconButton extends StatelessWidget {
+  const GlassIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    super.key,
+  });
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    icon: Icon(icon, size: 21),
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white.withValues(alpha: .2),
+      foregroundColor: HomePalette.heroText,
+      disabledBackgroundColor: Colors.white.withValues(alpha: .1),
+      disabledForegroundColor: HomePalette.heroText.withValues(alpha: .5),
+      minimumSize: const Size(44, 44),
+    ),
+  );
+}
+
+/// A page laid out like Home: a band of the time-of-day artwork with the
+/// title on the sky, fading into the ground, which stays as the page colour.
+class ArtworkPage extends StatelessWidget {
+  const ArtworkPage({
+    required this.body,
+    this.title,
+    this.subtitle,
+    this.header,
+    this.trailing,
+    this.showBack = false,
+    this.navigationBar,
+    this.bottomBar,
+    this.onRefresh,
+    this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 32),
+    super.key,
+  });
+
+  /// Built inside the page theme, so [HomePalette.of] works in it.
+  final WidgetBuilder body;
+  final String? title;
+  final String? subtitle;
+
+  /// Replaces the title and subtitle on the sky.
+  final Widget? header;
+  final Widget? trailing;
+  final bool showBack;
+  final Widget? navigationBar;
+  final Widget? bottomBar;
+  final RefreshCallback? onRefresh;
+  final EdgeInsetsGeometry padding;
+
+  double _headerHeight(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context);
+    final titleHeight = title == null && header == null
+        ? 0.0
+        : math.max(scale.scale(30) * 1.15, 44.0);
+    final subtitleHeight = subtitle == null ? 0.0 : 4 + scale.scale(13) * 1.35;
+    return 12 + titleHeight + subtitleHeight;
+  }
+
+  /// Tall enough that the Kaaba sits below the title.
+  double _bandHeight(BuildContext context, double width) {
+    final media = MediaQuery.of(context);
+    final top = media.padding.top + _headerHeight(context);
+    final natural = top + 14 + .44 * math.min(width, 600);
+    return natural
+        .clamp(top + 60, math.max(top + 60, media.size.height * .42))
+        .toDouble();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: PageArtwork.current,
+    builder: (context, asset, _) {
+      final palette = HomePalette.forAsset(asset);
+      return Theme(
+        data: palette.theme(Theme.of(context)),
+        child: Builder(builder: (context) => _page(context, asset, palette)),
+      );
+    },
+  );
+
+  Widget _page(BuildContext context, String asset, HomePalette palette) {
+    final top = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.systemOverlayStyle.copyWith(
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final band = _bandHeight(context, constraints.maxWidth);
+            final headerBottom = top + _headerHeight(context);
+            final overlap = math.min(
+              .15 * math.min(constraints.maxWidth, 600),
+              math.max(0.0, band - headerBottom - 8),
+            );
+            Widget scroll = SingleChildScrollView(
+              physics: onRefresh == null
+                  ? null
+                  : const AlwaysScrollableScrollPhysics(),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  SizedBox(
+                    height: band,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      children: [
+                        SharedArtwork(asset: asset),
+                        const ArtworkShade(),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        showBack ? 12 : 22,
+                        top + 12,
+                        14,
+                        0,
+                      ),
+                      child: PageMotion(child: _sky(context)),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(top: band - overlap),
+                    child: PageMotion(
+                      child: PrayerContent(
+                        child: Padding(padding: padding, child: body(context)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+            if (onRefresh != null) {
+              scroll = RefreshIndicator(
+                onRefresh: onRefresh!,
+                edgeOffset: top,
+                child: scroll,
+              );
+            }
+            return scroll;
+          },
+        ),
+        bottomNavigationBar: bottomBar ?? navigationBar,
+      ),
+    );
+  }
+
+  Widget _sky(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final heading =
+        header ??
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null)
+              Semantics(
+                header: true,
+                child: Text(
+                  title!,
+                  key: const Key('page-title'),
+                  style: text.headlineLarge?.copyWith(
+                    color: HomePalette.heroText,
+                    shadows: heroTextShadow,
+                  ),
+                ),
+              ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                subtitle!,
+                style: text.labelMedium?.copyWith(
+                  color: HomePalette.heroText.withValues(alpha: .92),
+                  shadows: heroTextShadow,
+                ),
+              ),
+            ],
+          ],
+        );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showBack) ...[
+          GlassIconButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'Back',
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(child: heading),
+        if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+      ],
+    );
+  }
+}
+
+/// A box on an artwork page. [highlighted] fills it with Delft Blue and
+/// switches its contents to cream and Earth Yellow. No borders either way.
+class PagePanel extends StatelessWidget {
+  const PagePanel({
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.highlighted = false,
+    this.radius = 22,
+    super.key,
+  });
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool highlighted;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomePalette.maybeOf(context);
+    final theme = Theme.of(context);
+    final inner = highlighted ? HomePalette.highlight.theme(theme) : theme;
+    return Material(
+      color: highlighted
+          ? HomePalette.highlight.background
+          : palette?.surface ?? theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(radius),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: inner,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: inner.colorScheme.onSurface),
+          child: IconTheme.merge(
+            data: IconThemeData(color: inner.colorScheme.onSurfaceVariant),
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A section title on an artwork page.
+class PageSectionHeading extends StatelessWidget {
+  const PageSectionHeading(
+    this.title, {
+    this.detail,
+    this.padding = const EdgeInsets.fromLTRB(4, 24, 4, 10),
+    super.key,
+  });
+  final String title;
+  final String? detail;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomePalette.maybeOf(context);
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: text.titleLarge?.copyWith(color: palette?.accent),
+            ),
+          ),
+          if (detail != null) ...[
+            const SizedBox(height: 2),
+            Text(detail!, style: text.bodySmall),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A rounded tile holding a row's icon.
+class PageIconTile extends StatelessWidget {
+  const PageIconTile(
+    this.icon, {
+    this.size = 36,
+    this.active = true,
+    super.key,
+  });
+  final IconData icon;
+  final double size;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = HomePalette.maybeOf(context) ?? HomePalette.highlight;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: active ? palette.accent.withValues(alpha: .13) : palette.track,
+          borderRadius: BorderRadius.circular(size / 3),
+        ),
+        child: Icon(
+          icon,
+          size: size / 2,
+          color: active ? palette.accent : palette.secondary,
+        ),
+      ),
+    );
+  }
+}

@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
 
-/// Shared tokens for the app's deliberately dark appearance.
+/// Shared tokens for the dark screens outside the artwork pages: sign in,
+/// sign up and dialogs. Deep Delft blue with Earth Yellow for action.
 abstract final class PrayerColors {
-  static const background = Color(0xFF101824);
-  static const surface = Color(0xFF1A2534);
-  static const raised = Color(0xFF223142);
-  static const gold = Color(0xFFE6BF79);
+  static const background = Color(0xFF1C2032);
+  static const surface = Color(0xFF2A2F45);
+  static const raised = Color(0xFF353B56);
+  static const gold = Color(0xFFFBB45E);
+  static const onGold = Color(0xFF251211);
   static const green = Color(0xFFA4D9BC);
-  static const text = Color(0xFFF6F3EC);
-  static const secondary = Color(0xFFB2BECD);
-  static const border = Color(0xFF344354);
-  static const outline = Color(0xFF748499);
-  static const muted = Color(0xFF9AAABC);
+  static const text = Color(0xFFF6F1EA);
+  static const secondary = Color(0xFFC4BDCB);
+  static const border = Color(0xFF454A60);
+  static const outline = Color(0xFF847C8C);
+  static const muted = Color(0xFFB3ACBB);
   static const error = Color(0xFFF0A49B);
+}
+
+/// Outfit carries the whole interface. Fraunces (soft) is kept only for the
+/// sign-in welcome.
+abstract final class PrayerFonts {
+  static const sans = 'Outfit';
+  static const serif = 'Fraunces';
+  static const tabular = [FontFeature.tabularFigures()];
 }
 
 abstract final class PrayerTheme {
@@ -20,11 +30,11 @@ abstract final class PrayerTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: PrayerColors.background,
-    fontFamily: 'Roboto',
+    fontFamily: PrayerFonts.sans,
     visualDensity: VisualDensity.standard,
     colorScheme: const ColorScheme.dark(
       primary: PrayerColors.gold,
-      onPrimary: PrayerColors.background,
+      onPrimary: PrayerColors.onGold,
       secondary: PrayerColors.green,
       onSecondary: PrayerColors.background,
       surface: PrayerColors.surface,
@@ -33,54 +43,79 @@ abstract final class PrayerTheme {
       outline: PrayerColors.outline,
       error: PrayerColors.error,
     ),
+    // One scale for the whole app: display 50, headline 30, title 18,
+    // body 15, label 13, overline 11.
     textTheme: const TextTheme(
+      displaySmall: TextStyle(
+        fontSize: 50,
+        height: 1,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -1.4,
+        color: PrayerColors.text,
+      ),
       headlineLarge: TextStyle(
-        fontSize: 36,
-        height: 1.18,
-        fontWeight: FontWeight.w400,
-        letterSpacing: -1.3,
+        fontSize: 30,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.5,
         color: PrayerColors.text,
       ),
       headlineMedium: TextStyle(
         fontSize: 30,
-        height: 1.25,
-        fontWeight: FontWeight.w400,
-        letterSpacing: -.8,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.5,
+        color: PrayerColors.text,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 20,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.2,
         color: PrayerColors.text,
       ),
       titleLarge: TextStyle(
-        fontSize: 21,
+        fontSize: 18,
         height: 1.3,
-        fontWeight: FontWeight.w500,
-        letterSpacing: -.4,
+        fontWeight: FontWeight.w600,
         color: PrayerColors.text,
       ),
       titleMedium: TextStyle(
         fontSize: 16,
-        height: 1.4,
-        fontWeight: FontWeight.w500,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
         color: PrayerColors.text,
       ),
       bodyLarge: TextStyle(
-        fontSize: 16,
-        height: 1.55,
+        fontSize: 15,
+        height: 1.45,
         color: PrayerColors.text,
       ),
       bodyMedium: TextStyle(
-        fontSize: 14,
-        height: 1.55,
+        fontSize: 15,
+        height: 1.45,
         color: PrayerColors.secondary,
       ),
       bodySmall: TextStyle(
-        fontSize: 12,
-        height: 1.5,
+        fontSize: 13,
+        height: 1.4,
         color: PrayerColors.secondary,
       ),
       labelLarge: TextStyle(
-        fontSize: 15,
-        height: 1.3,
+        fontSize: 16,
+        height: 1.25,
         fontWeight: FontWeight.w600,
-        letterSpacing: .2,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 13,
+        height: 1.35,
+        fontWeight: FontWeight.w500,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 11,
+        height: 1.4,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1.3,
       ),
     ),
     appBarTheme: const AppBarTheme(
@@ -109,13 +144,13 @@ abstract final class PrayerTheme {
       minLeadingWidth: 24,
       iconColor: PrayerColors.secondary,
       titleTextStyle: TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: PrayerFonts.sans,
         fontSize: 16,
         height: 1.4,
         color: PrayerColors.text,
       ),
       subtitleTextStyle: TextStyle(
-        fontFamily: 'Roboto',
+        fontFamily: PrayerFonts.sans,
         fontSize: 13,
         height: 1.5,
         color: PrayerColors.secondary,
@@ -123,14 +158,18 @@ abstract final class PrayerTheme {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: PrayerColors.raised,
-      contentTextStyle: const TextStyle(color: PrayerColors.text),
+      contentTextStyle: const TextStyle(
+        fontFamily: PrayerFonts.sans,
+        fontSize: 15,
+        color: PrayerColors.text,
+      ),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: PrayerColors.gold,
-        foregroundColor: PrayerColors.background,
+        foregroundColor: PrayerColors.onGold,
         disabledBackgroundColor: PrayerColors.raised,
         disabledForegroundColor: PrayerColors.muted,
         minimumSize: const Size(double.infinity, 56),
@@ -157,7 +196,7 @@ abstract final class PrayerTheme {
       filled: true,
       fillColor: PrayerColors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-      hintStyle: const TextStyle(color: PrayerColors.muted, fontSize: 14),
+      hintStyle: const TextStyle(color: PrayerColors.muted, fontSize: 15),
       labelStyle: const TextStyle(color: PrayerColors.secondary),
       floatingLabelStyle: const TextStyle(color: PrayerColors.gold),
       prefixIconColor: PrayerColors.secondary,

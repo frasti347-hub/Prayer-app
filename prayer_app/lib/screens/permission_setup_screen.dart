@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../services/device_settings_service.dart';
 import '../services/permission_setup_service.dart';
-import '../theme/prayer_theme.dart';
+import '../theme/home_palette.dart';
+import '../widgets/artwork_page.dart';
 import '../widgets/auth_components.dart';
+import '../widgets/prayer_components.dart';
 import '../widgets/social_blocker_disclosure.dart';
 
 class _PermissionStep {
@@ -75,18 +77,47 @@ const _steps = [
 
 enum PermissionScope { prayer, blocker }
 
+const _grantedStatuses = {'Allowed', 'On', 'Unrestricted'};
+
+bool _isBlockerStep(_PermissionStep step) =>
+    step.setting == DeviceSetting.blockerAccessibility ||
+    step.setting == DeviceSetting.blockerAudioAccess;
+
 /// Checks current Android access on each entry, without a setup prompt when ready.
 class PermissionGate extends StatefulWidget {
-  const PermissionGate({required this.child, this.service, super.key});
+  const PermissionGate({
+    required this.child,
+    this.service,
+    this.granted = false,
+    super.key,
+  });
   final Widget child;
   final PermissionSetupService? service;
+
+  /// A startup result from [prayerAccessGranted], which skips the first check.
+  final bool granted;
+
+  /// Whether every prayer permission is granted, so setup has nothing to ask.
+  static Future<bool> prayerAccessGranted([
+    PermissionSetupService? service,
+  ]) async {
+    try {
+      final statuses =
+          (await (service ?? AndroidPermissionSetupService()).read()).statuses;
+      return _steps
+          .where((step) => !_isBlockerStep(step))
+          .every((step) => _grantedStatuses.contains(statuses[step.setting]));
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   State<PermissionGate> createState() => _PermissionGateState();
 }
 
 class _PermissionGateState extends State<PermissionGate> {
-  bool _completed = false;
+  late bool _completed = widget.granted;
   late final _service = widget.service ?? AndroidPermissionSetupService();
 
   @override
@@ -132,18 +163,15 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
   String? _error;
   int _generation = 0;
 
-  List<_PermissionStep> get _activeSteps => _steps.where((step) {
-    final blocker =
-        step.setting == DeviceSetting.blockerAccessibility ||
-        step.setting == DeviceSetting.blockerAudioAccess;
-    return blocker == (widget.scope == PermissionScope.blocker);
-  }).toList();
+  List<_PermissionStep> get _activeSteps => _steps
+      .where(
+        (step) =>
+            _isBlockerStep(step) == (widget.scope == PermissionScope.blocker),
+      )
+      .toList();
 
-  bool _granted(_PermissionStep step) => const {
-    'Allowed',
-    'On',
-    'Unrestricted',
-  }.contains(_snapshot?.statuses[step.setting]);
+  bool _granted(_PermissionStep step) =>
+      _grantedStatuses.contains(_snapshot?.statuses[step.setting]);
   int get _index => _activeSteps.indexWhere(
     (step) => !_granted(step) && !_skipped.contains(step.setting.name),
   );
@@ -289,120 +317,153 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
   Widget build(BuildContext context) {
     final index = _index;
     final step = index < 0 ? null : _activeSteps[index];
-    if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
     return PopScope(
       canPop: false,
-      child: AuthScaffold(
-        showBack: false,
-        children: [
-          const SizedBox(height: 28),
-          Text(
-            widget.scope == PermissionScope.blocker
-                ? 'Set up social app blocking'
-                : 'Set up PrayerApp',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 32),
-          if (_loading)
-            const Center(child: CircularProgressIndicator())
-          else if (_snapshot == null) ...[
-            Text(_error ?? 'Could not check permissions.'),
-            const SizedBox(height: 16),
-            PrimaryAction(label: 'Retry', onPressed: _busy ? null : _load),
-          ] else if (step != null) ...[
-            LinearProgressIndicator(value: index / _activeSteps.length),
-            const SizedBox(height: 16),
-            Text(
-              '${index + 1} of ${_activeSteps.length}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 24),
-            Icon(step.icon, color: PrayerColors.gold, size: 48),
-            const SizedBox(height: 20),
-            Text(step.title, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            Text(step.reason),
-            const SizedBox(height: 12),
-            const Text(
-              'Android may open a settings page. Enable access there, then return here to continue.',
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text(_error!),
+      child: ArtworkPage(
+        header: const PrayerBrand(),
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
+        body: (context) {
+          final text = Theme.of(context).textTheme;
+          if (_loading) {
+            return const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.scope == PermissionScope.blocker
+                    ? 'Set up social app blocking'
+                    : 'Set up PrayerApp',
+                style: text.headlineMedium,
               ),
-            const SizedBox(height: 24),
-            PrimaryAction(label: 'Enable', onPressed: _busy ? null : _enable),
-            TextButton(
-              onPressed: _busy ? null : _skip,
-              child: const Text('Not now'),
-            ),
-          ] else ...[
-            const Icon(
-              Icons.check_circle_outline,
-              color: PrayerColors.gold,
-              size: 48,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Setup complete',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'You can change these choices in Settings → Permissions or Social app blocker. Skipped access may limit reminders or blocking.',
-            ),
-            for (final item in _activeSteps)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      _granted(item)
-                          ? Icons.check_circle_outline
-                          : Icons.info_outline,
-                      color: PrayerColors.gold,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(item.title),
-                          Text(
-                            _granted(item)
-                                ? 'Enabled'
-                                : _skipped.contains(item.setting.name)
-                                ? 'Skipped'
-                                : 'Not enabled',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!_granted(item))
-                      TextButton(
-                        onPressed: _busy ? null : () => _enable(item),
-                        child: const Text('Enable'),
-                      ),
-                  ],
+              const SizedBox(height: 20),
+              if (_snapshot == null) ...[
+                Text(_error ?? 'Could not check permissions.'),
+                const SizedBox(height: 16),
+                PrimaryAction(label: 'Retry', onPressed: _busy ? null : _load),
+              ] else if (step != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: index / _activeSteps.length,
+                    minHeight: 5,
+                    color: HomePalette.of(context).action,
+                  ),
                 ),
-              ),
-            if (_error != null) Text(_error!),
-            PrimaryAction(label: 'Continue', onPressed: _busy ? null : _finish),
-          ],
-          const SizedBox(height: 20),
-          if (step != null || _snapshot == null)
-            TextButton(
-              onPressed: _busy || _loading
-                  ? null
-                  : () => _finish(deferred: true),
-              child: const Text('Set up later'),
-            ),
-          const SizedBox(height: 12),
-        ],
+                const SizedBox(height: 10),
+                Text(
+                  '${index + 1} of ${_activeSteps.length}',
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 18),
+                PagePanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PageIconTile(step.icon, size: 52),
+                      const SizedBox(height: 16),
+                      Text(step.title, style: text.headlineSmall),
+                      const SizedBox(height: 10),
+                      Text(step.reason, style: text.bodyMedium),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Android may open a settings page. Enable access there, then return here to continue.',
+                        style: text.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Text(_error!),
+                  ),
+                const SizedBox(height: 22),
+                PrimaryAction(
+                  label: 'Enable',
+                  onPressed: _busy ? null : _enable,
+                ),
+                TextButton(
+                  onPressed: _busy ? null : _skip,
+                  child: const Text('Not now'),
+                ),
+              ] else ...[
+                PagePanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const PageIconTile(Icons.check_rounded, size: 52),
+                      const SizedBox(height: 16),
+                      Text('Setup complete', style: text.headlineSmall),
+                      const SizedBox(height: 10),
+                      Text(
+                        'You can change these choices in Settings → Permissions or Social app blocker. Skipped access may limit reminders or blocking.',
+                        style: text.bodyMedium,
+                      ),
+                      for (final item in _activeSteps)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: Row(
+                            children: [
+                              PageIconTile(
+                                _granted(item)
+                                    ? Icons.check_rounded
+                                    : Icons.info_outline,
+                                active: _granted(item),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(item.title),
+                                    Text(
+                                      _granted(item)
+                                          ? 'Enabled'
+                                          : _skipped.contains(item.setting.name)
+                                          ? 'Skipped'
+                                          : 'Not enabled',
+                                      style: text.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (!_granted(item))
+                                TextButton(
+                                  onPressed: _busy ? null : () => _enable(item),
+                                  child: const Text('Enable'),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Text(_error!),
+                  ),
+                const SizedBox(height: 22),
+                PrimaryAction(
+                  label: 'Continue',
+                  onPressed: _busy ? null : _finish,
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (step != null || _snapshot == null)
+                TextButton(
+                  onPressed: _busy || _loading
+                      ? null
+                      : () => _finish(deferred: true),
+                  child: const Text('Set up later'),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
