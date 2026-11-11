@@ -29,7 +29,8 @@ void testAlarmsScreenReconcilesOnce(
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     var reconciles = 0;
-    var overviewLoaded = false;
+    // Alarms shows the saved overview first, then the reconciled one.
+    var overviews = 0;
     messenger.setMockMethodCallHandler(PrayerAlarmService.channel, (
       call,
     ) async {
@@ -38,7 +39,7 @@ void testAlarmsScreenReconcilesOnce(
         return <int>[];
       }
       if (call.method == 'overview') {
-        overviewLoaded = true;
+        overviews++;
         final due = DateTime.now().add(const Duration(hours: 1));
         return <String, Object?>{
           'upcoming': [
@@ -85,13 +86,13 @@ void testAlarmsScreenReconcilesOnce(
     await tester.pumpWidget(
       MaterialApp(theme: PrayerTheme.dark, home: const AlarmsScreen()),
     );
-    for (var i = 0; i < 400 && !overviewLoaded; i++) {
+    for (var i = 0; i < 400 && overviews < 2; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pump();
     }
-    expect(overviewLoaded, isTrue, reason: 'Alarms requested its overview');
+    expect(overviews, 2, reason: 'Alarms reloads its overview once reconciled');
     await tester.pump();
     expect(find.text('NEXT ALARM'), findsOneWidget);
     expect(find.text('Scheduled'), findsOneWidget);

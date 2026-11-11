@@ -4,6 +4,7 @@ import '../navigation/prayer_tab_route.dart';
 import '../theme/prayer_theme.dart';
 import '../theme/home_palette.dart';
 import '../screens/alarms_screen.dart';
+import '../services/perf_trace.dart';
 
 enum PrayerTab { home, grid, alarms, settings }
 
@@ -122,7 +123,12 @@ class PrayerNavigationBar extends StatelessWidget {
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
-            onTap: action,
+            onTap: action == null || !PerfTrace.enabled
+                ? action
+                : () {
+                    PerfTrace.mark('nav_tap_${tab.name}');
+                    action();
+                  },
             borderRadius: BorderRadius.circular(16),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),

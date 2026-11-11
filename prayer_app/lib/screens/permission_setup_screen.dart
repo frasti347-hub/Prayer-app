@@ -75,18 +75,47 @@ const _steps = [
 
 enum PermissionScope { prayer, blocker }
 
+const _grantedStatuses = {'Allowed', 'On', 'Unrestricted'};
+
+bool _isBlockerStep(_PermissionStep step) =>
+    step.setting == DeviceSetting.blockerAccessibility ||
+    step.setting == DeviceSetting.blockerAudioAccess;
+
 /// Checks current Android access on each entry, without a setup prompt when ready.
 class PermissionGate extends StatefulWidget {
-  const PermissionGate({required this.child, this.service, super.key});
+  const PermissionGate({
+    required this.child,
+    this.service,
+    this.granted = false,
+    super.key,
+  });
   final Widget child;
   final PermissionSetupService? service;
+
+  /// A startup result from [prayerAccessGranted], which skips the first check.
+  final bool granted;
+
+  /// Whether every prayer permission is granted, so setup has nothing to ask.
+  static Future<bool> prayerAccessGranted([
+    PermissionSetupService? service,
+  ]) async {
+    try {
+      final statuses =
+          (await (service ?? AndroidPermissionSetupService()).read()).statuses;
+      return _steps
+          .where((step) => !_isBlockerStep(step))
+          .every((step) => _grantedStatuses.contains(statuses[step.setting]));
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   State<PermissionGate> createState() => _PermissionGateState();
 }
 
 class _PermissionGateState extends State<PermissionGate> {
-  bool _completed = false;
+  late bool _completed = widget.granted;
   late final _service = widget.service ?? AndroidPermissionSetupService();
 
   @override
@@ -132,18 +161,15 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen>
   String? _error;
   int _generation = 0;
 
-  List<_PermissionStep> get _activeSteps => _steps.where((step) {
-    final blocker =
-        step.setting == DeviceSetting.blockerAccessibility ||
-        step.setting == DeviceSetting.blockerAudioAccess;
-    return blocker == (widget.scope == PermissionScope.blocker);
-  }).toList();
+  List<_PermissionStep> get _activeSteps => _steps
+      .where(
+        (step) =>
+            _isBlockerStep(step) == (widget.scope == PermissionScope.blocker),
+      )
+      .toList();
 
-  bool _granted(_PermissionStep step) => const {
-    'Allowed',
-    'On',
-    'Unrestricted',
-  }.contains(_snapshot?.statuses[step.setting]);
+  bool _granted(_PermissionStep step) =>
+      _grantedStatuses.contains(_snapshot?.statuses[step.setting]);
   int get _index => _activeSteps.indexWhere(
     (step) => !_granted(step) && !_skipped.contains(step.setting.name),
   );

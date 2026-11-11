@@ -20,6 +20,7 @@ import '../services/prayer_alarm_service.dart';
 import '../services/app_route_observer.dart';
 import '../services/backend_services.dart';
 import '../services/app_clock.dart';
+import '../services/perf_trace.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
@@ -50,6 +51,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   Timer? _refreshTimer;
   Timer? _clockTimer;
   ModalRoute<dynamic>? _route;
+  bool _tracedTimes = false;
 
   void _openGrid() {
     final openGrid = widget.onOpenGrid;
@@ -94,8 +96,13 @@ class _PostLoginScreenState extends State<PostLoginScreen>
           loadAlarmPreferences: PrayerAlarmService.instance.preferences,
         );
     WidgetsBinding.instance.addObserver(this);
+    PerfTrace.mark('home_mounted');
     unawaited(BackendServices.historyPages?.warm(AppClock.instance.now()));
-    unawaited(_controller.refresh(updateLocation: true));
+    unawaited(
+      _controller
+          .refresh(updateLocation: true)
+          .whenComplete(() => PerfTrace.mark('home_idle')),
+    );
     _refreshTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       unawaited(_controller.refresh());
     });
@@ -116,6 +123,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
 
   @override
   void didPopNext() {
+    PerfTrace.markDrawn('home_resumed');
     if (mounted) unawaited(_controller.refresh());
   }
 
@@ -141,6 +149,12 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
     builder: (context, _) {
+      if (PerfTrace.enabled &&
+          !_tracedTimes &&
+          _controller.today.any((prayer) => prayer.effectiveTime != null)) {
+        _tracedTimes = true;
+        PerfTrace.markDrawn('home_times');
+      }
       final asset = HomeArtworkSettings.selectAsset(
         widget.skyAssetForTime?.call(_controller.now) ??
             _controller.artwork.asset,
