@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../navigation/prayer_tab_route.dart';
@@ -14,8 +16,8 @@ class AlarmSettings extends StatefulWidget {
   State<AlarmSettings> createState() => _AlarmSettingsState();
 }
 
-class _AlarmSettingsState extends State<AlarmSettings>
-    with WidgetsBindingObserver {
+class _AlarmSettingsState extends State<AlarmSettings> {
+  late final AppLifecycleListener _lifecycle;
   // The last status read, shown at once when Settings reopens.
   static AlarmDeliveryStatus? _lastStatus;
   AlarmDeliveryStatus? _status = _lastStatus;
@@ -24,19 +26,14 @@ class _AlarmSettingsState extends State<AlarmSettings>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_refresh()));
     _refresh();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
   }
 
   Future<void> _refresh() async {
@@ -127,10 +124,7 @@ class _AlarmSettingsState extends State<AlarmSettings>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const PageSectionHeading(
-            'Prayer reminders',
-            padding: EdgeInsets.fromLTRB(4, 18, 4, 10),
-          ),
+          const PageSectionHeading('Prayer reminders'),
           PagePanel(
             padding: EdgeInsets.zero,
             child: Column(

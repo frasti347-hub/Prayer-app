@@ -13,8 +13,8 @@ class DebugAlarmCard extends StatefulWidget {
   State<DebugAlarmCard> createState() => _DebugAlarmCardState();
 }
 
-class _DebugAlarmCardState extends State<DebugAlarmCard>
-    with WidgetsBindingObserver {
+class _DebugAlarmCardState extends State<DebugAlarmCard> {
+  late final AppLifecycleListener _lifecycle;
   final _service = DebugAlarmService();
   Map<Object?, Object?> _status = {};
   String? _error;
@@ -25,7 +25,7 @@ class _DebugAlarmCardState extends State<DebugAlarmCard>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_refresh()));
     unawaited(_refresh());
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
   }
@@ -33,13 +33,8 @@ class _DebugAlarmCardState extends State<DebugAlarmCard>
   @override
   void dispose() {
     _timer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refresh());
   }
 
   Future<void> _refresh() async {

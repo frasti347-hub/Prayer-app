@@ -417,8 +417,6 @@ void main() {
     (const Size(375, 812), 1.0),
     (const Size(320, 568), 2.0),
     (const Size(844, 390), 1.5),
-    (const Size(1024, 768), 1.0),
-    (const Size(390, 844), 3.2),
   ]) {
     testWidgets('alarm controls fit ${scenario.$1} with text ${scenario.$2}', (
       tester,

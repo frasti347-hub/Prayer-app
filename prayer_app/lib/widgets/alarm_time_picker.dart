@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../data/prayer_alarm.dart';
 import '../theme/prayer_theme.dart';
 import 'alarm_components.dart';
+import 'artwork_page.dart';
 
 class AlarmTimePicker extends StatefulWidget {
   const AlarmTimePicker({
@@ -148,7 +149,7 @@ class _AlarmTimePickerState extends State<AlarmTimePicker> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                AlarmPanel(
+                PagePanel(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: SizedBox(
                     height: 216,

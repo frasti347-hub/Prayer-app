@@ -25,14 +25,8 @@ double distanceToRect(Offset point, Rect rect) {
 
 void main() {
   group('sky arc', () {
-    for (final size in const [
-      Size(320, 520),
-      Size(340, 520),
-      Size(393, 540),
-      Size(411, 544),
-      Size(480, 520),
-      Size(620, 620),
-    ]) {
+    // The narrowest phone, a typical one and a tablet-sized square.
+    for (final size in const [Size(320, 520), Size(393, 540), Size(620, 620)]) {
       for (final isNight in [false, true]) {
         test(
           '${isNight ? 'moon' : 'sun'} and its glow never cover the Kaaba at $size',

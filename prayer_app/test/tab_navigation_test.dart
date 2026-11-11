@@ -62,87 +62,92 @@ Future<void> _precacheArtwork(WidgetTester tester) async {
 }
 
 void main() {
+  // One switch of each kind: opening a tab from Home, returning to Home, and
+  // moving between two other tabs. Every pair runs through the same route.
+  const switches = [
+    (PrayerTab.home, PrayerTab.settings),
+    (PrayerTab.alarms, PrayerTab.home),
+    (PrayerTab.grid, PrayerTab.alarms),
+  ];
   for (final reduceMotion in [false, true]) {
-    for (final from in PrayerTab.values) {
-      for (final to in PrayerTab.values.where((tab) => tab != from)) {
-        final name = reduceMotion
-            ? '${from.name} to ${to.name} is instant with reduced motion'
-            : '${from.name} to ${to.name} is fully drawn when the switch ends';
-        testWidgets(name, (tester) async {
-          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-          const capture = Key('tab-capture');
-          final home = HomeFixture();
-          addTearDown(() async {
-            await tester.pumpWidget(const SizedBox.shrink());
-            home.dispose();
-            debugDefaultTargetPlatformOverride = null;
-          });
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: capture,
-              child: MaterialApp(
-                theme: PrayerTheme.dark.copyWith(
-                  platform: TargetPlatform.android,
-                ),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(disableAnimations: reduceMotion),
-                  child: child!,
-                ),
-                navigatorObservers: [appRouteObserver],
-                home: PostLoginScreen(controller: home),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          await _precacheArtwork(tester);
-          if (from != PrayerTab.home) {
-            await _select(tester, from);
-            await tester.pumpAndSettle();
-          }
-
-          await _select(tester, to);
-          // With motion, the artwork and tab bar move for one transition;
-          // the page must then already be complete, with nothing left loading.
-          // The first frame starts the switch's clock.
-          await tester.pump();
-          if (!reduceMotion) await tester.pump(PrayerTabRoute.duration);
-          final endFrame = await _pixels(tester, capture);
-          await tester.pumpAndSettle();
-          final settledFrame = await _pixels(tester, capture);
-          // The top of the heading: below it, the subtitle's soft shadow can
-          // change once a page's data arrives.
-          final heading = tester.getRect(_header(to));
-          final bounds = Rect.fromLTWH(
-            heading.left,
-            heading.top,
-            heading.width,
-            heading.height * .4,
-          );
-          final width = tester.getSize(find.byKey(capture)).width.toInt();
-          final end = _crop(endFrame, bounds, width);
-          final settled = _crop(settledFrame, bounds, width);
-          var largest = 0;
-          for (var i = 0; i < end.length; i++) {
-            final change = (end[i] - settled[i]).abs();
-            if (change > largest) largest = change;
-          }
-          expect(
-            largest,
-            lessThanOrEqualTo(1),
-            reason:
-                'The destination heading must have its final position and '
-                'opacity as soon as the switch ends.',
-          );
-          expect(
-            tester
-                .widget<PrayerNavigationBar>(find.byType(PrayerNavigationBar))
-                .activeTab,
-            to,
-          );
+    for (final (from, to) in switches) {
+      final name = reduceMotion
+          ? '${from.name} to ${to.name} is instant with reduced motion'
+          : '${from.name} to ${to.name} is fully drawn when the switch ends';
+      testWidgets(name, (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        const capture = Key('tab-capture');
+        final home = HomeFixture();
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          home.dispose();
           debugDefaultTargetPlatformOverride = null;
         });
-      }
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: capture,
+            child: MaterialApp(
+              theme: PrayerTheme.dark.copyWith(
+                platform: TargetPlatform.android,
+              ),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(disableAnimations: reduceMotion),
+                child: child!,
+              ),
+              navigatorObservers: [appRouteObserver],
+              home: PostLoginScreen(controller: home),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _precacheArtwork(tester);
+        if (from != PrayerTab.home) {
+          await _select(tester, from);
+          await tester.pumpAndSettle();
+        }
+
+        await _select(tester, to);
+        // With motion, the artwork and tab bar move for one transition;
+        // the page must then already be complete, with nothing left loading.
+        // The first frame starts the switch's clock.
+        await tester.pump();
+        if (!reduceMotion) await tester.pump(PrayerTabRoute.duration);
+        final endFrame = await _pixels(tester, capture);
+        await tester.pumpAndSettle();
+        final settledFrame = await _pixels(tester, capture);
+        // The top of the heading: below it, the subtitle's soft shadow can
+        // change once a page's data arrives.
+        final heading = tester.getRect(_header(to));
+        final bounds = Rect.fromLTWH(
+          heading.left,
+          heading.top,
+          heading.width,
+          heading.height * .4,
+        );
+        final width = tester.getSize(find.byKey(capture)).width.toInt();
+        final end = _crop(endFrame, bounds, width);
+        final settled = _crop(settledFrame, bounds, width);
+        var largest = 0;
+        for (var i = 0; i < end.length; i++) {
+          final change = (end[i] - settled[i]).abs();
+          if (change > largest) largest = change;
+        }
+        expect(
+          largest,
+          lessThanOrEqualTo(1),
+          reason:
+              'The destination heading must have its final position and '
+              'opacity as soon as the switch ends.',
+        );
+        expect(
+          tester
+              .widget<PrayerNavigationBar>(find.byType(PrayerNavigationBar))
+              .activeTab,
+          to,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
     }
   }
 

@@ -13,24 +13,21 @@ class SocialBlockerPermissions extends StatefulWidget {
       _SocialBlockerPermissionsState();
 }
 
-class _SocialBlockerPermissionsState extends State<SocialBlockerPermissions>
-    with WidgetsBindingObserver {
+class _SocialBlockerPermissionsState extends State<SocialBlockerPermissions> {
+  late final AppLifecycleListener _lifecycle;
   final controller = SocialBlockerController();
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(controller.refresh()),
+    );
     unawaited(controller.refresh());
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(controller.refresh());
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     controller.dispose();
     super.dispose();
   }

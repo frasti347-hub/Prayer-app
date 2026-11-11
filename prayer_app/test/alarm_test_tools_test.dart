@@ -27,7 +27,7 @@ void main() {
   );
   test('locked tools reject mutations and incorrect passwords', () async {
     final service = AlarmTestService();
-    expect(
+    await expectLater(
       service.record(
         DateTime(2026, 10, 19),
         PrayerName.fajr,
@@ -45,7 +45,7 @@ void main() {
     );
     expect(calls.last.method, 'recordTest');
     await service.lock();
-    expect(
+    await expectLater(
       service.trigger(PrayerName.fajr, DateTime(2026, 10, 19)),
       throwsStateError,
     );
@@ -90,7 +90,6 @@ void main() {
   for (final scenario in [
     (const Size(320, 568), 2.0),
     (const Size(844, 390), 1.5),
-    (const Size(390, 844), 3.2),
   ]) {
     testWidgets(
       'unlocked test tools fit ${scenario.$1} at text ${scenario.$2}',

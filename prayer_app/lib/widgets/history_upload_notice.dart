@@ -13,15 +13,15 @@ class HistoryUploadNotice extends StatefulWidget {
   State<HistoryUploadNotice> createState() => _HistoryUploadNoticeState();
 }
 
-class _HistoryUploadNoticeState extends State<HistoryUploadNotice>
-    with WidgetsBindingObserver {
+class _HistoryUploadNoticeState extends State<HistoryUploadNotice> {
+  late final AppLifecycleListener _lifecycle;
   int _count = 0;
   bool _busy = false;
   Timer? _timer;
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_refresh()));
     _refresh();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _refresh());
   }
@@ -29,13 +29,8 @@ class _HistoryUploadNoticeState extends State<HistoryUploadNotice>
   @override
   void dispose() {
     _timer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
   }
 
   Future<void> _refresh() async {

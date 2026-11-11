@@ -47,8 +47,8 @@ class PostLoginScreen extends StatefulWidget {
   State<PostLoginScreen> createState() => _PostLoginScreenState();
 }
 
-class _PostLoginScreenState extends State<PostLoginScreen>
-    with WidgetsBindingObserver, RouteAware {
+class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
+  late final AppLifecycleListener _lifecycle;
   late final HomeController _controller;
   Timer? _refreshTimer;
   Timer? _clockTimer;
@@ -84,7 +84,12 @@ class _PostLoginScreenState extends State<PostLoginScreen>
           scheduleService: PrayerScheduleService.instance,
           loadAlarmPreferences: PrayerAlarmService.instance.preferences,
         );
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _controller.tick();
+        unawaited(_controller.refresh(updateLocation: true));
+      },
+    );
     PerfTrace.mark('home_mounted');
     unawaited(BackendServices.historyPages?.warm(AppClock.instance.now()));
     unawaited(
@@ -117,18 +122,10 @@ class _PostLoginScreenState extends State<PostLoginScreen>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _controller.tick();
-      unawaited(_controller.refresh(updateLocation: true));
-    }
-  }
-
-  @override
   void dispose() {
     _refreshTimer?.cancel();
     _clockTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     appRouteObserver.unsubscribe(this);
     if (widget.controller == null) _controller.dispose();
     super.dispose();

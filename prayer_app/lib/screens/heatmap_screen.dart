@@ -34,8 +34,8 @@ class HeatmapScreen extends StatefulWidget {
   State<HeatmapScreen> createState() => _HeatmapScreenState();
 }
 
-class _HeatmapScreenState extends State<HeatmapScreen>
-    with WidgetsBindingObserver {
+class _HeatmapScreenState extends State<HeatmapScreen> {
+  late final AppLifecycleListener _lifecycle;
   late final HeatmapController _controller;
   final ScrollController _scroll = ScrollController();
 
@@ -57,7 +57,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
           accountCreatedAt: () => BackendServices.auth?.accountCreatedAt,
         );
     _scroll.addListener(_loadOlderNearTop);
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_reload()));
     PerfTrace.markDrawn(
       _controller.hasSnapshot ? 'history_ready' : 'history_first_frame',
     );
@@ -75,11 +75,6 @@ class _HeatmapScreenState extends State<HeatmapScreen>
     }
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_reload());
-  }
-
   Future<void> _reload() async {
     await _controller.refresh();
     if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
@@ -87,7 +82,7 @@ class _HeatmapScreenState extends State<HeatmapScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     _scroll.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();

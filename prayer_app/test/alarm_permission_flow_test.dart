@@ -7,6 +7,8 @@ import 'package:prayer_app/services/prayer_alarm_service.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/alarm_settings.dart';
 
+import 'support/app_lifecycle.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Map<String, Object?> status;
@@ -78,24 +80,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened.last, 'exactAlarms');
       status['exact'] = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(find.text('Allow full-screen alarms'), findsOneWidget);
       await tester.tap(find.text('Allow full-screen alarms'));
       await tester.pumpAndSettle();
       expect(opened.last, 'fullScreenAlarms');
       status['fullScreen'] = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(find.text('Allow display over other apps'), findsOneWidget);
       await tester.tap(find.text('Allow display over other apps'));
       await tester.pumpAndSettle();
       expect(opened.last, 'displayOverApps');
       status['overlay'] = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(find.textContaining('Reminders ready.'), findsOneWidget);
       expect(find.text('Allow notifications'), findsNothing);

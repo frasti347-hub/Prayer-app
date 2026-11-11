@@ -5,37 +5,6 @@ import '../theme/home_palette.dart';
 import '../theme/prayer_theme.dart';
 import 'artwork_page.dart';
 
-/// Alarm screens use the artwork page boxes and headings.
-class AlarmPanel extends StatelessWidget {
-  const AlarmPanel({
-    required this.child,
-    this.padding = const EdgeInsets.all(20),
-    this.highlighted = false,
-    super.key,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) =>
-      PagePanel(padding: padding, highlighted: highlighted, child: child);
-}
-
-class AlarmSectionHeading extends StatelessWidget {
-  const AlarmSectionHeading(this.title, {this.detail, super.key});
-  final String title;
-  final String? detail;
-
-  @override
-  Widget build(BuildContext context) => PageSectionHeading(
-    title,
-    detail: detail,
-    padding: const EdgeInsets.fromLTRB(4, 26, 4, 12),
-  );
-}
-
 class AlarmTag extends StatelessWidget {
   const AlarmTag(this.label, {this.active = false, super.key});
   final String label;

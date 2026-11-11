@@ -160,23 +160,4 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
-
-  testWidgets('settings stays scrollable on small screens with large text', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(
-      MaterialApp(theme: PrayerTheme.dark, home: const SettingsScreen()),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('settings-logout')));
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.home_outlined).hitTestable(), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
 }

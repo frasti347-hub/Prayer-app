@@ -37,8 +37,8 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen>
-    with WidgetsBindingObserver {
+class _SettingsScreenState extends State<SettingsScreen> {
+  late final AppLifecycleListener _lifecycle;
   // The last values read from the phone, shown at once when the tab reopens.
   static DeviceSettingsSnapshot? _lastSnapshot;
   static PrayerCalculationSettings? _lastCalculation;
@@ -59,7 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen>
           ..snapshot = _lastSnapshot ?? const DeviceSettingsSnapshot()
           ..calculationSettings = _lastCalculation
           ..addListener(_remember));
-    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_controller.refresh()),
+    );
     PerfTrace.markDrawn(remembered ? 'settings_ready' : 'settings_first_frame');
     unawaited(
       _controller.refresh().whenComplete(
@@ -74,13 +76,8 @@ class _SettingsScreenState extends State<SettingsScreen>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_controller.refresh());
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _lifecycle.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
