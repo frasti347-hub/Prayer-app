@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
 import '../navigation/prayer_tab_route.dart';
+import '../widgets/artwork_page.dart';
 import '../widgets/prayer_sky_hero.dart';
 import '../state/home_controller.dart';
 import '../services/prayer_schedule_service.dart';
@@ -13,6 +14,7 @@ import '../services/prayer_location_service.dart';
 import '../theme/prayer_theme.dart';
 import '../theme/home_palette.dart';
 import '../config/home_artwork_settings.dart';
+import '../state/page_artwork.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/history_upload_notice.dart';
@@ -160,6 +162,7 @@ class _PostLoginScreenState extends State<PostLoginScreen>
             _controller.artwork.asset,
       );
       final palette = HomePalette.forAsset(asset);
+      PageArtwork.publish(asset);
       return Theme(
         data: palette.theme(Theme.of(context)),
         child: Builder(
@@ -302,7 +305,7 @@ class _HomeLayout extends StatelessWidget {
               padding: EdgeInsets.only(
                 top: heroHeight - PrayerSkyHero.listOverlap,
               ),
-              child: content,
+              child: PageMotion(child: content),
             ),
           ],
         );
@@ -426,8 +429,8 @@ class _PrayerRow extends StatelessWidget {
     if (isNext) {
       return _StatusChip(
         label: 'Next',
-        ink: HomePalette.selectedText,
-        fill: HomePalette.selectedText.withValues(alpha: .12),
+        ink: HomePalette.earthYellow,
+        fill: HomePalette.earthYellow.withValues(alpha: .18),
       );
     }
     return switch (prayer.status) {
@@ -460,7 +463,9 @@ class _PrayerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final foreground = isNext ? HomePalette.selectedText : palette.text;
-    final secondary = isNext ? HomePalette.selectedText : palette.secondary;
+    final secondary = isNext
+        ? HomePalette.highlight.secondary
+        : palette.secondary;
     final icon = switch (prayer.name) {
       PrayerName.fajr => Icons.wb_twilight_outlined,
       PrayerName.dhuhr => Icons.wb_sunny_outlined,
@@ -491,14 +496,17 @@ class _PrayerRow extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: (isNext ? foreground : palette.accent)
-                            .withValues(alpha: .13),
+                        color:
+                            (isNext ? HomePalette.earthYellow : palette.accent)
+                                .withValues(alpha: .14),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
                         icon,
                         size: 18,
-                        color: isNext ? foreground : palette.accent,
+                        color: isNext
+                            ? HomePalette.earthYellow
+                            : palette.accent,
                       ),
                     ),
                   ),

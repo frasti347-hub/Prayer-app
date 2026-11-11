@@ -147,9 +147,7 @@ void main() {
     },
   );
 
-  testWidgets('the homepage palette does not leak into the other tabs', (
-    tester,
-  ) async {
+  testWidgets('the other tabs share the homepage palette', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final controller = HomeFixture()..setTime(DateTime(2026, 10, 8, 12));
@@ -170,8 +168,8 @@ void main() {
       final theme = Theme.of(
         tester.element(find.byType(PrayerNavigationBar).last),
       );
-      expect(theme.extension<HomePalette>(), isNull);
-      expect(theme.scaffoldBackgroundColor, PrayerColors.background);
+      expect(theme.extension<HomePalette>(), HomePalette.daytime);
+      expect(theme.scaffoldBackgroundColor, HomePalette.daytime.background);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
     }
@@ -298,7 +296,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.alarm_outlined));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PrayerNavigationBar),
+        matching: find.byIcon(Icons.settings_outlined),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     await tester.tap(find.byIcon(Icons.alarm_outlined).last);
@@ -348,23 +351,24 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('bundled dawn, day, evening and night artwork can all be decoded', (
-    tester,
-  ) async {
-    await tester.runAsync(() async {
-      for (final artwork in HomeArtwork.values) {
-        final data = await rootBundle.load(artwork.asset);
-        final codec = await ui.instantiateImageCodec(
-          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-        );
-        final frame = await codec.getNextFrame();
-        expect(frame.image.width, greaterThan(0), reason: artwork.asset);
-        expect(frame.image.height, greaterThan(0), reason: artwork.asset);
-        frame.image.dispose();
-        codec.dispose();
-      }
-    });
-  });
+  testWidgets(
+    'bundled dawn, day, evening and night artwork can all be decoded',
+    (tester) async {
+      await tester.runAsync(() async {
+        for (final artwork in HomeArtwork.values) {
+          final data = await rootBundle.load(artwork.asset);
+          final codec = await ui.instantiateImageCodec(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          );
+          final frame = await codec.getNextFrame();
+          expect(frame.image.width, greaterThan(0), reason: artwork.asset);
+          expect(frame.image.height, greaterThan(0), reason: artwork.asset);
+          frame.image.dispose();
+          codec.dispose();
+        }
+      });
+    },
+  );
 
   testWidgets('next prayer advances while schedule refresh is unavailable', (
     tester,
@@ -559,42 +563,43 @@ void main() {
     },
   );
 
-  testWidgets('the prayed tally link and grid icon share the grid destination', (
-    tester,
-  ) async {
-    final controller = HomeFixture();
-    var gridVisits = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: PrayerTheme.dark,
-        home: PostLoginScreen(
-          controller: controller,
-          onOpenGrid: () => gridVisits++,
+  testWidgets(
+    'the prayed tally link and grid icon share the grid destination',
+    (tester) async {
+      final controller = HomeFixture();
+      var gridVisits = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PostLoginScreen(
+            controller: controller,
+            onOpenGrid: () => gridVisits++,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('home-grid-region')));
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const Key('home-grid-arrow'))),
-    );
-    expect(gridVisits, 1);
-    await tester.tap(find.text('2 of 5 prayed'));
-    expect(gridVisits, 2);
-    // The whole link opens history, edges included, as a 48 px touch target.
-    final region = tester.getRect(find.byKey(const Key('home-grid-region')));
-    expect(region.height, greaterThanOrEqualTo(48));
-    await tester.tapAt(region.centerLeft + const Offset(4, 0));
-    expect(gridVisits, 3);
-    await tester.tapAt(region.topCenter + const Offset(0, 4));
-    expect(gridVisits, 4);
-    await tester.tapAt(region.bottomCenter - const Offset(0, 4));
-    expect(gridVisits, 5);
-    await tester.tap(find.byIcon(Icons.grid_view_rounded));
-    expect(gridVisits, 6);
-    await tester.pumpWidget(const SizedBox.shrink());
-    controller.dispose();
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('home-grid-region')));
+      await tester.tapAt(
+        tester.getCenter(find.byKey(const Key('home-grid-arrow'))),
+      );
+      expect(gridVisits, 1);
+      await tester.tap(find.text('2 of 5 prayed'));
+      expect(gridVisits, 2);
+      // The whole link opens history, edges included, as a 48 px touch target.
+      final region = tester.getRect(find.byKey(const Key('home-grid-region')));
+      expect(region.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(region.centerLeft + const Offset(4, 0));
+      expect(gridVisits, 3);
+      await tester.tapAt(region.topCenter + const Offset(0, 4));
+      expect(gridVisits, 4);
+      await tester.tapAt(region.bottomCenter - const Offset(0, 4));
+      expect(gridVisits, 5);
+      await tester.tap(find.byIcon(Icons.grid_view_rounded));
+      expect(gridVisits, 6);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
 
   testWidgets(
     'small phone with enlarged text keeps all five prayers accessible',

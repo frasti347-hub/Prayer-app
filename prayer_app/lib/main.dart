@@ -22,6 +22,7 @@ import 'services/perf_trace.dart';
 import 'services/prayer_alarm_service.dart';
 import 'services/prayer_schedule_service.dart';
 import 'state/home_controller.dart';
+import 'state/page_artwork.dart';
 
 @pragma('vm:entry-point')
 Future<void> alarmBackgroundMain() => runAlarmBackground();
@@ -76,6 +77,10 @@ Future<void> main() async {
           .then((value) => permissionsGranted = value)
           .whenComplete(() => PerfTrace.mark('permissions_read')),
   ]).timeout(const Duration(seconds: 2), onTimeout: () => const []);
+  // Setup and the other pages show the same artwork as Home.
+  PageArtwork.current.value = HomeArtworkSettings.selectAsset(
+    home.artwork.asset,
+  );
   // Signing in or out must not wait on the rest, only the first frame does.
   await backend;
   Future<void>? alarmReady;

@@ -8,8 +8,10 @@ import '../navigation/prayer_tab_route.dart';
 import '../state/heatmap_controller.dart';
 import '../services/backend_services.dart';
 import '../services/perf_trace.dart';
+import '../theme/home_palette.dart';
 import '../theme/prayer_response_colors.dart';
 import '../theme/prayer_theme.dart';
+import '../widgets/artwork_page.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/history_upload_notice.dart';
@@ -106,109 +108,18 @@ class _HeatmapScreenState extends State<HeatmapScreen>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => Scaffold(
-      appBar: widget.isTestHistory
-          ? AppBar(title: const Text('Test history'))
-          : null,
-      body: SafeArea(
-        bottom: false,
-        child: PrayerContent(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            child: Column(
-              key: const Key('history-content'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.isTestHistory)
-                  PrayerPageHeader(
-                    eyebrow: 'Test history',
-                    title: 'Your test responses',
-                    subtitle: 'Local test entries only. Your account history is unchanged.',
-                    trailing: _refreshButton(),
-                  )
-                else
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _refreshButton(),
-                  ),
-                if (!widget.isTestHistory && PrayerAlarmService.supported)
-                  HistoryUploadNotice(onUploaded: _reload),
-                if (_controller.loadError != null) ...[
-                  PrayerPanel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Could not load prayer history. Please try again.',
-                          style: TextStyle(color: PrayerColors.error),
-                        ),
-                        TextButton(
-                          onPressed: _controller.isLoading ? null : _reload,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                ],
-                if (_controller.isLoading && !_controller.hasSnapshot)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 16),
-                    child: LinearProgressIndicator(
-                      semanticsLabel: 'Loading prayer history',
-                    ),
-                  ),
-                PrayerPanel(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const PrayerEyebrow('Daily record'),
-                      const SizedBox(height: 8),
-                      Text(
-                        _dateRange,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 24),
-                      _headings(),
-                      const SizedBox(height: 12),
-                      SizedBox(height: 480, child: ClipRect(child: _grid())),
-                      if (_controller.hasMore)
-                        TextButton(
-                          onPressed: _controller.isLoading
-                              ? null
-                              : _controller.loadOlder,
-                          child: const Text('Load earlier days'),
-                        ),
-                      const SizedBox(height: 20),
-                      const Divider(),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 12,
-                        children: [
-                          for (final bucket in ResponseBucket.values)
-                            _LegendItem(bucket: bucket),
-                          const _LegendItem(),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Text(
-                  'Missed prayers in the last ${_controller.days.length} '
-                  '${_controller.days.length == 1 ? 'day' : 'days'}',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                _MissedPrayerMeters(counts: _controller.loadedMissedCounts),
-              ],
-            ),
-          ),
-        ),
+    builder: (context, _) => ArtworkPage(
+      title: widget.isTestHistory ? 'Test history' : 'History',
+      subtitle: widget.isTestHistory
+          ? 'Local test entries only. Your account history is unchanged.'
+          : _dateRange,
+      showBack: widget.isTestHistory,
+      trailing: GlassIconButton(
+        icon: Icons.refresh_rounded,
+        tooltip: 'Refresh history',
+        onPressed: _controller.isLoading ? null : _reload,
       ),
-      bottomNavigationBar: widget.isTestHistory
+      navigationBar: widget.isTestHistory
           ? null
           : PrayerNavigationBar(
               activeTab: PrayerTab.grid,
@@ -216,13 +127,75 @@ class _HeatmapScreenState extends State<HeatmapScreen>
               onGrid: () {},
               onSettings: _openSettings,
             ),
+      body: (context) => Column(
+        key: const Key('history-content'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.isTestHistory && PrayerAlarmService.supported)
+            HistoryUploadNotice(onUploaded: _reload),
+          if (_controller.loadError != null) ...[
+            PrayerPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Could not load prayer history. Please try again.',
+                    style: TextStyle(color: HomePalette.of(context).error),
+                  ),
+                  TextButton(
+                    onPressed: _controller.isLoading ? null : _reload,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (_controller.isLoading && !_controller.hasSnapshot)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: LinearProgressIndicator(
+                semanticsLabel: 'Loading prayer history',
+              ),
+            ),
+          PrayerPanel(
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _headings(context),
+                const SizedBox(height: 10),
+                SizedBox(height: 420, child: ClipRect(child: _grid())),
+                if (_controller.hasMore)
+                  TextButton(
+                    onPressed: _controller.isLoading
+                        ? null
+                        : _controller.loadOlder,
+                    child: const Text('Load earlier days'),
+                  ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 10,
+                  children: [
+                    for (final bucket in ResponseBucket.values)
+                      _LegendItem(bucket: bucket),
+                    const _LegendItem(),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _MissedPrayerMeters(
+            title:
+                'Missed prayers in the last ${_controller.days.length} '
+                '${_controller.days.length == 1 ? 'day' : 'days'}',
+            counts: _controller.loadedMissedCounts,
+          ),
+        ],
+      ),
     ),
-  );
-
-  Widget _refreshButton() => IconButton.outlined(
-    tooltip: 'Refresh history',
-    onPressed: _controller.isLoading ? null : _reload,
-    icon: const Icon(Icons.refresh_rounded),
   );
 
   String get _dateRange {
@@ -231,31 +204,35 @@ class _HeatmapScreenState extends State<HeatmapScreen>
     return '${_shortDate(days.last)} to ${_shortDate(days.first)}';
   }
 
-  Widget _headings() => Row(
-    key: const Key('history-column-headings'),
-    children: [
-      const SizedBox(
-        width: 52,
-        child: Text('Day', style: TextStyle(fontSize: 12)),
-      ),
-      for (final prayer in PrayerName.values)
-        Expanded(
-          child: Center(
-            child: Semantics(
-              header: true,
-              child: Text(
-                prayer.storedValue,
-                key: Key('history-column-${prayer.name}'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: PrayerColors.secondary,
+  Widget _headings(BuildContext context) {
+    final style = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
+      color: HomePalette.of(context).secondary,
+    );
+    return Row(
+      key: const Key('history-column-headings'),
+      children: [
+        SizedBox(
+          width: 52,
+          child: Text('Day', style: style.copyWith(fontSize: 12)),
+        ),
+        for (final prayer in PrayerName.values)
+          Expanded(
+            child: Center(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  prayer.storedValue,
+                  key: Key('history-column-${prayer.name}'),
+                  style: style,
                 ),
               ),
             ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _grid() {
     final days = _controller.days;
@@ -267,24 +244,26 @@ class _HeatmapScreenState extends State<HeatmapScreen>
       itemCount: days.length,
       itemBuilder: (context, index) {
         final day = days[index];
+        final palette = HomePalette.of(context);
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: 7),
           child: Row(
             children: [
               SizedBox(
                 width: 52,
                 child: Text(
                   _shortDate(day),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: PrayerColors.secondary,
+                    color: palette.secondary,
+                    fontFeatures: PrayerFonts.tabular,
                   ),
                 ),
               ),
               for (final prayer in PrayerName.values)
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: Builder(
                       builder: (context) {
                         final bucket = _controller.bucketFor(day, prayer);
@@ -301,13 +280,10 @@ class _HeatmapScreenState extends State<HeatmapScreen>
                               key: Key(
                                 'history-cell-${historyDateKey(day)}-${prayer.name}',
                               ),
-                              height: 40,
+                              height: 36,
                               decoration: BoxDecoration(
-                                color: color,
-                                border: Border.all(
-                                  color: color ?? PrayerColors.border,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
+                                color: color ?? palette.track,
+                                borderRadius: BorderRadius.circular(9),
                               ),
                               child: Icon(
                                 bucket == null
@@ -319,8 +295,8 @@ class _HeatmapScreenState extends State<HeatmapScreen>
                                     : Icons.schedule_outlined,
                                 size: 15,
                                 color: bucket == null
-                                    ? PrayerColors.muted
-                                    : PrayerColors.background,
+                                    ? palette.secondary
+                                    : HomePalette.deep,
                               ),
                             ),
                           ),
@@ -372,14 +348,13 @@ class _LegendItem extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 8,
-        height: 8,
+        width: 10,
+        height: 10,
         decoration: BoxDecoration(
-          color: PrayerResponseColors.forBucket(bucket),
-          border: Border.all(
-            color: PrayerResponseColors.forBucket(bucket) ?? PrayerColors.muted,
-          ),
-          shape: BoxShape.circle,
+          color:
+              PrayerResponseColors.forBucket(bucket) ??
+              HomePalette.of(context).secondary.withValues(alpha: .35),
+          borderRadius: BorderRadius.circular(3),
         ),
       ),
       const SizedBox(width: 6),
@@ -393,54 +368,78 @@ class _LegendItem extends StatelessWidget {
   );
 }
 
+/// The Delft Blue summary under the grid.
 class _MissedPrayerMeters extends StatelessWidget {
-  const _MissedPrayerMeters({required this.counts});
+  const _MissedPrayerMeters({required this.title, required this.counts});
+  final String title;
   final Map<PrayerName, int> counts;
+
   @override
   Widget build(BuildContext context) {
     final largest = counts.values.fold<int>(0, (a, b) => a > b ? a : b);
     return PrayerPanel(
       key: const Key('missed-prayer-meters'),
-      child: Column(
-        children: [
-          for (final prayer in PrayerName.values) ...[
-            if (prayer.index > 0) const SizedBox(height: 18),
-            Semantics(
-              label: '${prayer.storedValue}, missed prayers',
-              value: '${counts[prayer] ?? 0}',
-              excludeSemantics: true,
-              child: Column(
-                children: [
-                  Row(
+      highlighted: true,
+      child: Builder(
+        builder: (context) {
+          final palette = HomePalette.of(context);
+          final label = Theme.of(context).textTheme.labelMedium;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final prayer in PrayerName.values) ...[
+                if (prayer.index > 0) const SizedBox(height: 12),
+                Semantics(
+                  label: '${prayer.storedValue}, missed prayers',
+                  value: '${counts[prayer] ?? 0}',
+                  excludeSemantics: true,
+                  child: Row(
                     children: [
+                      SizedBox(
+                        width: 72,
+                        child: Text(prayer.storedValue, style: label),
+                      ),
                       Expanded(
-                        child: Text(
-                          prayer.storedValue,
-                          style: const TextStyle(color: PrayerColors.text),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            key: Key('missed-bar-${prayer.name}'),
+                            value: largest == 0
+                                ? 0
+                                : (counts[prayer] ?? 0) / largest,
+                            minHeight: 8,
+                            color: PrayerResponseColors.forBucket(
+                              ResponseBucket.red,
+                            ),
+                            backgroundColor: palette.track,
+                          ),
                         ),
                       ),
-                      Text(
-                        '${counts[prayer] ?? 0}',
-                        style: const TextStyle(color: PrayerColors.gold),
+                      SizedBox(
+                        width: 32,
+                        child: Text(
+                          '${counts[prayer] ?? 0}',
+                          textAlign: TextAlign.right,
+                          style: label?.copyWith(
+                            fontFeatures: PrayerFonts.tabular,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      key: Key('missed-bar-${prayer.name}'),
-                      value: largest == 0 ? 0 : (counts[prayer] ?? 0) / largest,
-                      minHeight: 5,
-                      color: PrayerColors.gold,
-                      backgroundColor: PrayerColors.border,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

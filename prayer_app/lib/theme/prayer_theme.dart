@@ -1,38 +1,28 @@
 import 'package:flutter/material.dart';
 
-/// Shared tokens for the app's deliberately dark appearance.
+/// Shared tokens for the dark screens outside the artwork pages: sign in,
+/// sign up and dialogs. Deep Delft blue with Earth Yellow for action.
 abstract final class PrayerColors {
-  static const background = Color(0xFF101824);
-  static const surface = Color(0xFF1A2534);
-  static const raised = Color(0xFF223142);
-  static const gold = Color(0xFFE6BF79);
+  static const background = Color(0xFF1C2032);
+  static const surface = Color(0xFF2A2F45);
+  static const raised = Color(0xFF353B56);
+  static const gold = Color(0xFFFBB45E);
+  static const onGold = Color(0xFF251211);
   static const green = Color(0xFFA4D9BC);
-  static const text = Color(0xFFF6F3EC);
-  static const secondary = Color(0xFFB2BECD);
-  static const border = Color(0xFF344354);
-  static const outline = Color(0xFF748499);
-  static const muted = Color(0xFF9AAABC);
+  static const text = Color(0xFFF6F1EA);
+  static const secondary = Color(0xFFC4BDCB);
+  static const border = Color(0xFF454A60);
+  static const outline = Color(0xFF847C8C);
+  static const muted = Color(0xFFB3ACBB);
   static const error = Color(0xFFF0A49B);
 }
 
-/// Outfit carries the interface. Fraunces (soft) is kept for page titles and
-/// section headings so the screens have a second, warmer voice.
+/// Outfit carries the whole interface. Fraunces (soft) is kept only for the
+/// sign-in welcome.
 abstract final class PrayerFonts {
   static const sans = 'Outfit';
   static const serif = 'Fraunces';
   static const tabular = [FontFeature.tabularFigures()];
-
-  /// Page and section headings. [size] follows the type scale: 30 for page
-  /// titles, 20 for section headings.
-  static TextStyle heading(double size, {Color color = PrayerColors.text}) =>
-      TextStyle(
-        fontFamily: serif,
-        fontSize: size,
-        height: 1.15,
-        fontWeight: FontWeight.w600,
-        letterSpacing: size >= 24 ? -.5 : -.2,
-        color: color,
-      );
 }
 
 abstract final class PrayerTheme {
@@ -44,7 +34,7 @@ abstract final class PrayerTheme {
     visualDensity: VisualDensity.standard,
     colorScheme: const ColorScheme.dark(
       primary: PrayerColors.gold,
-      onPrimary: PrayerColors.background,
+      onPrimary: PrayerColors.onGold,
       secondary: PrayerColors.green,
       onSecondary: PrayerColors.background,
       surface: PrayerColors.surface,
@@ -64,7 +54,6 @@ abstract final class PrayerTheme {
         color: PrayerColors.text,
       ),
       headlineLarge: TextStyle(
-        fontFamily: PrayerFonts.serif,
         fontSize: 30,
         height: 1.15,
         fontWeight: FontWeight.w600,
@@ -72,7 +61,6 @@ abstract final class PrayerTheme {
         color: PrayerColors.text,
       ),
       headlineMedium: TextStyle(
-        fontFamily: PrayerFonts.serif,
         fontSize: 30,
         height: 1.15,
         fontWeight: FontWeight.w600,
@@ -80,7 +68,6 @@ abstract final class PrayerTheme {
         color: PrayerColors.text,
       ),
       headlineSmall: TextStyle(
-        fontFamily: PrayerFonts.serif,
         fontSize: 20,
         height: 1.2,
         fontWeight: FontWeight.w600,
@@ -182,7 +169,7 @@ abstract final class PrayerTheme {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: PrayerColors.gold,
-        foregroundColor: PrayerColors.background,
+        foregroundColor: PrayerColors.onGold,
         disabledBackgroundColor: PrayerColors.raised,
         disabledForegroundColor: PrayerColors.muted,
         minimumSize: const Size(double.infinity, 56),

@@ -9,9 +9,8 @@ import '../services/prayer_schedule_service.dart';
 import '../services/backend_services.dart';
 import '../services/perf_trace.dart';
 import '../state/settings_controller.dart';
-import '../theme/prayer_theme.dart';
+import '../widgets/artwork_page.dart';
 import '../widgets/prayer_navigation_bar.dart';
-import '../widgets/prayer_components.dart';
 import 'intro_screen.dart';
 import 'alarm_test_screen.dart';
 import '../services/prayer_alarm_service.dart';
@@ -137,280 +136,254 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) => Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: PrayerContent(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const PrayerPageHeader(
-                  eyebrow: 'Make it your own',
-                  title: 'Settings',
-                  subtitle: 'Your prayer routine, on your terms.',
-                ),
-                if (_controller.scheduleService != null)
-                  _section('Prayer calculation', [
-                    ListTile(
-                      key: const Key('update-prayer-location'),
-                      leading: const Icon(
-                        Icons.my_location_outlined,
-                        color: PrayerColors.gold,
-                      ),
-                      title: const Text('Use current location'),
-                      subtitle: Text(
-                        _controller.calculationSettings?.timeZone ??
-                            'Allow location access to calculate prayer times',
-                      ),
-                      trailing: _controller.isUpdatingSchedule
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.refresh),
-                      onTap: _controller.isUpdatingSchedule
-                          ? null
-                          : () async {
-                              await _controller.updatePrayerLocation();
-                              if (mounted) _showError();
-                            },
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          DropdownButtonFormField<PrayerCalculationMethod>(
-                            key: ValueKey(
-                              'calculation-${_controller.calculationSettings?.method.name}',
-                            ),
-                            initialValue:
-                                _controller.calculationSettings?.method ??
-                                PrayerCalculationMethod.muslimWorldLeague,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Calculation method',
-                            ),
-                            items: [
-                              for (final method
-                                  in PrayerCalculationMethod.values)
-                                DropdownMenuItem(
-                                  value: method,
-                                  child: Text(
-                                    method.label,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                            ],
-                            onChanged:
-                                _controller.isUpdatingSchedule ||
-                                    _controller.calculationSettings == null
-                                ? null
-                                : (method) async {
-                                    if (method == null) return;
-                                    await _controller.setCalculation(
-                                      method,
-                                      _controller.calculationSettings!.madhab,
-                                    );
-                                    if (mounted) _showError();
-                                  },
-                          ),
-                          const SizedBox(height: 20),
-                          DropdownButtonFormField<PrayerMadhab>(
-                            key: ValueKey(
-                              'madhab-${_controller.calculationSettings?.madhab.name}',
-                            ),
-                            initialValue:
-                                _controller.calculationSettings?.madhab ??
-                                PrayerMadhab.shafi,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Asr calculation',
-                            ),
-                            items: [
-                              for (final madhab in PrayerMadhab.values)
-                                DropdownMenuItem(
-                                  value: madhab,
-                                  child: Text(madhab.label),
-                                ),
-                            ],
-                            onChanged:
-                                _controller.isUpdatingSchedule ||
-                                    _controller.calculationSettings == null
-                                ? null
-                                : (madhab) async {
-                                    if (madhab == null) return;
-                                    await _controller.setCalculation(
-                                      _controller.calculationSettings!.method,
-                                      madhab,
-                                    );
-                                    if (mounted) _showError();
-                                  },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ]),
-                if (PrayerAlarmService.supported)
-                  AlarmSettings(onChanged: _controller.refresh),
-                if (SocialBlockerRepository.supported)
-                  _section('Block Apps', [const SocialBlockerSettings()]),
-                _section('Prayer & alarms', [
-                  _setting(
-                    DeviceSetting.alarmVolume,
-                    Icons.volume_up_outlined,
-                    'Alarm volume',
-                    'Adjust the phone’s alarm volume',
-                  ),
-                  _setting(
-                    DeviceSetting.dateTime,
-                    Icons.schedule_outlined,
-                    'Date & time',
-                    'Manage automatic time and timezone',
-                  ),
-                ]),
-                _section('Permissions', [
-                  if (SocialBlockerRepository.supported)
-                    const SocialBlockerPermissions(),
-                  _setting(
-                    DeviceSetting.locationPermission,
-                    Icons.location_on_outlined,
-                    'Location access',
-                    'Allow location access to calculate prayer times',
-                  ),
-                  _setting(
-                    DeviceSetting.locationServices,
-                    Icons.my_location_outlined,
-                    'Location services',
-                    'Manage the phone’s location services',
-                  ),
-                  _setting(
-                    DeviceSetting.notifications,
-                    Icons.notifications_outlined,
-                    'Notifications',
-                    'Allow prayer reminder notifications',
-                  ),
-                  _setting(
-                    DeviceSetting.exactAlarms,
-                    Icons.alarm_outlined,
-                    'Exact alarms',
-                    'Allow alarms at their scheduled times',
-                  ),
-                  _setting(
-                    DeviceSetting.fullScreenAlarms,
-                    Icons.fullscreen_outlined,
-                    'Full-screen alarms',
-                    'Allow alarms over the lock screen',
-                  ),
-                  _setting(
-                    DeviceSetting.displayOverApps,
-                    Icons.layers_outlined,
-                    'Display over other apps',
-                    'Show the alarm screen while using another app',
-                  ),
-                  _setting(
-                    DeviceSetting.batteryOptimisation,
-                    Icons.battery_saver_outlined,
-                    'Background battery access',
-                    'Review background battery restrictions',
-                  ),
-                  _setting(
-                    DeviceSetting.appPermissions,
-                    Icons.shield_outlined,
-                    'App permissions',
-                    'Review this app’s permissions',
-                  ),
-                ]),
-                _section('App', [
-                  if (kDebugMode)
-                    ListTile(
-                      key: const Key('open-alarm-test-tools'),
-                      leading: const Icon(
-                        Icons.science_outlined,
-                        color: PrayerColors.gold,
-                      ),
-                      title: const Text('Alarm test tools'),
-                      subtitle: const Text(
-                        'Password required. Separate test history.',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AlarmTestScreen(),
-                        ),
-                      ),
-                    ),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.info_outline,
-                      color: PrayerColors.gold,
-                    ),
-                    title: const Text('About'),
-                    subtitle: _controller.snapshot.appVersion == null
-                        ? null
-                        : Text('Version ${_controller.snapshot.appVersion}'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _about,
-                  ),
-                ]),
-                _section('Account', [
-                  ListTile(
-                    key: const Key('settings-logout'),
-                    leading: const Icon(
-                      Icons.logout_outlined,
-                      color: PrayerColors.gold,
-                    ),
-                    title: const Text('Log out'),
-                    trailing: _controller.isLoggingOut
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.chevron_right),
-                    onTap: _controller.isLoggingOut ? null : _logOut,
-                  ),
-                ]),
-              ],
-            ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: PrayerNavigationBar(
+    builder: (context, _) => ArtworkPage(
+      title: 'Settings',
+      navigationBar: PrayerNavigationBar(
         activeTab: PrayerTab.settings,
         onHome: widget.onOpenHome ?? () => Navigator.of(context).maybePop(),
         onGrid: widget.onOpenGrid ?? () {},
         onSettings: () {},
       ),
+      body: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_controller.scheduleService != null)
+            _section('Prayer calculation', [
+              ListTile(
+                key: const Key('update-prayer-location'),
+                leading: const PageIconTile(Icons.my_location_outlined),
+                title: const Text('Use current location'),
+                subtitle: Text(
+                  _controller.calculationSettings?.timeZone ??
+                      'Allow location access to calculate prayer times',
+                ),
+                trailing: _controller.isUpdatingSchedule
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+                onTap: _controller.isUpdatingSchedule
+                    ? null
+                    : () async {
+                        await _controller.updatePrayerLocation();
+                        if (mounted) _showError();
+                      },
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    DropdownButtonFormField<PrayerCalculationMethod>(
+                      key: ValueKey(
+                        'calculation-${_controller.calculationSettings?.method.name}',
+                      ),
+                      initialValue:
+                          _controller.calculationSettings?.method ??
+                          PrayerCalculationMethod.muslimWorldLeague,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Calculation method',
+                      ),
+                      items: [
+                        for (final method in PrayerCalculationMethod.values)
+                          DropdownMenuItem(
+                            value: method,
+                            child: Text(
+                              method.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged:
+                          _controller.isUpdatingSchedule ||
+                              _controller.calculationSettings == null
+                          ? null
+                          : (method) async {
+                              if (method == null) return;
+                              await _controller.setCalculation(
+                                method,
+                                _controller.calculationSettings!.madhab,
+                              );
+                              if (mounted) _showError();
+                            },
+                    ),
+                    const SizedBox(height: 20),
+                    DropdownButtonFormField<PrayerMadhab>(
+                      key: ValueKey(
+                        'madhab-${_controller.calculationSettings?.madhab.name}',
+                      ),
+                      initialValue:
+                          _controller.calculationSettings?.madhab ??
+                          PrayerMadhab.shafi,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Asr calculation',
+                      ),
+                      items: [
+                        for (final madhab in PrayerMadhab.values)
+                          DropdownMenuItem(
+                            value: madhab,
+                            child: Text(madhab.label),
+                          ),
+                      ],
+                      onChanged:
+                          _controller.isUpdatingSchedule ||
+                              _controller.calculationSettings == null
+                          ? null
+                          : (madhab) async {
+                              if (madhab == null) return;
+                              await _controller.setCalculation(
+                                _controller.calculationSettings!.method,
+                                madhab,
+                              );
+                              if (mounted) _showError();
+                            },
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+          if (PrayerAlarmService.supported)
+            AlarmSettings(onChanged: _controller.refresh),
+          if (SocialBlockerRepository.supported)
+            _section('Block apps', [
+              const SocialBlockerSettings(),
+            ], highlighted: true),
+          _section('Prayer & alarms', [
+            _setting(
+              DeviceSetting.alarmVolume,
+              Icons.volume_up_outlined,
+              'Alarm volume',
+              'Adjust the phone’s alarm volume',
+            ),
+            _setting(
+              DeviceSetting.dateTime,
+              Icons.schedule_outlined,
+              'Date & time',
+              'Manage automatic time and timezone',
+            ),
+          ]),
+          _section('Permissions', [
+            if (SocialBlockerRepository.supported)
+              const SocialBlockerPermissions(),
+            _setting(
+              DeviceSetting.locationPermission,
+              Icons.location_on_outlined,
+              'Location access',
+              'Allow location access to calculate prayer times',
+            ),
+            _setting(
+              DeviceSetting.locationServices,
+              Icons.my_location_outlined,
+              'Location services',
+              'Manage the phone’s location services',
+            ),
+            _setting(
+              DeviceSetting.notifications,
+              Icons.notifications_outlined,
+              'Notifications',
+              'Allow prayer reminder notifications',
+            ),
+            _setting(
+              DeviceSetting.exactAlarms,
+              Icons.alarm_outlined,
+              'Exact alarms',
+              'Allow alarms at their scheduled times',
+            ),
+            _setting(
+              DeviceSetting.fullScreenAlarms,
+              Icons.fullscreen_outlined,
+              'Full-screen alarms',
+              'Allow alarms over the lock screen',
+            ),
+            _setting(
+              DeviceSetting.displayOverApps,
+              Icons.layers_outlined,
+              'Display over other apps',
+              'Show the alarm screen while using another app',
+            ),
+            _setting(
+              DeviceSetting.batteryOptimisation,
+              Icons.battery_saver_outlined,
+              'Background battery access',
+              'Review background battery restrictions',
+            ),
+            _setting(
+              DeviceSetting.appPermissions,
+              Icons.shield_outlined,
+              'App permissions',
+              'Review this app’s permissions',
+            ),
+          ]),
+          _section('App', [
+            if (kDebugMode)
+              ListTile(
+                key: const Key('open-alarm-test-tools'),
+                leading: const PageIconTile(Icons.science_outlined),
+                title: const Text('Alarm test tools'),
+                subtitle: const Text(
+                  'Password required. Separate test history.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AlarmTestScreen(),
+                  ),
+                ),
+              ),
+            ListTile(
+              leading: const PageIconTile(Icons.info_outline),
+              title: const Text('About'),
+              subtitle: _controller.snapshot.appVersion == null
+                  ? null
+                  : Text('Version ${_controller.snapshot.appVersion}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _about,
+            ),
+          ]),
+          _section('Account', [
+            ListTile(
+              key: const Key('settings-logout'),
+              leading: const PageIconTile(Icons.logout_outlined),
+              title: const Text('Log out'),
+              trailing: _controller.isLoggingOut
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.chevron_right),
+              onTap: _controller.isLoggingOut ? null : _logOut,
+            ),
+          ]),
+        ],
+      ),
     ),
   );
 
-  Widget _section(String title, List<Widget> rows) => Padding(
-    padding: const EdgeInsets.only(bottom: 28),
+  Widget _section(
+    String title,
+    List<Widget> rows, {
+    bool highlighted = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 10),
-          child: PrayerEyebrow(title),
+        PageSectionHeading(
+          title,
+          padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
         ),
-        Material(
-          color: PrayerColors.surface,
-          borderRadius: BorderRadius.circular(22),
-          clipBehavior: Clip.antiAlias,
+        PagePanel(
+          padding: EdgeInsets.zero,
+          highlighted: highlighted,
           child: Column(
             children: [
               for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0)
-                  const Divider(
-                    height: 1,
-                    indent: 16,
-                    endIndent: 16,
-                    color: PrayerColors.border,
-                  ),
+                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
                 rows[i],
               ],
             ],
@@ -430,22 +403,9 @@ class _SettingsScreenState extends State<SettingsScreen>
     return ListTile(
       key: Key('setting-${setting.name}'),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: PrayerColors.raised,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, size: 22, color: PrayerColors.gold),
-      ),
-      title: Text(
-        title,
-        style: const TextStyle(fontSize: 16, color: PrayerColors.text),
-      ),
-      subtitle: Text(
-        status == null ? hint : '$hint\n$status',
-        style: const TextStyle(fontSize: 13, color: PrayerColors.secondary),
-      ),
+      leading: PageIconTile(icon),
+      title: Text(title),
+      subtitle: Text(status == null ? hint : '$hint\n$status'),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _open(setting),
     );

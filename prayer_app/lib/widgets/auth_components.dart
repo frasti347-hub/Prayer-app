@@ -21,43 +21,89 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(color: PrayerColors.background),
-        child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: math.max(0, constraints.maxHeight - 40),
-                        ),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (showHeader) _AuthHeader(showBack: showBack),
-                              ...children,
-                            ],
+      backgroundColor: PrayerColors.background,
+      body: Stack(
+        children: [
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 340,
+            child: _SunsetBand(),
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(0, constraints.maxHeight - 40),
+                          ),
+                          child: IntrinsicHeight(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (showHeader) _AuthHeader(showBack: showBack),
+                                ...children,
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
+
+/// Delft Blue through Taupe and Persian Orange to Earth Yellow, fading out.
+class _SunsetBand extends StatelessWidget {
+  const _SunsetBand();
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Opacity(
+      opacity: .55,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white, Colors.transparent],
+          stops: [.55, 1],
+        ).createShader(bounds),
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF353B56),
+                Color(0xFF7D7585),
+                Color(0xFFC99379),
+                Color(0xFFFBB45E),
+                Color(0x00FBB45E),
+              ],
+              stops: [0, .38, .66, .84, 1],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _AuthHeader extends StatelessWidget {
@@ -228,26 +274,24 @@ class TermsNote extends StatelessWidget {
 }
 
 /// This UI phase must never imply an account was created or a reset email sent.
-Future<void> showAuthUnavailable(
-  BuildContext context,
-  String action,
-) => showDialog<void>(
-  context: context,
-  builder: (context) => AlertDialog(
-    backgroundColor: PrayerColors.surface,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    title: Text('$action is coming soon'),
-    content: const Text(
-      'Account services arenÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t available yet. Please check back soon.',
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Got it'),
+Future<void> showAuthUnavailable(BuildContext context, String action) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: PrayerColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text('$action is coming soon'),
+        content: const Text(
+          'Account services arenÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t available yet. Please check back soon.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
+          ),
+        ],
       ),
-    ],
-  ),
-);
+    );
 
 class AuthFeedback extends StatelessWidget {
   const AuthFeedback({this.error, this.notice, super.key});

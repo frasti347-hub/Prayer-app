@@ -61,125 +61,114 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           Text(
             'Welcome back.',
-            style: Theme.of(context).textTheme.headlineMedium,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(fontFamily: PrayerFonts.serif, letterSpacing: -.4),
           ),
           const SizedBox(height: 10),
           const Text('A little intention. Every single day.'),
           const SizedBox(height: 28),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: PrayerColors.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: PrayerColors.border.withValues(alpha: .65),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: AutofillGroup(
-                // Save only after successful authentication, never on navigation.
-                onDisposeAction: AutofillContextAction.cancel,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _FieldLabel('Email address'),
-                    Semantics(
-                      label: 'Email address',
-                      child: TextField(
-                        key: const Key('email-field'),
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.email],
-                        autocorrect: false,
-                        textCapitalization: TextCapitalization.none,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          hintText: 'you@example.com',
-                          prefixIcon: const Icon(
-                            Icons.mail_outline_rounded,
-                            size: 19,
-                          ),
-                          errorText: _email.text.isNotEmpty && !_emailValid
-                              ? 'Enter a valid email address.'
-                              : null,
-                          errorMaxLines: 2,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: AutofillGroup(
+              // Save only after successful authentication, never on navigation.
+              onDisposeAction: AutofillContextAction.cancel,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _FieldLabel('Email address'),
+                  Semantics(
+                    label: 'Email address',
+                    child: TextField(
+                      key: const Key('email-field'),
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      autocorrect: false,
+                      textCapitalization: TextCapitalization.none,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'you@example.com',
+                        prefixIcon: const Icon(
+                          Icons.mail_outline_rounded,
+                          size: 19,
                         ),
+                        errorText: _email.text.isNotEmpty && !_emailValid
+                            ? 'Enter a valid email address.'
+                            : null,
+                        errorMaxLines: 2,
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    _FieldLabel('Password'),
-                    Semantics(
-                      label: 'Password',
-                      child: TextField(
-                        key: const Key('password-field'),
-                        controller: _password,
-                        obscureText: _hidePassword,
-                        enableSuggestions: false,
-                        autocorrect: false,
-                        autofillHints: const [AutofillHints.password],
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _submit(),
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          hintText: 'Enter your password',
-                          prefixIcon: const Icon(
-                            Icons.lock_outline_rounded,
+                  ),
+                  const SizedBox(height: 20),
+                  _FieldLabel('Password'),
+                  Semantics(
+                    label: 'Password',
+                    child: TextField(
+                      key: const Key('password-field'),
+                      controller: _password,
+                      obscureText: _hidePassword,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      autofillHints: const [AutofillHints.password],
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _submit(),
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Enter your password',
+                        prefixIcon: const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 19,
+                        ),
+                        suffixIcon: IconButton(
+                          tooltip: _hidePassword
+                              ? 'Show password'
+                              : 'Hide password',
+                          onPressed: () =>
+                              setState(() => _hidePassword = !_hidePassword),
+                          icon: Icon(
+                            _hidePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
                             size: 19,
-                          ),
-                          suffixIcon: IconButton(
-                            tooltip: _hidePassword
-                                ? 'Show password'
-                                : 'Hide password',
-                            onPressed: () =>
-                                setState(() => _hidePassword = !_hidePassword),
-                            icon: Icon(
-                              _hidePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              size: 19,
-                            ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: _auth.busy
-                            ? null
-                            : () {
-                                if (!_auth.isConfigured) {
-                                  showAuthUnavailable(
-                                    context,
-                                    'Password reset',
-                                  );
-                                  return;
-                                }
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => PasswordRecoveryScreen(
-                                      initialEmail: _email.text,
-                                      controllerService: _auth.service,
-                                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _auth.busy
+                          ? null
+                          : () {
+                              if (!_auth.isConfigured) {
+                                showAuthUnavailable(context, 'Password reset');
+                                return;
+                              }
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PasswordRecoveryScreen(
+                                    initialEmail: _email.text,
+                                    controllerService: _auth.service,
                                   ),
-                                );
-                              },
-                        child: const Text(
-                          'Forgot password?',
-                          style: TextStyle(fontSize: 12),
-                        ),
+                                ),
+                              );
+                            },
+                      child: const Text(
+                        'Forgot password?',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    AuthFeedback(error: _auth.error, notice: _auth.notice),
-                    PrimaryAction(
-                      label: _auth.busy ? 'Signing in...' : 'Sign in',
-                      onPressed: _canSubmit ? _submit : null,
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 12),
+                  AuthFeedback(error: _auth.error, notice: _auth.notice),
+                  PrimaryAction(
+                    label: _auth.busy ? 'Signing in...' : 'Sign in',
+                    onPressed: _canSubmit ? _submit : null,
+                  ),
+                ],
               ),
             ),
           ),

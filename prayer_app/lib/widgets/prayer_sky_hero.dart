@@ -7,10 +7,10 @@ import '../config/home_artwork_settings.dart';
 import '../data/hijri_date.dart';
 import '../data/moon_phase.dart';
 import '../data/sky_cycle.dart';
-import '../services/perf_trace.dart';
 import '../state/home_controller.dart';
 import '../theme/home_palette.dart';
 import '../theme/prayer_theme.dart';
+import 'artwork_page.dart';
 import 'prayer_components.dart';
 
 const _weekdays = [
@@ -145,9 +145,7 @@ class PrayerSkyHero extends StatelessWidget {
             color: palette.background,
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: _Artwork(asset: asset, layout: layout),
-                ),
+                Positioned.fill(child: SharedArtwork(asset: asset)),
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -165,10 +163,15 @@ class PrayerSkyHero extends StatelessWidget {
                   ),
                 ),
                 Positioned.fill(
-                  child: _SkyOrbit(
-                    cycle: cycle,
-                    layout: layout,
-                    moon: MoonPhase.forHijriDay(hijri.day),
+                  child: PageMotion(
+                    // The path is drawn for the full-size Kaaba, so it leaves
+                    // before the artwork shrinks under it.
+                    leaveBy: .12,
+                    child: _SkyOrbit(
+                      cycle: cycle,
+                      layout: layout,
+                      moon: MoonPhase.forHijriDay(hijri.day),
+                    ),
                   ),
                 ),
                 Positioned(
@@ -182,14 +185,16 @@ class PrayerSkyHero extends StatelessWidget {
                       22,
                       0,
                     ),
-                    child: _Header(
-                      date:
-                          '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
-                      hijri: hijri.shortLabel,
-                      name: prayer?.name.storedValue ?? 'Welcome',
-                      time: prayer?.displayedAlarmTime,
-                      countdown: countdown,
-                      progress: progress,
+                    child: PageMotion(
+                      child: _Header(
+                        date:
+                            '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
+                        hijri: hijri.shortLabel,
+                        name: prayer?.name.storedValue ?? 'Welcome',
+                        time: prayer?.displayedAlarmTime,
+                        countdown: countdown,
+                        progress: progress,
+                      ),
                     ),
                   ),
                 ),
@@ -200,70 +205,6 @@ class PrayerSkyHero extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Artwork extends StatelessWidget {
-  const _Artwork({required this.asset, required this.layout});
-  final String asset;
-  final HomeArtworkLayout layout;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRect(
-      child: Transform.translate(
-        offset: Offset(0, -layout.moveUp),
-        child: Transform.scale(
-          scale: layout.scale,
-          alignment: Alignment.bottomCenter,
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) {
-              final imageSide = math.max(bounds.width, bounds.height);
-              final groundHeight = imageSide * .14;
-              final fadeHeight = HomeArtworkSettings.bottomFadeHeight.clamp(
-                0.0,
-                math.min(groundHeight, bounds.height),
-              );
-              final fadeStart = bounds.height > 0
-                  ? 1 - fadeHeight / bounds.height
-                  : 1.0;
-              final fadeSpan = 1 - fadeStart;
-              return LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white,
-                  Colors.white.withValues(alpha: .84375),
-                  Colors.white.withValues(alpha: .5),
-                  Colors.white.withValues(alpha: .15625),
-                  fadeHeight > 0 ? Colors.transparent : Colors.white,
-                ],
-                stops: [
-                  fadeStart,
-                  fadeStart + fadeSpan * .25,
-                  fadeStart + fadeSpan * .5,
-                  fadeStart + fadeSpan * .75,
-                  1.0,
-                ],
-              ).createShader(bounds);
-            },
-            child: Image.asset(
-              asset,
-              key: const Key('home-artwork'),
-              fit: BoxFit.cover,
-              alignment: Alignment.bottomCenter,
-              frameBuilder: PerfTrace.enabled
-                  ? (context, child, frame, _) {
-                      if (frame != null) PerfTrace.markDrawn('home_artwork');
-                      return child;
-                    }
-                  : null,
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class _Header extends StatelessWidget {
