@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/navigation/prayer_tab_route.dart';
+import 'package:prayer_app/screens/alarms_screen.dart';
 import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
@@ -19,6 +20,56 @@ import 'support/home_fixture.dart';
 Finder _header(PrayerTab tab) => tab == PrayerTab.home
     ? find.byKey(const Key('next-prayer-name'))
     : find.byKey(const Key('page-title'));
+
+/// The heading of [tab]'s own page, so two pages' headings can be told apart.
+Finder _titleOn(PrayerTab tab) => find.descendant(
+  of: find.byType(switch (tab) {
+    PrayerTab.home => PostLoginScreen,
+    PrayerTab.grid => HeatmapScreen,
+    PrayerTab.alarms => AlarmsScreen,
+    PrayerTab.settings => SettingsScreen,
+  }),
+  matching: _header(tab),
+);
+
+/// The opacity [finder]'s widget is drawn with, through every fade above it.
+double _opacity(WidgetTester tester, Finder finder) {
+  var opacity = 1.0;
+  tester.element(finder).visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is Opacity) opacity *= widget.opacity;
+    if (widget is FadeTransition) opacity *= widget.opacity.value;
+    return true;
+  });
+  return opacity;
+}
+
+/// [tab]'s icon in the tab bar on screen, which mid-switch is in flight.
+Icon _tabIcon(WidgetTester tester, PrayerTab tab) => tester.widget<Icon>(
+  find.descendant(
+    of: find
+        .ancestor(
+          of: find.byKey(PrayerNavigationBar.highlightKey),
+          matching: find.byType(Stack),
+        )
+        .first,
+    matching: find.byIcon(switch (tab) {
+      PrayerTab.home => Icons.home_outlined,
+      PrayerTab.grid => Icons.grid_view_rounded,
+      PrayerTab.alarms => Icons.alarm_outlined,
+      PrayerTab.settings => Icons.settings_outlined,
+    }),
+  ),
+);
+
+typedef _SwitchFrame = ({
+  double leavingOpacity,
+  double leavingTop,
+  ({double opacity, double top})? arriving,
+  List<double> art,
+  double pill,
+  Color toIcon,
+});
 
 Future<Uint8List> _pixels(WidgetTester tester, Key key) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
@@ -71,9 +122,9 @@ void main() {
   ];
   for (final reduceMotion in [false, true]) {
     for (final (from, to) in switches) {
-      final name = reduceMotion
-          ? '${from.name} to ${to.name} is instant with reduced motion'
-          : '${from.name} to ${to.name} is fully drawn when the switch ends';
+      final name =
+          '${from.name} to ${to.name} is fully drawn when the switch ends'
+          '${reduceMotion ? ' with reduced motion' : ''}';
       testWidgets(name, (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.windows;
         const capture = Key('tab-capture');
@@ -108,11 +159,10 @@ void main() {
         }
 
         await _select(tester, to);
-        // With motion, the artwork and tab bar move for one transition;
-        // the page must then already be complete, with nothing left loading.
-        // The first frame starts the switch's clock.
+        // The page must be complete when the switch ends, with nothing left
+        // loading. The first frame starts the switch's clock.
         await tester.pump();
-        if (!reduceMotion) await tester.pump(PrayerTabRoute.duration);
+        await tester.pump(PrayerTabRoute.duration);
         final endFrame = await _pixels(tester, capture);
         await tester.pumpAndSettle();
         final settledFrame = await _pixels(tester, capture);
@@ -146,6 +196,148 @@ void main() {
               .activeTab,
           to,
         );
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+  }
+
+  // The tab switch demo, in milliseconds from the tap: the artwork resizes
+  // over 420 ms, the old page leaves over 140 ms, the new one fades in from
+  // 110 to 370 ms and rises 10 px from 110 to 490 ms, the highlight slides
+  // over 320 ms and the tab colours change over 200 ms. Reduced motion keeps
+  // only the fades and colours.
+  const demoCurve = Cubic(.2, .8, .2, 1);
+  double progress(int ms, int start, int length) =>
+      ((ms - start) / length).clamp(0.0, 1.0);
+  for (final reduceMotion in [false, true]) {
+    for (final (from, to) in [
+      (PrayerTab.settings, PrayerTab.grid),
+      (PrayerTab.home, PrayerTab.alarms),
+      (PrayerTab.grid, PrayerTab.home),
+    ]) {
+      final mode = reduceMotion ? 'with reduced motion' : 'with motion';
+      testWidgets('${from.name} to ${to.name} follows the demo $mode', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final home = HomeFixture();
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          home.dispose();
+          debugDefaultTargetPlatformOverride = null;
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: PrayerTheme.dark.copyWith(platform: TargetPlatform.android),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(disableAnimations: reduceMotion),
+              child: child!,
+            ),
+            navigatorObservers: [appRouteObserver],
+            home: PostLoginScreen(controller: home),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _precacheArtwork(tester);
+        if (from != PrayerTab.home) {
+          await _select(tester, from);
+          await tester.pumpAndSettle();
+        }
+
+        final leavingTitle = _titleOn(from);
+        final arrivingTitle = _titleOn(to);
+        final leavingTop = tester.getRect(leavingTitle).top;
+        final fromArt = tester.getRect(find.byType(ArtworkImage)).height;
+        final highlight = find.byKey(PrayerNavigationBar.highlightKey);
+        final fromPill = tester.getRect(highlight).left;
+        final active = _tabIcon(tester, from).color!;
+        final inactive = _tabIcon(tester, to).color!;
+
+        await _select(tester, to);
+        final samples = <int, _SwitchFrame>{};
+        var elapsed = 0;
+        for (final ms in [0, 50, 100, 130, 200, 300, 400, 450, 480]) {
+          await tester.pump(Duration(milliseconds: ms - elapsed));
+          elapsed = ms;
+          final arriving = arrivingTitle.evaluate().isEmpty
+              ? null
+              : (
+                  opacity: _opacity(tester, arrivingTitle),
+                  top: tester.getRect(arrivingTitle).top,
+                );
+          samples[ms] = (
+            leavingOpacity: _opacity(tester, leavingTitle),
+            leavingTop: tester.getRect(leavingTitle).top,
+            arriving: arriving,
+            art: [
+              for (final art in find.byType(ArtworkImage).evaluate())
+                tester.getRect(find.byWidget(art.widget)).height,
+            ],
+            pill: tester.getRect(highlight).left,
+            toIcon: _tabIcon(tester, to).color!,
+          );
+        }
+        await tester.pumpAndSettle();
+        final arrivingTop = tester.getRect(arrivingTitle).top;
+        final toArt = tester.getRect(find.byType(ArtworkImage)).height;
+        final toPill = tester.getRect(highlight).left;
+        expect(toArt, isNot(closeTo(fromArt, 20)));
+
+        for (final MapEntry(key: ms, value: frame) in samples.entries) {
+          final at = 'at $ms ms';
+          final leave = Curves.easeIn.transform(progress(ms, 0, 140));
+          expect(frame.leavingOpacity, closeTo(1 - leave, .02), reason: at);
+          expect(
+            frame.leavingTop - leavingTop,
+            closeTo(reduceMotion ? 0 : 10 * leave, .3),
+            reason: at,
+          );
+          // The first frame lays the new page out offstage.
+          if (ms > 0) {
+            final arriving = frame.arriving!;
+            expect(
+              arriving.opacity,
+              closeTo(Curves.easeOut.transform(progress(ms, 110, 260)), .02),
+              reason: at,
+            );
+            final rise = demoCurve.transform(progress(ms, 110, 380));
+            expect(
+              arriving.top - arrivingTop,
+              closeTo(reduceMotion ? 0 : 10 * (1 - rise), .3),
+              reason: at,
+            );
+          }
+          final art = reduceMotion
+              ? toArt
+              : ui.lerpDouble(
+                  fromArt,
+                  toArt,
+                  demoCurve.transform(progress(ms, 0, 420)),
+                )!;
+          for (final height in frame.art) {
+            expect(height, closeTo(art, 1), reason: at);
+          }
+          final pill = reduceMotion && ms > 0
+              ? toPill
+              : ui.lerpDouble(
+                  fromPill,
+                  toPill,
+                  demoCurve.transform(progress(ms, 0, 320)),
+                )!;
+          expect(frame.pill, closeTo(pill, 1), reason: at);
+          final colour = Color.lerp(
+            inactive,
+            active,
+            Curves.ease.transform(progress(ms, 0, 200)),
+          )!;
+          expect(frame.toIcon.r, closeTo(colour.r, .02), reason: at);
+          expect(frame.toIcon.g, closeTo(colour.g, .02), reason: at);
+          expect(frame.toIcon.b, closeTo(colour.b, .02), reason: at);
+        }
         debugDefaultTargetPlatformOverride = null;
       });
     }

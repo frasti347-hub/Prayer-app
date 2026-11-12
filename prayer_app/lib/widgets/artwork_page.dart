@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../config/home_artwork_settings.dart';
+import '../navigation/tab_motion.dart';
 import '../services/perf_trace.dart';
 import '../state/page_artwork.dart';
 import '../theme/home_palette.dart';
@@ -102,7 +103,11 @@ class SharedArtwork extends StatelessWidget {
           minHeight: 0,
           maxHeight: double.infinity,
           child: SizedBox(
-            height: PageArtwork.heightDuringSwitch(route, own),
+            height: PageArtwork.heightDuringSwitch(
+              route,
+              own,
+              reduceMotion: MediaQuery.disableAnimationsOf(context),
+            ),
             width: constraints.maxWidth,
             child: child,
           ),
@@ -113,17 +118,12 @@ class SharedArtwork extends StatelessWidget {
   );
 }
 
-/// A page's text and boxes during a tab switch: the leaving page's fade out
-/// first, the arriving page's rise into place.
+/// A page's text and boxes during a tab switch, on [TabMotion]'s timeline:
+/// the leaving page's fade out and drop first, the arriving page's fade in
+/// and rise into place a beat later.
 class PageMotion extends StatelessWidget {
-  const PageMotion({required this.child, this.leaveBy = .35, super.key});
+  const PageMotion({required this.child, super.key});
   final Widget child;
-
-  /// How far into a switch the leaving page's part is gone. Things drawn
-  /// against the artwork, like Home's sun path, should go sooner.
-  final double leaveBy;
-
-  static const _rise = Interval(.15, 1, curve: Curves.easeOutCubic);
 
   @override
   Widget build(BuildContext context) {
@@ -135,23 +135,24 @@ class PageMotion extends StatelessWidget {
         PageArtwork.leavingOf(route),
       ]),
       builder: (context, child) {
-        final coming = route.animation;
-        final leaving = PageArtwork.leavingOf(route);
+        final change = PageArtwork.switchOf(route);
+        final still = MediaQuery.disableAnimationsOf(context);
         var offset = 0.0;
         var opacity = 1.0;
-        if (coming != null &&
-            !coming.isCompleted &&
-            PageArtwork.belowOf(route) != null) {
-          offset = 10 * (1 - _rise.transform(coming.value));
-        }
-        if (!leaving.isDismissed && PageArtwork.aboveOf(route) != null) {
-          opacity =
-              1 -
-              Interval(
-                0,
-                leaveBy,
-                curve: Curves.easeIn,
-              ).transform(leaving.value);
+        if (change != null) {
+          final t = change.progress;
+          final shown = change.arriving
+              ? TabMotion.enter.transform(t)
+              : 1 - TabMotion.leave.transform(t);
+          // The tab route on top fades as a whole, artwork included.
+          if (!change.onTop) opacity = shown;
+          if (!still) {
+            offset =
+                TabMotion.drop *
+                (change.arriving
+                    ? 1 - TabMotion.rise.transform(t)
+                    : TabMotion.leave.transform(t));
+          }
         }
         // Always the same two wrappers, so the page's state survives a switch.
         return Opacity(

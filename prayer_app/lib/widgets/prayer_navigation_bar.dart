@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 
 import '../navigation/prayer_tab_route.dart';
+import '../navigation/tab_motion.dart';
 import '../theme/prayer_theme.dart';
 import '../theme/home_palette.dart';
 import '../screens/alarms_screen.dart';
@@ -26,14 +27,21 @@ class PrayerNavigationBar extends StatelessWidget {
   final VoidCallback? onAlarms;
 
   static const heroTag = 'prayer-navigation-bar';
+  static const highlightKey = Key('tab-highlight');
 
   /// The bar is a hero, so it stays still while the page under it changes and
   /// its highlight slides to the new tab.
   @override
   Widget build(BuildContext context) => Hero(
     tag: heroTag,
+    // The flight's own timing comes from TabMotion.
+    curve: Curves.linear,
     flightShuttleBuilder: _flight,
-    child: _bar(context, activeTab.index.toDouble()),
+    child: _bar(
+      context,
+      activeTab.index.toDouble(),
+      (tab) => tab == activeTab ? 1 : 0,
+    ),
   );
 
   static Widget _flight(
@@ -44,24 +52,43 @@ class PrayerNavigationBar extends StatelessWidget {
     BuildContext toContext,
   ) {
     final from = fromContext
-        .findAncestorWidgetOfExactType<PrayerNavigationBar>();
+        .findAncestorWidgetOfExactType<PrayerNavigationBar>()
+        ?.activeTab;
     final to = toContext.findAncestorWidgetOfExactType<PrayerNavigationBar>();
     if (from == null || to == null) return (toContext.widget as Hero).child;
-    // A pop runs the leaving page's animation backwards, from 1 to 0.
-    final push = direction == HeroFlightDirection.push;
-    final start = (push ? from : to).activeTab.index.toDouble();
-    final end = (push ? to : from).activeTab.index.toDouble();
+    final still = MediaQuery.disableAnimationsOf(toContext);
     return InheritedTheme.captureAll(
       toContext,
       AnimatedBuilder(
         animation: animation,
-        builder: (context, _) =>
-            to._bar(context, lerpDouble(start, end, animation.value)!),
+        builder: (context, _) {
+          // A pop runs the leaving page's animation backwards, from 1 to 0.
+          final t = direction == HeroFlightDirection.push
+              ? animation.value
+              : 1 - animation.value;
+          final slid = still ? 1.0 : TabMotion.highlight.transform(t);
+          final coloured = TabMotion.tabColour.transform(t);
+          return to._bar(
+            context,
+            lerpDouble(from.index, to.activeTab.index, slid)!,
+            (tab) => tab == to.activeTab
+                ? coloured
+                : tab == from
+                ? 1 - coloured
+                : 0,
+          );
+        },
       ),
     );
   }
 
-  Widget _bar(BuildContext context, double position) {
+  /// [position] is where the highlight sits, in tabs from the left, and
+  /// [highlighted] how far each tab's icon and label have taken the accent.
+  Widget _bar(
+    BuildContext context,
+    double position,
+    double Function(PrayerTab tab) highlighted,
+  ) {
     final palette = Theme.of(context).extension<HomePalette>();
     final items = <Widget>[
       _item(
@@ -71,7 +98,7 @@ class PrayerNavigationBar extends StatelessWidget {
         'Today',
         'Home',
         onHome,
-        position,
+        highlighted,
       ),
       _item(
         context,
@@ -80,7 +107,7 @@ class PrayerNavigationBar extends StatelessWidget {
         'History',
         'Prayer grid',
         onGrid,
-        position,
+        highlighted,
       ),
       _item(
         context,
@@ -90,7 +117,7 @@ class PrayerNavigationBar extends StatelessWidget {
         'Alarms',
         onAlarms ??
             () => PrayerTabRoute.open(context, (_) => const AlarmsScreen()),
-        position,
+        highlighted,
       ),
       _item(
         context,
@@ -99,7 +126,7 @@ class PrayerNavigationBar extends StatelessWidget {
         'Settings',
         'Settings',
         onSettings,
-        position,
+        highlighted,
       ),
     ];
     final largeLabels =
@@ -140,6 +167,7 @@ class PrayerNavigationBar extends StatelessWidget {
                               top: 0,
                               bottom: 0,
                               child: DecoratedBox(
+                                key: highlightKey,
                                 decoration: BoxDecoration(
                                   color: pill,
                                   borderRadius: BorderRadius.circular(16),
@@ -165,11 +193,10 @@ class PrayerNavigationBar extends StatelessWidget {
     String label,
     String semanticLabel,
     VoidCallback? action,
-    double position,
+    double Function(PrayerTab tab) highlighted,
   ) {
     final selected = activeTab == tab;
-    // 1 under the highlight, 0 a tab or more away.
-    final near = (1 - (position - tab.index).abs()).clamp(0.0, 1.0);
+    final near = highlighted(tab);
     final palette = Theme.of(context).extension<HomePalette>();
     final accent = palette?.accent ?? PrayerColors.gold;
     final secondary = palette?.secondary ?? PrayerColors.secondary;

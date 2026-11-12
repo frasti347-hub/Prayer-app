@@ -164,9 +164,6 @@ class PrayerSkyHero extends StatelessWidget {
                 ),
                 Positioned.fill(
                   child: PageMotion(
-                    // The path is drawn for the full-size Kaaba, so it leaves
-                    // before the artwork shrinks under it.
-                    leaveBy: .12,
                     child: _SkyOrbit(
                       cycle: cycle,
                       layout: layout,

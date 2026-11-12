@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../config/home_artwork_settings.dart';
 import '../data/home_artwork.dart';
+import '../navigation/tab_motion.dart';
 import '../services/app_clock.dart';
 
 /// The artwork every page shows. Home publishes it from the real prayer
@@ -49,11 +50,17 @@ abstract final class PageArtwork {
   static Animation<double> leavingOf(Route<dynamic> route) =>
       _leaving[route] ??= ProxyAnimation(kAlwaysDismissedAnimation);
 
-  /// Called by a tab route when it is placed over [below].
-  static void link(Route<dynamic> below, TransitionRoute<dynamic> above) {
+  /// Called by a tab route when it is placed over [below]. [progress] is the
+  /// tab route's own controller: its public animation reads as finished for
+  /// the frame it is laid out offstage, which would blank the page below.
+  static void link(
+    Route<dynamic> below,
+    Route<dynamic> above,
+    Animation<double> progress,
+  ) {
     _below[above] = below;
     _above[below] = above;
-    (leavingOf(below) as ProxyAnimation).parent = above.animation;
+    (leavingOf(below) as ProxyAnimation).parent = progress;
   }
 
   /// Called when a tab route is gone, after its closing animation.
@@ -67,20 +74,55 @@ abstract final class PageArtwork {
   static Route<dynamic>? belowOf(Route<dynamic> route) => _below[route];
   static Route<dynamic>? aboveOf(Route<dynamic> route) => _above[route];
 
-  static const curve = Cubic(.2, .8, .2, 1);
-
-  /// The artwork height for the page in [route] whose own height is [own].
-  static double heightDuringSwitch(ModalRoute<dynamic> route, double own) {
-    final coming = route.animation;
-    final below = heightOf(belowOf(route));
-    if (coming != null && !coming.isCompleted && below != null) {
-      return lerpDouble(below, own, curve.transform(coming.value))!;
+  /// The tab switch the page in [route] is part of, if one is running: how
+  /// far it has run from the tap, whether the page is arriving or leaving,
+  /// whether it is the tab route on top, and the page on the other side.
+  static TabSwitch? switchOf(ModalRoute<dynamic> route) {
+    final own = route.animation;
+    final below = belowOf(route);
+    if (below != null && own != null && own.isAnimating) {
+      final opening = own.status == AnimationStatus.forward;
+      return (
+        progress: opening ? own.value : 1 - own.value,
+        arriving: opening,
+        onTop: true,
+        other: below,
+      );
     }
     final leaving = leavingOf(route);
-    final above = heightOf(aboveOf(route));
-    if (!leaving.isDismissed && above != null) {
-      return lerpDouble(own, above, curve.transform(leaving.value))!;
+    final above = aboveOf(route);
+    if (above != null && leaving.isAnimating) {
+      final opening = leaving.status == AnimationStatus.forward;
+      return (
+        progress: opening ? leaving.value : 1 - leaving.value,
+        arriving: !opening,
+        onTop: false,
+        other: above,
+      );
     }
-    return own;
+    return null;
+  }
+
+  /// The artwork height for the page in [route] whose own height is [own].
+  /// With [reduceMotion] it takes the arriving page's height at once.
+  static double heightDuringSwitch(
+    ModalRoute<dynamic> route,
+    double own, {
+    required bool reduceMotion,
+  }) {
+    final change = switchOf(route);
+    final other = change == null ? null : heightOf(change.other);
+    if (change == null || other == null) return own;
+    final from = change.arriving ? other : own;
+    final to = change.arriving ? own : other;
+    if (reduceMotion) return to;
+    return lerpDouble(from, to, TabMotion.artwork.transform(change.progress))!;
   }
 }
+
+typedef TabSwitch = ({
+  double progress,
+  bool arriving,
+  bool onTop,
+  Route<dynamic> other,
+});

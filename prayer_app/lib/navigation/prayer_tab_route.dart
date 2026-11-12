@@ -1,13 +1,15 @@
 import 'package:flutter/widgets.dart';
 
 import '../state/page_artwork.dart';
+import 'tab_motion.dart';
 
-/// Moves between pages that share the artwork and tab bar.
+/// Moves between pages that share the artwork and tab bar, on [TabMotion]'s
+/// timeline.
 ///
 /// The new page fades in over the old one. Both draw the artwork at the same
 /// height on every frame, so it looks like one picture resizing; the old
 /// page's text leaves first and the new page's rises in. The tab bar is a
-/// hero whose highlight slides. With reduced motion the switch is instant.
+/// hero whose highlight slides. With reduced motion the pages only crossfade.
 class PrayerTabRoute<T> extends PageRoute<T> {
   PrayerTabRoute({required this.builder, super.settings}) : _replacing = null;
 
@@ -46,16 +48,11 @@ class PrayerTabRoute<T> extends PageRoute<T> {
   Route<dynamic>? _replacing;
   Route<dynamic>? _previous;
 
-  static const duration = Duration(milliseconds: 420);
-
-  bool get _reduceMotion {
-    final context = navigator?.context;
-    return context != null &&
-        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-  }
+  /// Reduced motion keeps the full length, since the pages still crossfade.
+  static const duration = TabMotion.duration;
 
   @override
-  Duration get transitionDuration => _reduceMotion ? Duration.zero : duration;
+  Duration get transitionDuration => duration;
 
   @override
   Duration get reverseTransitionDuration => transitionDuration;
@@ -77,7 +74,7 @@ class PrayerTabRoute<T> extends PageRoute<T> {
     super.didChangePrevious(previousRoute);
     _previous = previousRoute;
     final below = _replacing ?? previousRoute;
-    if (below != null) PageArtwork.link(below, this);
+    if (below != null) PageArtwork.link(below, this, controller!);
   }
 
   @override
@@ -87,7 +84,9 @@ class PrayerTabRoute<T> extends PageRoute<T> {
       pushed.whenCompleteOrCancel(() {
         _replacing = null;
         final previous = _previous;
-        if (previous != null && isActive) PageArtwork.link(previous, this);
+        if (previous != null && isActive) {
+          PageArtwork.link(previous, this, controller!);
+        }
       });
     }
     return pushed;
@@ -106,15 +105,28 @@ class PrayerTabRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
   ) => builder(context);
 
-  static final _fade = CurveTween(
-    curve: const Interval(.15, .75, curve: Curves.easeOut),
-  );
-
+  // The whole page fades, artwork included, over the page below, which draws
+  // the artwork at the same height, so only the text and boxes show the fade.
   @override
   Widget buildTransitions(
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => FadeTransition(opacity: animation.drive(_fade), child: child);
+  ) => FadeTransition(opacity: _PageOpacity(animation), child: child);
+}
+
+/// Fades a tab page in as it opens and out as it closes, on [TabMotion]'s
+/// timeline either way.
+class _PageOpacity extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  _PageOpacity(this.parent);
+
+  @override
+  final Animation<double> parent;
+
+  @override
+  double get value => parent.status == AnimationStatus.reverse
+      ? 1 - TabMotion.leave.transform(1 - parent.value)
+      : TabMotion.enter.transform(parent.value);
 }
