@@ -28,7 +28,7 @@ The benchmark APK uses `com.example.prayer_app.navigation_benchmark`. Its storag
 
 ## Repeat the benchmark
 
-Run from `prayer_app/` on an idle emulator. Create and select a disposable Android user, set `$testUser` to its ID, disable that user's location services, and keep the screen awake. Follow the project's [emulator ownership and cleanup workflow](../.cursor/skills/verify-prayer/SKILL.md).
+Run from `prayer_app/` on an idle emulator. Create and select a disposable Android user, set `$testUser` to its ID, disable that user's location services, and keep the screen awake. Follow the project's [emulator ownership and cleanup workflow](../.claude/skills/verify-prayer/SKILL.md).
 
 ```powershell
 flutter drive --profile --no-dds -d emulator-5554 --device-user=$testUser --driver=test_driver/navigation_performance_driver.dart --target=integration_test/navigation_performance_test.dart

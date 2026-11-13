@@ -17,7 +17,7 @@ The first command runs analysis, all Flutter tests, and the local PostgreSQL pol
 
 Each run writes logs and `results.json` to its printed `build/verification/<UTC timestamp>/` directory. Device runs also retain screenshots, accessibility XML, and a copied SQLite database. Ownership metadata is written before device interaction so interrupted runs can be recovered. Any failed assertion, unavailable prerequisite, or failed cleanup returns a nonzero exit code.
 
-The maintained recipes are in [the verification skill](../.cursor/skills/verify-prayer/SKILL.md) and [feature map](../.cursor/skills/verify-prayer/features/README.md). Use `/maintain-verification-skill` when user flows change.
+The maintained recipes are in [the verification skill](../.claude/skills/verify-prayer/SKILL.md) and [feature map](../.claude/skills/verify-prayer/features/README.md). Use `/maintain-verification-skill` when user flows change.
 
 ## Results and evidence
 

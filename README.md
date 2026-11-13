@@ -132,7 +132,7 @@ builds the APKs and runs native and UI journeys in a disposable Android user.
 Logs, screenshots, and persisted-data evidence stay in `build/verification/`.
 See the [testing workflow](docs/testing-workflow.md),
 [audit report](docs/testing-audit.md), and
-[verification feature map](.cursor/skills/verify-prayer/features/README.md).
+[verification feature map](.claude/skills/verify-prayer/features/README.md).
 
 To render fresh UI previews:
 
@@ -141,6 +141,12 @@ flutter test --no-pub tool/render_home_preview.dart tool/render_ui_rehaul.dart
 ```
 
 The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. The alarm renders include the overview, daily controls, upcoming dates, editor, time picker, and ringtone picker. Copy the onboarding, day/night home, schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
+
+### Claude Code setup
+
+`.mcp.json` adds two MCP servers. `dart` runs `dart mcp-server` from your Dart SDK and needs no setup. `supabase` connects read only to the hosted project. Set a user environment variable named `SUPABASE_PROJECT_REF` to the subdomain in your `SUPABASE_URL` (the part before `.supabase.co`), restart Claude Code, approve both servers, and sign in to Supabase through `/mcp`. No keys or tokens are stored in the repository.
+
+The `.claude/agents/` folder holds `security-reviewer`, `native-alarm-reviewer` and `log-reader`. The `verify-prayer` skill lives in `.claude/skills/verify-prayer/`.
 
 ## Project notes
 
