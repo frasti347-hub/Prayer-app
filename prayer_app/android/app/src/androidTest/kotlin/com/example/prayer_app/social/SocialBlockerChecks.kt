@@ -106,6 +106,9 @@ object SocialBlockerChecks {
             check(overnight.blocked && overnight.prayer == "Isha" && overnight.boundary == fajr) {
                 "Previous location-date Isha must cover overnight: $overnight"
             }
+            check(PrayerLockRepository.read(context, fajr - 1).let {
+                it.blocked && it.prayer == "Isha" && it.boundary == fajr
+            }) { "Isha must remain active until the instant Fajr begins" }
             db().use { it.execSQL("UPDATE prayer_instances SET status='confirmed' WHERE prayer_name='Isha'") }
             check(!PrayerLockRepository.read(context, isha + 1000).blocked) { "Committed confirmation must unlock" }
             check(PrayerLockRepository.read(context, fajr).prayer == "Fajr" && PrayerLockRepository.read(context, fajr).blocked) {

@@ -96,7 +96,9 @@ class PrayerScheduleService {
     await beforeScheduleChange?.call();
     final local = settings.atLocation(now);
     final dates = [
-      for (var offset = 0; offset < (daysAhead ?? scheduleDays); offset++)
+      // Before Fajr, the active window belongs to yesterday's Isha. Keep
+      // yesterday's schedule and outcomes available even on a fresh install.
+      for (var offset = -1; offset < (daysAhead ?? scheduleDays); offset++)
         DateTime.utc(local.year, local.month, local.day + offset),
     ];
     final unchanged = await database.getCalculationSettings() == settings;

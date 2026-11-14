@@ -57,6 +57,8 @@ object PrayerLockRepository {
                     Calendar.getInstance(timezone).apply { time = parsed; add(Calendar.DATE, 1) }.let { format.format(it.time) }
                 } else current.date
                 if (next.date != expectedDate) return unknown()
+                // Isha uses the following date's Fajr as its end, including
+                // after midnight. Only Fajr has the earlier sunrise cutoff.
                 val end = if (current.prayer == "Fajr") {
                     val sunrise = current.sunrise ?: return unknown()
                     if (sunrise <= current.at || sunrise >= next.at) return unknown()

@@ -48,6 +48,70 @@ void main() {
   tearDown(() => database.close());
 
   test(
+    'fresh install before Fajr retains Isha across the local year boundary',
+    () async {
+      // Jan 1, 01:00 in Karachi, while the UTC date is still Dec 31.
+      final overnight = DateTime.utc(2026, 12, 31, 20);
+      await service.refresh(overnight, updateLocation: true);
+      final previous = await database.getPrayerSchedule('2026-12-31');
+      final current = await database.getPrayerSchedule('2027-01-01');
+      final outcomes = await database.getPrayerInstances('2026-12-31');
+      final isha = previous.singleWhere((r) => r['prayer_name'] == 'Isha');
+      final fajr = current.singleWhere((r) => r['prayer_name'] == 'Fajr');
+      expect(
+        isha['calculated_time'] as int,
+        lessThan(overnight.millisecondsSinceEpoch),
+      );
+      expect(
+        fajr['calculated_time'] as int,
+        greaterThan(overnight.millisecondsSinceEpoch),
+      );
+      expect(
+        outcomes.singleWhere((r) => r['prayer_name'] == 'Isha')['status'],
+        'pending',
+      );
+      expect(await database.getPrayerSchedule('2027-01-02'), hasLength(5));
+
+      final db = await database.database;
+      await db.update(
+        DatabaseHelper.instancesTable,
+        {'status': 'confirmed'},
+        where: 'date = ? AND prayer_name = ?',
+        whereArgs: ['2026-12-31', 'Isha'],
+      );
+      await service.refresh(overnight);
+      expect(
+        (await database.getPrayerInstances('2026-12-31'))
+            .singleWhere((r) => r['prayer_name'] == 'Isha')['status'],
+        'confirmed',
+      );
+    },
+  );
+
+  test(
+    'existing schedules backfill yesterday without replacing saved outcomes',
+    () async {
+      await service.refresh(now, updateLocation: true);
+      final db = await database.database;
+      await db.delete(
+        DatabaseHelper.instancesTable,
+        where: 'date = ?',
+        whereArgs: ['2026-10-17'],
+      );
+      await db.delete(
+        DatabaseHelper.scheduleTable,
+        where: 'date = ?',
+        whereArgs: ['2026-10-17'],
+      );
+      final today = await database.getPrayerInstances('2026-10-18');
+      await service.refresh(now);
+      expect(await database.getPrayerSchedule('2026-10-17'), hasLength(5));
+      expect(await database.getPrayerInstances('2026-10-17'), hasLength(5));
+      expect(await database.getPrayerInstances('2026-10-18'), today);
+    },
+  );
+
+  test(
     'a queued location request runs after a failed maintenance refresh',
     () async {
       var builds = 0;
