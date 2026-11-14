@@ -10,6 +10,7 @@ class SettingsController extends ChangeNotifier {
   SettingsController({
     DeviceSettingsService? service,
     this.signOut,
+    this.removeAccount,
     this.scheduleService,
   }) : _service = service ?? AndroidDeviceSettingsService();
 
@@ -19,9 +20,12 @@ class SettingsController extends ChangeNotifier {
   bool isUpdatingSchedule = false;
   // Supply the authentication SDK's sign-out operation when accounts are wired.
   final Future<void> Function()? signOut;
+  // Deletes the signed-in account. Null when account services are off.
+  final Future<void> Function()? removeAccount;
   DeviceSettingsSnapshot snapshot = const DeviceSettingsSnapshot();
   String? errorMessage;
   bool isLoggingOut = false;
+  bool isDeletingAccount = false;
   bool _refreshing = false;
   bool _opening = false;
   bool _disposed = false;
@@ -126,6 +130,27 @@ class SettingsController extends ChangeNotifier {
       return false;
     } finally {
       isLoggingOut = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<bool> deleteAccount() async {
+    final remove = removeAccount;
+    if (remove == null || isDeletingAccount || isLoggingOut || _disposed) {
+      return false;
+    }
+    isDeletingAccount = true;
+    notifyListeners();
+    try {
+      await remove();
+      errorMessage = null;
+      return true;
+    } catch (_) {
+      errorMessage =
+          'Couldn’t delete your account. Check your connection and try again.';
+      return false;
+    } finally {
+      isDeletingAccount = false;
       if (!_disposed) notifyListeners();
     }
   }

@@ -30,6 +30,19 @@ class HistoryPageCache extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes the history pages this phone saved for [user], after the account
+  /// is deleted.
+  Future<void> forget(String user) async {
+    final store = preferences;
+    if (store != null) {
+      final prefix = _storageKey(user, '');
+      for (final key in store.getKeys().where((k) => k.startsWith(prefix))) {
+        await store.remove(key);
+      }
+    }
+    sessionChanged();
+  }
+
   void _checkUser() {
     if (_user != userId()) sessionChanged();
   }

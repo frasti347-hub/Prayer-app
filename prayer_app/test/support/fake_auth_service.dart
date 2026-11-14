@@ -69,4 +69,14 @@ class FakeAuthService implements AuthService {
     userId = null;
     events.add(SessionEvent.signedOut);
   }
+
+  int deletions = 0;
+
+  @override
+  Future<void> deleteAccount() async {
+    await _request();
+    deletions++;
+    userId = null;
+    events.add(SessionEvent.signedOut);
+  }
 }
