@@ -73,32 +73,32 @@ void main() {
     configs = [for (final c in configs) c.prayer == value.prayer ? value : c];
   }
 
-  testWidgets(
-    'switch disables only the chosen namaz and editing keeps its saved values',
-    (tester) async {
-      await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.byTooltip('Edit Fajr alarm'), 200);
-      expect(find.text('Fajr'), findsWidgets);
-      await tester.tap(find.byType(Switch).first);
-      await tester.pumpAndSettle();
-      expect(configs.first.enabled, isFalse);
-      expect(configs.skip(1).every((c) => c.enabled), isTrue);
-      expect(configs.first.offset, 10);
-      await tester.tap(find.byTooltip('Edit Fajr alarm'));
-      await tester.pumpAndSettle();
-      expect(find.text('Change alarm time'), findsOneWidget);
-      expect(find.text('Ring time'), findsNothing);
-      expect(find.byType(TextFormField), findsNothing);
-      expect(find.text('Snooze duration'), findsNothing);
-      expect(find.byType(DropdownButtonFormField<int>), findsNothing);
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        isFalse,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+  testWidgets('alarm tab has no toggles and editing preserves a muted prayer', (
+    tester,
+  ) async {
+    configs[0] = configs.first.copyWith(enabled: false);
+    await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byTooltip('Edit Fajr alarm'), 200);
+    expect(find.text('Fajr'), findsWidgets);
+    expect(find.byType(Switch), findsNothing);
+    expect(configs.first.enabled, isFalse);
+    expect(configs.skip(1).every((c) => c.enabled), isTrue);
+    expect(configs.first.offset, 10);
+    await tester.tap(find.byTooltip('Edit Fajr alarm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change alarm time'), findsOneWidget);
+    expect(find.text('Ring time'), findsNothing);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Snooze duration'), findsNothing);
+    expect(find.byType(DropdownButtonFormField<int>), findsNothing);
+    expect(find.byType(SwitchListTile), findsNothing);
+    await tester.tap(find.text('Save alarm'));
+    await tester.pumpAndSettle();
+    expect(configs.first.enabled, isFalse);
+    expect(configs.first.offset, 10);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'wheel time selection saves a relative offset and caps at sunrise',

@@ -34,7 +34,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   PrayerCalculationSettings? _location;
   String? _error;
   bool _loading = false;
-  PrayerName? _saving;
   Timer? _timer;
 
   @override
@@ -117,25 +116,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     return null;
   }
 
-  Future<void> _save(PrayerAlarmConfig config) async {
-    setState(() => _saving = config.prayer);
-    try {
-      await (widget.save?.call(config) ??
-          PrayerAlarmService.instance.savePrayerAlarm(config));
-      await _refresh();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save this alarm. Please try again.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = null);
-    }
-  }
-
   Future<void> _edit(PrayerAlarmConfig config) async {
     final value = await Navigator.of(context).push<PrayerAlarmConfig>(
       MaterialPageRoute(
@@ -154,9 +134,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   void _openHistory() {
     final navigator = Navigator.of(context);
     navigator.popUntil((route) => route.isFirst);
-    navigator.push(
-      PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()),
-    );
+    navigator.push(PrayerTabRoute<void>(builder: (_) => const HeatmapScreen()));
   }
 
   void _openSettings() {
@@ -423,7 +401,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
 
   Widget _prayerRow(PrayerAlarmConfig config) {
     final next = _next(config.prayer);
-    final enabled = _saving == null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AlarmPanel(
@@ -431,7 +408,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
         child: Tooltip(
           message: 'Edit ${config.prayer.storedValue} alarm',
           child: InkWell(
-            onTap: enabled ? () => _edit(config) : null,
+            onTap: () => _edit(config),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -447,29 +424,6 @@ class _AlarmsScreenState extends State<AlarmsScreen>
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      if (_saving == config.prayer)
-                        const SizedBox(
-                          width: 60,
-                          height: 48,
-                          child: Center(
-                            child: SizedBox.square(
-                              dimension: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                        )
-                      else
-                        Semantics(
-                          label: '${config.prayer.storedValue} alarm',
-                          child: Switch(
-                            value: config.enabled,
-                            onChanged: enabled
-                                ? (value) =>
-                                      _save(config.copyWith(enabled: value))
-                                : null,
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -637,20 +591,6 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            AlarmPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: SwitchListTile.adaptive(
-                title: const Text('Alarm enabled'),
-                subtitle: Text(
-                  _value.enabled ? 'Repeats every day' : 'Off, settings kept',
-                ),
-                value: _value.enabled,
-                onChanged: _busy
-                    ? null
-                    : (v) =>
-                          setState(() => _value = _value.copyWith(enabled: v)),
-              ),
-            ),
             const AlarmSectionHeading(
               'When to ring',
               detail: 'Follows your prayer schedule automatically.',
