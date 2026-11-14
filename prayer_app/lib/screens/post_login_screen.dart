@@ -89,6 +89,9 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
           scheduleService: PrayerScheduleService.instance,
           loadAlarmPreferences: PrayerAlarmService.instance.preferences,
           loadAlarmStatus: PrayerAlarmService.instance.status,
+          saveAlarmPreference: PrayerAlarmService.supported
+              ? PrayerAlarmService.instance.savePrayerAlarm
+              : null,
         );
     _lifecycle = AppLifecycleListener(
       onResume: () {
@@ -129,6 +132,20 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
     if (!mounted) return;
     unawaited(_controller.recheckAlarmAccess());
     unawaited(_controller.refresh());
+  }
+
+  Future<void> _toggleAlarm(PrayerName prayer) async {
+    try {
+      await _controller.toggleAlarm(prayer);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save this alarm. Please try again.'),
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -261,6 +278,12 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
                             prayer: prayer,
                             now: _controller.now,
                             isNext: identical(prayer, _controller.nextPrayer),
+                            alarmEnabled: _controller.alarmEnabled(prayer.name),
+                            alarmSaving: _controller.alarmSaving(prayer.name),
+                            onToggleAlarm:
+                                _controller.canToggleAlarm(prayer.name)
+                                ? () => _toggleAlarm(prayer.name)
+                                : null,
                             onPressed: widget.onEditPrayerTime == null
                                 ? null
                                 : () => widget.onEditPrayerTime!(prayer.name),
@@ -412,12 +435,18 @@ class _PrayerRow extends StatelessWidget {
     required this.prayer,
     required this.now,
     required this.isNext,
+    required this.alarmEnabled,
+    required this.alarmSaving,
+    this.onToggleAlarm,
     this.onPressed,
     super.key,
   });
   final HomePrayer prayer;
   final DateTime now;
   final bool isNext;
+  final bool alarmEnabled;
+  final bool alarmSaving;
+  final VoidCallback? onToggleAlarm;
   final VoidCallback? onPressed;
 
   static const _prayedInk = Color(0xFF2E7D52);
@@ -425,6 +454,13 @@ class _PrayerRow extends StatelessWidget {
 
   /// Scheduled prayers need no chip: the time already says it.
   Widget? _chip(HomePalette palette) {
+    if (!alarmEnabled) {
+      return _StatusChip(
+        label: 'Alarm off',
+        ink: palette.secondary,
+        fill: palette.track.withValues(alpha: .18),
+      );
+    }
     final status = _status(prayer, now);
     if (isNext) {
       return _StatusChip(
@@ -488,7 +524,9 @@ class _PrayerRow extends StatelessWidget {
               // Large text stacks the time under the name instead of
               // squeezing both onto one line.
               final scaled = MediaQuery.textScalerOf(context).scale(16);
-              final stacked = scaled > 22 && constraints.maxWidth < scaled * 16;
+              final stacked =
+                  constraints.maxWidth < 280 ||
+                  (scaled > 22 && constraints.maxWidth < scaled * 16);
               final name = Row(
                 children: [
                   ExcludeSemantics(
@@ -554,7 +592,7 @@ class _PrayerRow extends StatelessWidget {
                   fontFeatures: PrayerFonts.tabular,
                 ),
               );
-              return stacked
+              final details = stacked
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [name, const SizedBox(height: 10), value],
@@ -570,6 +608,36 @@ class _PrayerRow extends StatelessWidget {
                         ],
                       ],
                     );
+              return Row(
+                children: [
+                  Expanded(child: details),
+                  const SizedBox(width: 8),
+                  Semantics(
+                    toggled: alarmEnabled,
+                    child: IconButton(
+                      key: Key('prayer-mute-${prayer.name.name}'),
+                      tooltip:
+                          '${alarmEnabled ? 'Mute' : 'Unmute'} ${prayer.name.storedValue} alarm',
+                      onPressed: onToggleAlarm,
+                      color: foreground,
+                      disabledColor: secondary,
+                      icon: alarmSaving
+                          ? SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: foreground,
+                              ),
+                            )
+                          : Icon(
+                              alarmEnabled
+                                  ? Icons.volume_up_outlined
+                                  : Icons.volume_off_outlined,
+                            ),
+                    ),
+                  ),
+                ],
+              );
             },
           ),
         ),

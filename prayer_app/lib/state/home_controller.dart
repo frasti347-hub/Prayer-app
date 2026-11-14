@@ -51,6 +51,7 @@ class HomeController extends ChangeNotifier {
     this.scheduleService,
     this.loadAlarmPreferences,
     this.loadAlarmStatus,
+    this.saveAlarmPreference,
     DateTime Function()? clock,
   }) : _clock = clock ?? _appTime,
        _usesAppClock = clock == null {
@@ -61,6 +62,7 @@ class HomeController extends ChangeNotifier {
   final PrayerScheduleService? scheduleService;
   final Future<List<PrayerAlarmConfig>> Function()? loadAlarmPreferences;
   final Future<AlarmDeliveryStatus> Function()? loadAlarmStatus;
+  final Future<void> Function(PrayerAlarmConfig)? saveAlarmPreference;
   final DateTime Function() _clock;
   final bool _usesAppClock;
   static DateTime _appTime() => AppClock.instance.now();
@@ -94,6 +96,34 @@ class HomeController extends ChangeNotifier {
   Future<void>? _refreshing;
   bool get isLoading => _loading;
   bool _disposed = false;
+  final Set<PrayerName> _savingAlarms = {};
+
+  bool alarmEnabled(PrayerName prayer) =>
+      _alarmPreferences[prayer]?.enabled ?? true;
+
+  bool alarmSaving(PrayerName prayer) => _savingAlarms.contains(prayer);
+
+  bool canToggleAlarm(PrayerName prayer) =>
+      saveAlarmPreference != null &&
+      _alarmPreferences.containsKey(prayer) &&
+      !alarmSaving(prayer);
+
+  Future<void> toggleAlarm(PrayerName prayer) async {
+    if (!canToggleAlarm(prayer)) return;
+    final value = _alarmPreferences[prayer]!;
+    _savingAlarms.add(prayer);
+    notifyListeners();
+    try {
+      final updated = value.copyWith(enabled: !value.enabled);
+      await saveAlarmPreference!(updated);
+      _alarmPreferences[prayer] = updated;
+      if (!_disposed) notifyListeners();
+      await refresh();
+    } finally {
+      _savingAlarms.remove(prayer);
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   /// Keep the displayed clock and next prayer live without waiting for GPS,
   /// database writes, or alarm reconciliation to finish.

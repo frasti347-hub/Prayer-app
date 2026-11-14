@@ -129,6 +129,54 @@ void main() {
     );
   }
 
+  test('home mute persists only enabled and rejects duplicate taps', () async {
+    var configs = [
+      for (final prayer in PrayerName.values)
+        PrayerAlarmConfig(
+          prayer: prayer,
+          offset: 10,
+          ringtone: 'content://custom',
+          ringtoneName: 'Custom sound',
+        ),
+    ];
+    final release = Completer<void>();
+    var saves = 0;
+    var fail = false;
+    controller.dispose();
+    controller = HomeController(
+      database: database,
+      clock: () => now,
+      loadAlarmPreferences: () async => configs,
+      saveAlarmPreference: (value) async {
+        saves++;
+        await release.future;
+        if (fail) throw Exception('save failed');
+        configs = [
+          for (final c in configs) c.prayer == value.prayer ? value : c,
+        ];
+      },
+    );
+    await controller.refresh();
+    final pending = controller.toggleAlarm(PrayerName.fajr);
+    expect(controller.alarmSaving(PrayerName.fajr), isTrue);
+    await controller.toggleAlarm(PrayerName.fajr);
+    expect(saves, 1);
+    release.complete();
+    await pending;
+    expect(controller.alarmEnabled(PrayerName.fajr), isFalse);
+    expect(controller.alarmSaving(PrayerName.fajr), isFalse);
+    expect(configs.first.offset, 10);
+    expect(configs.first.ringtone, 'content://custom');
+    expect(configs.first.ringtoneName, 'Custom sound');
+    expect(configs.skip(1).every((c) => c.enabled), isTrue);
+    await controller.toggleAlarm(PrayerName.fajr);
+    expect(controller.alarmEnabled(PrayerName.fajr), isTrue);
+    fail = true;
+    await expectLater(controller.toggleAlarm(PrayerName.fajr), throwsException);
+    expect(controller.alarmEnabled(PrayerName.fajr), isTrue);
+    expect(controller.alarmSaving(PrayerName.fajr), isFalse);
+  });
+
   test(
     'saved rows publish before a slow alarm preference bridge returns',
     () async {
