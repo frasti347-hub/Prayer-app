@@ -156,16 +156,6 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                         : _controller.loadOlder,
                     child: const Text('Load earlier days'),
                   ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 10,
-                  children: [
-                    for (final bucket in ResponseBucket.values)
-                      _LegendItem(bucket: bucket),
-                    const _LegendItem(),
-                  ],
-                ),
               ],
             ),
           ),
@@ -309,34 +299,6 @@ String _bucketLabel(ResponseBucket? bucket) => switch (bucket) {
   ResponseBucket.red => 'Missed',
   null => 'Not recorded',
 };
-
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({this.bucket});
-  final ResponseBucket? bucket;
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          color:
-              PrayerResponseColors.forBucket(bucket) ??
-              HomePalette.of(context).secondary.withValues(alpha: .35),
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          _bucketLabel(bucket),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ),
-    ],
-  );
-}
 
 /// The Delft Blue summary under the grid.
 class _MissedPrayerMeters extends StatelessWidget {
