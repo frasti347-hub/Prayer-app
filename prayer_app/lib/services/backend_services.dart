@@ -33,6 +33,23 @@ abstract final class BackendServices {
     return _historyPages;
   }
 
+  /// Deletes the signed-in account on the server, then this phone's cached
+  /// copy of its prayer history.
+  static Future<void> deleteAccount() async {
+    final service = auth;
+    final user = service?.userId;
+    if (service == null || user == null) {
+      throw StateError('A signed-in account is required.');
+    }
+    await service.deleteAccount();
+    try {
+      await historyPages?.forget(user);
+    } catch (_) {
+      // The account is already deleted. A leftover cache entry is keyed to
+      // that deleted account and is never shown to another one.
+    }
+  }
+
   static Future<void> initialize(SupabaseConfig config) async {
     auth = null;
     history = null;

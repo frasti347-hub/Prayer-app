@@ -66,6 +66,24 @@ try {
   await reject('select * from public.prayer_records', '42501');
   await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
     values ('${accountA}', '2026-10-18', 'Dhuhr', 'red')`, '42501');
+
+  // Account deletion removes only the caller's account and prayer records.
+  // Supabase grants execute on new public functions to anon by default, so
+  // the anon check below proves the migration's revoke works.
+  await db.exec(`reset role;
+    alter default privileges in schema public grant execute on functions to anon, authenticated;`);
+  await db.exec(await readFile(new URL('../migrations/20261114120000_add_delete_own_account.sql', import.meta.url), 'utf8'));
+  await db.exec('set role anon;');
+  await reject('select public.delete_own_account()', '42501');
+  await become('');
+  await reject('select public.delete_own_account()', '42501');
+  await become(accountA);
+  await db.exec('select public.delete_own_account()');
+  await db.exec('reset role;');
+  await rows(`select * from auth.users where id = '${accountA}'`, 0);
+  await rows(`select * from public.prayer_records where user_id = '${accountA}'`, 0);
+  await rows(`select * from auth.users where id = '${accountB}'`, 1);
+  await rows(`select * from public.prayer_records where user_id = '${accountB}'`, 1);
   console.log(`${checks} PostgreSQL policy and constraint checks passed.`);
 } finally {
   await db.close();

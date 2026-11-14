@@ -14,6 +14,10 @@ abstract interface class AuthService {
   Future<void> sendPasswordRecovery(String email);
   Future<void> updatePassword(String password);
   Future<void> signOut();
+
+  /// Permanently deletes the signed-in account and its prayer history on the
+  /// server, then signs out.
+  Future<void> deleteAccount();
 }
 
 bool isValidEmail(String value) =>
@@ -103,4 +107,16 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() => client.auth.signOut();
+
+  @override
+  Future<void> deleteAccount() async {
+    if (userId == null) throw StateError('A signed-in account is required.');
+    await client.rpc<void>('delete_own_account');
+    try {
+      await client.auth.signOut();
+    } catch (_) {
+      // The account is already gone. signOut clears the local session before
+      // its network call, so a failed call leaves nothing signed in.
+    }
+  }
 }

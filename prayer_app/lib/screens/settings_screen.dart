@@ -11,7 +11,9 @@ import '../services/perf_trace.dart';
 import '../state/settings_controller.dart';
 import '../navigation/prayer_tab_route.dart';
 import '../widgets/artwork_page.dart';
+import '../data/legal_documents.dart';
 import 'app_permissions_screen.dart';
+import 'legal_screen.dart';
 import 'heatmap_screen.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import 'intro_screen.dart';
@@ -55,6 +57,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         (SettingsController(
             scheduleService: PrayerScheduleService.instance,
             signOut: BackendServices.auth?.signOut,
+            removeAccount: BackendServices.auth == null
+                ? null
+                : BackendServices.deleteAccount,
           )
           ..snapshot = _lastSnapshot ?? const DeviceSettingsSnapshot()
           ..calculationSettings = _lastCalculation
@@ -110,6 +115,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (_) => false,
     );
   }
+
+  Future<void> _deleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'This permanently deletes your account and the prayer history saved '
+          'to it. Your alarms and settings stay on this phone. This can’t be '
+          'undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('confirm-delete-account'),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await _controller.deleteAccount()) {
+      if (mounted) _showError();
+      return;
+    }
+    // The sign-out that follows deletion sends the app back to the intro.
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Your account was deleted.')),
+    );
+  }
+
+  void _openLegal(LegalDocument document) => Navigator.of(
+    context,
+  ).push(PrayerTabRoute<void>(builder: (_) => LegalScreen(document: document)));
 
   void _about() => showDialog<void>(
     context: context,
@@ -294,6 +341,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : 'Version ${_controller.snapshot.appVersion}',
               onTap: _about,
             ),
+            PageTile(
+              key: const Key('open-terms'),
+              icon: Icons.description_outlined,
+              title: 'Terms and Conditions',
+              onTap: () => _openLegal(termsAndConditions),
+            ),
+            PageTile(
+              key: const Key('open-privacy'),
+              icon: Icons.privacy_tip_outlined,
+              title: 'Privacy Policy',
+              onTap: () => _openLegal(privacyPolicy),
+            ),
           ]),
           _section('Account', [
             PageTile(
@@ -303,6 +362,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: _controller.isLoggingOut ? PageTile.busy : null,
               onTap: _controller.isLoggingOut ? null : _logOut,
             ),
+            if (_controller.removeAccount != null)
+              PageTile(
+                key: const Key('settings-delete-account'),
+                icon: Icons.delete_forever_outlined,
+                title: 'Delete account',
+                subtitle: 'Permanently delete your account and history',
+                trailing: _controller.isDeletingAccount ? PageTile.busy : null,
+                onTap: _controller.isDeletingAccount ? null : _deleteAccount,
+              ),
           ]),
         ],
       ),

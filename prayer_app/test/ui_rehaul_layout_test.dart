@@ -2,9 +2,11 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/data/legal_documents.dart';
 import 'package:prayer_app/screens/email_signup_screen.dart';
 import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/intro_screen.dart';
+import 'package:prayer_app/screens/legal_screen.dart';
 import 'package:prayer_app/screens/login_screen.dart';
 import 'package:prayer_app/screens/onboarding_screen.dart';
 import 'package:prayer_app/screens/password_recovery_screen.dart';
@@ -111,7 +113,15 @@ void main() {
         addTearDown(settings.dispose);
         final screens = <(Widget, Finder)>[
           (const IntroScreen(), find.text('Log in')),
-          (const SignupScreen(), find.text('Account information')),
+          (const SignupScreen(), find.text('Privacy Policy')),
+          (
+            const LegalScreen(document: privacyPolicy),
+            find.text('Deleting your account'),
+          ),
+          (
+            const LegalScreen(document: termsAndConditions),
+            find.text('Governing law'),
+          ),
           (const LoginScreen(), find.text('Create an account')),
           (const EmailSignupScreen(), find.text('Create account')),
           (const PasswordRecoveryScreen(), find.text('Send reset link')),

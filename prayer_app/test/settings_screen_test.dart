@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/screens/app_permissions_screen.dart';
 import 'package:prayer_app/screens/heatmap_screen.dart';
 import 'package:prayer_app/screens/intro_screen.dart';
+import 'package:prayer_app/screens/legal_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/state/settings_controller.dart';
@@ -157,6 +158,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.byType(IntroScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  Future<void> openSettings(
+    WidgetTester tester,
+    SettingsController controller,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: SettingsScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapRow(WidgetTester tester, String key) async {
+    final row = find.byKey(Key(key));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('settings opens the terms and the privacy policy', (
+    tester,
+  ) async {
+    final controller = SettingsController();
+    await openSettings(tester, controller);
+    await tapRow(tester, 'open-terms');
+    expect(find.byType(LegalScreen), findsOneWidget);
+    expect(find.text('Terms and Conditions'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tapRow(tester, 'open-privacy');
+    expect(find.text('Deleting your account'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('delete account is hidden without account services', (
+    tester,
+  ) async {
+    final controller = SettingsController();
+    await openSettings(tester, controller);
+    expect(find.byKey(const Key('settings-delete-account')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('cancelling account deletion deletes nothing', (tester) async {
+    var deletions = 0;
+    final controller = SettingsController(
+      removeAccount: () async => deletions++,
+    );
+    await openSettings(tester, controller);
+    await tapRow(tester, 'settings-delete-account');
+    expect(find.text('Delete your account?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(deletions, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('confirming account deletion deletes the account', (
+    tester,
+  ) async {
+    var deletions = 0;
+    final controller = SettingsController(
+      removeAccount: () async => deletions++,
+    );
+    await openSettings(tester, controller);
+    await tapRow(tester, 'settings-delete-account');
+    await tester.tap(find.byKey(const Key('confirm-delete-account')));
+    await tester.pumpAndSettle();
+    expect(deletions, 1);
+    expect(find.text('Your account was deleted.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('failed account deletion shows an error', (tester) async {
+    final controller = SettingsController(
+      removeAccount: () async => throw StateError('offline'),
+    );
+    await openSettings(tester, controller);
+    await tapRow(tester, 'settings-delete-account');
+    await tester.tap(find.byKey(const Key('confirm-delete-account')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Couldn’t delete your account'), findsOneWidget);
+    expect(find.text('Your account was deleted.'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

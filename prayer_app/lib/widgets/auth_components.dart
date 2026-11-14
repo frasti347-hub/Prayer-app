@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/legal_documents.dart';
+import '../screens/legal_screen.dart';
 import '../theme/prayer_theme.dart';
 import 'prayer_components.dart';
 
@@ -240,37 +242,35 @@ class TermsNote extends StatelessWidget {
   const TermsNote({super.key});
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.center,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      Text(
-        'Learn how your account data is used',
-        style: Theme.of(context).textTheme.bodySmall,
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    Widget link(String label, LegalDocument document, String key) => TextButton(
+      key: Key(key),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
       ),
-      TextButton(
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Account information'),
-            content: const Text(
-              'Your email is used to sign you in. Prayer history is saved to your account and is accessible after you sign in.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Got it'),
-              ),
-            ],
-          ),
-        ),
-        child: const Text(
-          'Account information',
-          style: TextStyle(fontSize: 12),
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LegalScreen(document: document),
         ),
       ),
-    ],
-  );
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'By creating an account, you agree to the',
+          style: small,
+          textAlign: TextAlign.center,
+        ),
+        link('Terms and Conditions', termsAndConditions, 'signup-terms'),
+        Text('and', style: small),
+        link('Privacy Policy', privacyPolicy, 'signup-privacy'),
+      ],
+    );
+  }
 }
 
 /// This UI phase must never imply an account was created or a reset email sent.
