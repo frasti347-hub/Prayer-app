@@ -17,7 +17,7 @@ class DatabaseHelper {
 
   static final DatabaseHelper instance = DatabaseHelper();
   static const databaseName = 'prayer_app.db';
-  static const schemaVersion = 5;
+  static const schemaVersion = 6;
   static const scheduleTable = 'prayer_schedule';
   static const instancesTable = 'prayer_instances';
 
@@ -52,7 +52,7 @@ class DatabaseHelper {
   }
 
   // sqflite wraps schema callbacks in a transaction. Future versions add ordered
-  // migration steps here; never drop/recreate tables containing user history.
+  // migration steps here; preserve every saved history row during upgrades.
   static Future<void> _migrate(Database db, int from, int to) async {
     if (from < 1 && to >= 1) {
       await _createVersionOne(db);
@@ -94,6 +94,34 @@ class DatabaseHelper {
       await db.execute('''UPDATE prayer_instances SET delay_count = CASE
         WHEN status='pending' AND fire_count>0 THEN fire_count
         ELSE MAX(fire_count-1, 0) END, follow_up_at=NULL''');
+    }
+    if (from < 6 && to >= 6) {
+      final schema =
+          (await db.rawQuery(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='$instancesTable'",
+              )).single['sql']
+              as String;
+      if (!schema.contains("'lime_yellow'")) {
+        // Copy all columns, IDs and outcomes in this schema transaction before
+        // replacing the table to widen its CHECK constraint. Preserve indexes.
+        final indexes = await db.rawQuery(
+          "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name='$instancesTable' AND sql IS NOT NULL",
+        );
+        final expanded = schema
+            .replaceFirst(instancesTable, 'prayer_instances_expanded')
+            .replaceAll("'yellow_green'", "'yellow_green', 'lime_yellow'");
+        await db.execute(expanded);
+        await db.execute(
+          'INSERT INTO prayer_instances_expanded SELECT * FROM $instancesTable',
+        );
+        await db.execute('DROP TABLE $instancesTable');
+        await db.execute(
+          'ALTER TABLE prayer_instances_expanded RENAME TO $instancesTable',
+        );
+        for (final index in indexes) {
+          await db.execute(index['sql'] as String);
+        }
+      }
     }
   }
 

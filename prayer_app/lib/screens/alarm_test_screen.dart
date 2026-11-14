@@ -26,11 +26,12 @@ class _AlarmTestScreenState extends State<AlarmTestScreen> {
   DateTime _date = DateTime.now();
   PrayerName _prayer = PrayerName.fajr;
   static const _labels = [
-    'First reminder',
-    'Second reminder',
-    'Third reminder',
-    '4+ reminders',
-    'Missed',
+    '0 delays (first alarm)',
+    '1 delay',
+    '2 delays',
+    '3 delays',
+    '4+ delays',
+    'Not prayed',
   ];
   Future<void> _act(Future<void> Function() action, String success) async {
     if (_busy) return;

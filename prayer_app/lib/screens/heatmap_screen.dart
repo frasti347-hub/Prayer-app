@@ -156,16 +156,6 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                         : _controller.loadOlder,
                     child: const Text('Load earlier days'),
                   ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 10,
-                  children: [
-                    for (final bucket in ResponseBucket.values)
-                      _LegendItem(bucket: bucket),
-                    const _LegendItem(),
-                  ],
-                ),
               ],
             ),
           ),
@@ -265,7 +255,7 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                               ),
                               height: 36,
                               decoration: BoxDecoration(
-                                color: color ?? palette.track,
+                                color: color ?? const Color(0xFF555555),
                                 borderRadius: BorderRadius.circular(9),
                               ),
                               child: Icon(
@@ -315,43 +305,15 @@ String _shortDate(DateTime day) {
 }
 
 String _bucketLabel(ResponseBucket? bucket) => switch (bucket) {
-  ResponseBucket.brightGreen => 'First reminder',
-  ResponseBucket.greenYellow => 'Second reminder',
-  ResponseBucket.yellowGreen => 'Third reminder',
-  ResponseBucket.yellow => '4+ reminders',
-  ResponseBucket.red => 'Missed',
+  ResponseBucket.brightGreen => '0 delays (first alarm)',
+  ResponseBucket.greenYellow => '1 delay',
+  ResponseBucket.yellowGreen => '2 delays',
+  ResponseBucket.limeYellow => '3 delays',
+  ResponseBucket.yellow => '4+ delays',
+  ResponseBucket.red => 'Not prayed',
   null => 'Not recorded',
 };
 
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({this.bucket});
-  final ResponseBucket? bucket;
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          color:
-              PrayerResponseColors.forBucket(bucket) ??
-              HomePalette.of(context).secondary.withValues(alpha: .35),
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          _bucketLabel(bucket),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ),
-    ],
-  );
-}
-
-/// The Delft Blue summary under the grid.
 class _MissedPrayerMeters extends StatelessWidget {
   const _MissedPrayerMeters({required this.title, required this.counts});
   final String title;

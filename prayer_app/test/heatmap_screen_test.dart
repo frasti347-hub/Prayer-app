@@ -66,7 +66,7 @@ void main() {
   );
 
   testWidgets(
-    'history gives every day five labelled prayer outcomes and a legend',
+    'history gives every day five labelled prayer outcomes without a legend',
     (tester) async {
       final controller = HeatmapController(clock: () => DateTime(2026, 10, 16));
       await tester.pumpWidget(
@@ -95,7 +95,8 @@ void main() {
         tester.getTopLeft(find.byKey(const Key('history-grid'))).dy,
         greaterThanOrEqualTo(headings.bottom),
       );
-      expect(find.text('Not recorded'), findsOneWidget);
+      expect(find.text('Not recorded'), findsNothing);
+      expect(find.text('0 delays (first alarm)'), findsNothing);
       await tester.ensureVisible(find.byKey(const Key('missed-prayer-meters')));
       expect(find.text('Missed prayers in the last 30 days'), findsOneWidget);
       for (final prayer in PrayerName.values) {
@@ -155,7 +156,7 @@ void main() {
     );
     expect(
       (todayCell.decoration as BoxDecoration).color,
-      const Color(0xFFD56B6B),
+      const Color(0xFFFF0000),
     );
     final grid = find.byKey(const Key('history-grid'));
     final headingPosition = tester.getTopLeft(

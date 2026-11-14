@@ -7,6 +7,7 @@ object AlarmRules {
         1 -> "bright_green"
         2 -> "green_yellow"
         3 -> "yellow_green"
+        4 -> "lime_yellow"
         else -> "yellow"
     }
     fun terminal(status: String) = status == "confirmed" || status == "missed"
