@@ -48,8 +48,8 @@ time when the custom offset changes.
 The home screen's **Next prayer** and **Today's prayers** show the configured
 prayer alarm time, including its custom offset. A one-off delay does not replace
 that displayed time: delaying Isha to 22:40 schedules a reminder without changing
-Isha's configured time on Home. The alarms screen's dated upcoming entries
-reflect native due times, including chosen reminders.
+Isha's configured time on Home. The alarms screen's next alarm and each prayer's
+next ring time reflect native due times, including chosen reminders.
 
 Disabled prayers are not registered, and callbacks check the toggle again.
 Disabling a prayer is blocked while its alarm is ringing or waiting for a

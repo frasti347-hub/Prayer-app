@@ -117,10 +117,6 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
         TimeOfDay.fromDateTime(_local(time)),
         alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       );
-  String _date(DateTime time) =>
-      MaterialLocalizations.of(context).formatFullDate(_local(time));
-  bool _sameDay(DateTime a, DateTime b) =>
-      DateUtils.isSameDay(_local(a), _local(b));
   String _nextLabel(UpcomingPrayerAlarm alarm) {
     final now = DateTime.now();
     if (alarm.due.isBefore(now) && alarm.scheduled) return 'Due now';
@@ -236,42 +232,6 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
             ),
             for (final config in overview.preferences)
               _prayerRow(context, config),
-            const PageSectionHeading('Upcoming alarms'),
-            if (queued.isEmpty)
-              PagePanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const PageIconTile(Icons.event_available_outlined),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No alarms queued',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Turn on a prayer alarm and check alarm permissions and your prayer location in Settings.',
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: _openSettings,
-                      icon: const Icon(Icons.settings_outlined, size: 20),
-                      label: const Text('Open Settings'),
-                    ),
-                  ],
-                ),
-              )
-            else ...[
-              for (var i = 0; i < queued.length; i++)
-                if (i == 0 || !_sameDay(queued[i].due, queued[i - 1].due))
-                  _upcomingDay(
-                    context,
-                    queued
-                        .where((a) => _sameDay(a.due, queued[i].due))
-                        .toList(),
-                    expanded: i == 0,
-                  ),
-            ],
           ],
           if (DebugAlarmService.available)
             DebugAlarmCard(onOpenSettings: _openSettings),
@@ -352,50 +312,6 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
       ),
     );
   }
-
-  Widget _upcomingDay(
-    BuildContext context,
-    List<UpcomingPrayerAlarm> alarms, {
-    required bool expanded,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: PagePanel(
-      padding: EdgeInsets.zero,
-      child: ExpansionTile(
-        initiallyExpanded: expanded,
-        minTileHeight: 56,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        title: Text(
-          _date(alarms.first.due),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        subtitle: Text('${alarms.length} queued'),
-        children: [
-          for (final alarm in alarms)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              minTileHeight: 64,
-              leading: AlarmPrayerIcon(alarm.prayer),
-              title: Text(
-                '${alarm.prayer.storedValue}${alarm.followup ? ' follow-up' : ''} · ${_time(alarm.due)}',
-              ),
-              subtitle: Text(
-                alarm.followup
-                    ? 'After your prayer confirmation'
-                    : alarm.snoozed
-                    ? 'Chosen reminder time'
-                    : alarm.adjusted
-                    ? 'Adjusted to stay before the prayer window ends'
-                    : 'Prayer at ${_time(alarm.prayerTime)}',
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
 
   Widget _prayerRow(BuildContext context, PrayerAlarmConfig config) {
     final next = _next(config.prayer);

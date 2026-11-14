@@ -7,8 +7,12 @@ import '../data/prayer_alarm.dart';
 import 'backend_services.dart';
 import 'prayer_history_service.dart';
 
+/// Access without which a prayer alarm cannot ring at all.
+enum AlarmAccess { notifications, exactAlarms }
+
 class AlarmDeliveryStatus {
   const AlarmDeliveryStatus({
+    this.checked = false,
     this.exact = false,
     this.notifications = false,
     this.fullScreen = false,
@@ -18,6 +22,7 @@ class AlarmDeliveryStatus {
   });
   factory AlarmDeliveryStatus.fromMap(Map<Object?, Object?> map) =>
       AlarmDeliveryStatus(
+        checked: map['exact'] is bool && map['notifications'] is bool,
         exact: map['exact'] == true,
         notifications: map['notifications'] == true,
         fullScreen: map['fullScreen'] == true,
@@ -28,7 +33,16 @@ class AlarmDeliveryStatus {
   final bool exact, notifications, fullScreen, overlay;
   final int scheduled;
   final String? error;
+
+  /// Whether Android answered for both alarm-critical accesses.
+  final bool checked;
   bool get ready => exact && notifications && error == null;
+
+  /// Alarm-critical access Android reported as off. Empty when unchecked.
+  Set<AlarmAccess> get missing => {
+    if (checked && !notifications) AlarmAccess.notifications,
+    if (checked && !exact) AlarmAccess.exactAlarms,
+  };
 }
 
 /// The platform layer owns delivery and responses, including when Dart is closed.

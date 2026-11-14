@@ -7,6 +7,7 @@ import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/screens/alarms_screen.dart';
 import 'package:prayer_app/services/app_route_observer.dart';
+import 'package:prayer_app/services/prayer_alarm_service.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/theme/home_palette.dart';
@@ -43,7 +44,142 @@ class SavedAlarmHomeController extends HomeController {
   }
 }
 
+class BlockedAlarmHomeController extends HomeController {
+  BlockedAlarmHomeController(this.blocked)
+    : super(clock: () => DateTime(2026, 10, 8, 17));
+
+  Set<AlarmAccess> blocked;
+  int refreshes = 0;
+
+  @override
+  Set<AlarmAccess> get blockedAlarmAccess => blocked;
+
+  int rechecks = 0;
+
+  @override
+  Future<void> refresh({bool updateLocation = false}) async => refreshes++;
+
+  @override
+  Future<void> recheckAlarmAccess() async => rechecks++;
+}
+
 void main() {
+  group('alarm access notice', () {
+    Future<BlockedAlarmHomeController> pumpHome(
+      WidgetTester tester,
+      Set<AlarmAccess> blocked, {
+      Future<void> Function(Set<AlarmAccess>)? fix,
+    }) async {
+      final controller = BlockedAlarmHomeController(blocked);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PostLoginScreen(
+            controller: controller,
+            fixAlarmAccess: fix ?? (_) async {},
+          ),
+        ),
+      );
+      await tester.pump();
+      return controller;
+    }
+
+    for (final (blocked, body, button) in [
+      (
+        {AlarmAccess.notifications},
+        "Prayer alarms can't ring. Notifications are off for PrayerApp.",
+        'Allow notifications',
+      ),
+      (
+        {AlarmAccess.exactAlarms},
+        "Prayer alarms can't ring. Exact alarms are off for PrayerApp.",
+        'Allow exact alarms',
+      ),
+      (
+        {AlarmAccess.notifications, AlarmAccess.exactAlarms},
+        "Prayer alarms can't ring. Notifications and exact alarms are off for PrayerApp.",
+        'Review permissions',
+      ),
+    ]) {
+      testWidgets('names ${blocked.map((a) => a.name).join(' and ')}', (
+        tester,
+      ) async {
+        await pumpHome(tester, blocked);
+        expect(find.text(body), findsOneWidget);
+        expect(find.text(button), findsOneWidget);
+      });
+    }
+
+    testWidgets('tapping the action runs fix with the missing set and '
+        'rechecks access', (tester) async {
+      Set<AlarmAccess>? fixed;
+      final controller = await pumpHome(tester, {
+        AlarmAccess.exactAlarms,
+      }, fix: (missing) async => fixed = missing);
+      await tester.tap(find.text('Allow exact alarms'));
+      await tester.pump();
+      expect(fixed, {AlarmAccess.exactAlarms});
+      expect(controller.rechecks, 1);
+    });
+
+    testWidgets('a failed Android call says so on the notice', (tester) async {
+      await pumpHome(tester, {
+        AlarmAccess.notifications,
+      }, fix: (_) async => throw Exception('no activity'));
+      await tester.tap(find.text('Allow notifications'));
+      await tester.pump();
+      expect(find.text('Could not open Android settings.'), findsOneWidget);
+    });
+
+    testWidgets('an old error clears when the missing access changes', (
+      tester,
+    ) async {
+      final controller = await pumpHome(tester, {
+        AlarmAccess.exactAlarms,
+      }, fix: (_) async => throw Exception('no settings page'));
+      await tester.tap(find.text('Allow exact alarms'));
+      await tester.pump();
+      expect(find.text('Could not open Android settings.'), findsOneWidget);
+      controller.blocked = {AlarmAccess.notifications};
+      controller.notifyListeners();
+      await tester.pump();
+      expect(find.text('Allow notifications'), findsOneWidget);
+      expect(find.text('Could not open Android settings.'), findsNothing);
+    });
+
+    testWidgets('resuming the app rechecks alarm access', (tester) async {
+      final controller = await pumpHome(tester, {AlarmAccess.notifications});
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(controller.rechecks, 1);
+    });
+
+    testWidgets('no notice when nothing is blocked', (tester) async {
+      await pumpHome(tester, const {});
+      expect(find.textContaining("Prayer alarms can't ring"), findsNothing);
+    });
+
+    testWidgets('the notice fits 3.2x text', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 3.2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpHome(tester, {
+        AlarmAccess.notifications,
+        AlarmAccess.exactAlarms,
+      });
+      await tester.scrollUntilVisible(
+        find.text('Review permissions'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets(
     'artwork, text and navigation change together at prayer boundaries',
     (tester) async {

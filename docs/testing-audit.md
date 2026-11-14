@@ -75,7 +75,7 @@ The test alarm writes to `prayer_test_records`. The native suite uses disposable
 - Host alarm tests cover notification request completion, blocked channels, exact-alarm access, full-screen and overlay shortcuts, and refresh after resume.
 - The device journey revokes notifications before launch, requires a visible scheduling error without ringing through the delivery window, restores access, and then requires successful delivery.
 
-Home still has no alarm-permission health notice. Users must review Settings > Prayer reminders. Adding a Home notice is a product gap, separate from the tested permission controls.
+Home shows a notice when notifications or exact alarms are off and at least one prayer alarm is on. Its button opens the matching Android page, or App permissions when both are off.
 
 ### Saved data
 

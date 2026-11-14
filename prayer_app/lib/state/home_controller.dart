@@ -9,6 +9,7 @@ import '../data/home_artwork.dart';
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
 import '../services/app_clock.dart';
+import '../services/prayer_alarm_service.dart';
 import '../services/prayer_schedule_service.dart';
 
 class HomePrayer {
@@ -49,6 +50,7 @@ class HomeController extends ChangeNotifier {
     this.database,
     this.scheduleService,
     this.loadAlarmPreferences,
+    this.loadAlarmStatus,
     DateTime Function()? clock,
   }) : _clock = clock ?? _appTime,
        _usesAppClock = clock == null {
@@ -58,6 +60,7 @@ class HomeController extends ChangeNotifier {
   final DatabaseHelper? database;
   final PrayerScheduleService? scheduleService;
   final Future<List<PrayerAlarmConfig>> Function()? loadAlarmPreferences;
+  final Future<AlarmDeliveryStatus> Function()? loadAlarmStatus;
   final DateTime Function() _clock;
   final bool _usesAppClock;
   static DateTime _appTime() => AppClock.instance.now();
@@ -74,6 +77,15 @@ class HomeController extends ChangeNotifier {
   List<HomePrayer> _previous = [];
   List<HomePrayer> _tomorrow = [];
   Map<PrayerName, PrayerAlarmConfig> _alarmPreferences = {};
+  // From the last complete Android read; a failed read keeps it.
+  Set<AlarmAccess> _missingAccess = const {};
+  int _accessReads = 0;
+
+  /// Alarm-critical access that is off while a prayer alarm is on.
+  Set<AlarmAccess> get blockedAlarmAccess =>
+      _alarmPreferences.values.any((config) => config.enabled)
+      ? _missingAccess
+      : const {};
   // The rows today, _tomorrow, and _previous were built from; null once a
   // day rollover shifts those lists away from them.
   List<List<Map<String, Object?>>>? _savedRows;
@@ -263,6 +275,10 @@ class HomeController extends ChangeNotifier {
           preferencesError = error;
         }
       }
+      // Before the schedule refresh, which can wait on location.
+      await _readAlarmAccess();
+      if (_disposed) return;
+      notifyListeners();
       var settings = savedSettings;
       if (scheduler != null) {
         try {
@@ -290,6 +306,29 @@ class HomeController extends ChangeNotifier {
         _updateTime();
         notifyListeners();
       }
+    }
+  }
+
+  /// Rereads alarm access alone, so returning from Android settings never
+  /// waits behind a refresh that is still waiting on location.
+  Future<void> recheckAlarmAccess() async {
+    if (_disposed) return;
+    await _readAlarmAccess();
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _readAlarmAccess() async {
+    final load = loadAlarmStatus;
+    if (load == null) return;
+    final read = ++_accessReads;
+    try {
+      final status = await load();
+      // A recheck can overlap a refresh; only the newest read counts.
+      if (read == _accessReads && status.checked) {
+        _missingAccess = status.missing;
+      }
+    } catch (_) {
+      // Unknown is not granted and not missing: keep the last answer.
     }
   }
 

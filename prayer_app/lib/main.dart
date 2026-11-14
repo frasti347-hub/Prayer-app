@@ -58,6 +58,7 @@ Future<void> main() async {
   final home = HomeController(
     scheduleService: PrayerScheduleService.instance,
     loadAlarmPreferences: PrayerAlarmService.instance.preferences,
+    loadAlarmStatus: PrayerAlarmService.instance.status,
   );
   final backend = BackendServices.initialize(SupabaseConfig.fromEnvironment)
       .whenComplete(() => PerfTrace.mark('backend_ready'));
