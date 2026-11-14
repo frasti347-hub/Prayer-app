@@ -258,6 +258,19 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                                 color: color ?? const Color(0xFF555555),
                                 borderRadius: BorderRadius.circular(9),
                               ),
+                              child: Icon(
+                                bucket == null
+                                    ? Icons.remove_rounded
+                                    : bucket == ResponseBucket.red
+                                    ? Icons.close_rounded
+                                    : bucket == ResponseBucket.brightGreen
+                                    ? Icons.check_rounded
+                                    : Icons.schedule_outlined,
+                                size: 15,
+                                color: bucket == null
+                                    ? palette.secondary
+                                    : HomePalette.deep,
+                              ),
                             ),
                           ),
                         );
