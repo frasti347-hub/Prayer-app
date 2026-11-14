@@ -197,7 +197,7 @@ class _AlarmSettingsState extends State<AlarmSettings> {
                   leading: const PageIconTile(Icons.alarm_outlined),
                   title: const Text('Manage prayer alarms'),
                   subtitle: const Text(
-                    'Upcoming alarms, timing and ringtone for each namaz',
+                    'Next alarm, timing and ringtone for each namaz',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(

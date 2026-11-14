@@ -17,6 +17,7 @@ import '../config/home_artwork_settings.dart';
 import '../state/page_artwork.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
+import '../widgets/alarm_access_notice.dart';
 import '../widgets/history_upload_notice.dart';
 import '../services/prayer_alarm_service.dart';
 import '../services/app_route_observer.dart';
@@ -33,6 +34,7 @@ class PostLoginScreen extends StatefulWidget {
     this.onOpenGrid,
     this.onOpenSettings,
     this.onEditPrayerTime,
+    this.fixAlarmAccess,
     super.key,
   });
 
@@ -42,6 +44,9 @@ class PostLoginScreen extends StatefulWidget {
   final VoidCallback? onOpenGrid;
   final VoidCallback? onOpenSettings;
   final ValueChanged<PrayerName>? onEditPrayerTime;
+
+  /// Replaces the Android prompt or settings page in tests.
+  final AlarmAccessFix? fixAlarmAccess;
 
   @override
   State<PostLoginScreen> createState() => _PostLoginScreenState();
@@ -83,10 +88,13 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
         HomeController(
           scheduleService: PrayerScheduleService.instance,
           loadAlarmPreferences: PrayerAlarmService.instance.preferences,
+          loadAlarmStatus: PrayerAlarmService.instance.status,
         );
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _controller.tick();
+        // Access first, so a slow location refresh never delays the notice.
+        unawaited(_controller.recheckAlarmAccess());
         unawaited(_controller.refresh(updateLocation: true));
       },
     );
@@ -118,7 +126,9 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
   @override
   void didPopNext() {
     PerfTrace.markDrawn('home_resumed');
-    if (mounted) unawaited(_controller.refresh());
+    if (!mounted) return;
+    unawaited(_controller.recheckAlarmAccess());
+    unawaited(_controller.refresh());
   }
 
   @override
@@ -181,6 +191,12 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (_controller.blockedAlarmAccess.isNotEmpty)
+                          AlarmAccessNotice(
+                            missing: _controller.blockedAlarmAccess,
+                            fix: widget.fixAlarmAccess,
+                            onFixed: _controller.recheckAlarmAccess,
+                          ),
                         if (PrayerAlarmService.supported)
                           HistoryUploadNotice(onUploaded: _controller.refresh),
                         if (_controller.scheduleError != null ||

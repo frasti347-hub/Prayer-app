@@ -6,6 +6,7 @@ import 'package:prayer_app/data/prayer_alarm.dart';
 import 'package:prayer_app/data/home_artwork.dart';
 import 'package:prayer_app/data/prayer_calculation_settings.dart';
 import 'package:prayer_app/data/prayer_values.dart';
+import 'package:prayer_app/services/prayer_alarm_service.dart';
 import 'package:prayer_app/services/prayer_schedule_service.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -827,5 +828,118 @@ void main() {
     now = DateTime.utc(2026, 10, 9, 12);
     await controller.refresh();
     expect(controller.daylight!.sunrise.day, 9);
+  });
+
+  group('alarm access', () {
+    late Object status;
+    var preferences = [const PrayerAlarmConfig(prayer: PrayerName.fajr)];
+
+    HomeController withAccess({bool loadPreferences = true}) {
+      controller.dispose();
+      return controller = HomeController(
+        database: database,
+        clock: () => now,
+        loadAlarmPreferences: loadPreferences ? () async => preferences : null,
+        loadAlarmStatus: () async {
+          final value = status;
+          if (value is Exception) throw value;
+          return AlarmDeliveryStatus.fromMap(value as Map<Object?, Object?>);
+        },
+      );
+    }
+
+    setUp(() {
+      preferences = [const PrayerAlarmConfig(prayer: PrayerName.fajr)];
+    });
+
+    test('notifications off with Fajr on blocks notifications', () async {
+      status = {'exact': true, 'notifications': false};
+      await withAccess().refresh();
+      expect(controller.blockedAlarmAccess, {AlarmAccess.notifications});
+    });
+
+    test('the notice clears once access returns', () async {
+      status = {'exact': true, 'notifications': false};
+      await withAccess().refresh();
+      status = {'exact': true, 'notifications': true};
+      await controller.refresh();
+      expect(controller.blockedAlarmAccess, isEmpty);
+    });
+
+    test('a failed read keeps the last known state', () async {
+      status = {'exact': false, 'notifications': true};
+      await withAccess().refresh();
+      status = Exception('channel closed');
+      await controller.refresh();
+      expect(controller.blockedAlarmAccess, {AlarmAccess.exactAlarms});
+    });
+
+    test('an incomplete read never shows a notice', () async {
+      status = {'notifications': false};
+      await withAccess().refresh();
+      expect(controller.blockedAlarmAccess, isEmpty);
+    });
+
+    test('no enabled alarm means no notice', () async {
+      status = {'exact': false, 'notifications': false};
+      preferences = [
+        for (final prayer in PrayerName.values)
+          PrayerAlarmConfig(prayer: prayer, enabled: false),
+      ];
+      await withAccess().refresh();
+      expect(controller.blockedAlarmAccess, isEmpty);
+    });
+
+    test('both off are both blocked', () async {
+      status = {'exact': false, 'notifications': false};
+      await withAccess().refresh();
+      expect(controller.blockedAlarmAccess, {
+        AlarmAccess.notifications,
+        AlarmAccess.exactAlarms,
+      });
+    });
+
+    test('a first read that throws shows no notice', () async {
+      status = Exception('channel closed');
+      await withAccess().refresh();
+      expect(controller.blockedAlarmAccess, isEmpty);
+    });
+
+    test(
+      'a recheck updates access while a slow refresh waits on location',
+      () async {
+        status = {'exact': false, 'notifications': true};
+        final location = Completer<PrayerCalculationSettings?>();
+        controller.dispose();
+        controller = HomeController(
+          database: database,
+          clock: () => now,
+          scheduleService: PausedScheduleService(database, location.future),
+          loadAlarmPreferences: () async => preferences,
+          loadAlarmStatus: () async =>
+              AlarmDeliveryStatus.fromMap(status as Map<Object?, Object?>),
+        );
+        final slow = controller.refresh(updateLocation: true);
+        // The database does real I/O before the refresh reads alarm access.
+        for (var i = 0; i < 200 && controller.blockedAlarmAccess.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(controller.blockedAlarmAccess, {AlarmAccess.exactAlarms});
+        status = {'exact': true, 'notifications': true};
+        var notified = 0;
+        controller.addListener(() => notified++);
+        await controller.recheckAlarmAccess();
+        expect(controller.blockedAlarmAccess, isEmpty);
+        expect(notified, greaterThan(0));
+        location.complete(null);
+        await slow;
+      },
+    );
+
+    test('no preferences loader means no notice', () async {
+      status = {'exact': false, 'notifications': false};
+      await withAccess(loadPreferences: false).refresh();
+      expect(controller.blockedAlarmAccess, isEmpty);
+    });
   });
 }

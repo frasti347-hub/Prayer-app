@@ -7,7 +7,7 @@ Enabled prayer reminders ring within their delivery window and save a delay or p
 - AL1 checks real Android registration, stale callbacks, duplicates, cutoffs, sunrise, and reboot projection state.
 - AL2 checks a locked-screen test alarm, started audio, invalid delay, saved delay, confirmation, and stopped audio.
 - AL3 checks independent prayer toggles, offsets, and ringtone selection.
-- AL4 opens upcoming alarms and the Alarms page's separate debug alarm preview.
+- AL4 opens the Alarms page's separate debug alarm preview.
 
 ## How to get to it (user POV)
 
@@ -24,7 +24,7 @@ Preconditions: a booted API 33+ development emulator and no competing session dr
 - Tap `Delay`, then `Delay alarm` without selecting a duration. Require `Choose a delay from 1 to 120 minutes.` and continuing playback. Select `1 minute` and tap `Delay alarm`. Require playback to stop, then the alarm to ring again within 85 seconds. Capture `delayed-alarm-ringing.png` and its XML.
 - Open `Delay`, choose `Back`, and tap `I'm praying`. Require playback to stop. Reopen the app and choose `View test history`. Require `Your test responses` and capture `test-history.png` and its XML.
 - Require `saved-data.db` to contain exactly one `Fajr / green_yellow` test response with `confirmed_at` set and no real prayer instances. Require both the journey and cleanup to pass in `results.json`.
-- For the Alarms controls and alternate entry points, run `flutter test --no-pub test/alarm_controls_test.dart test/alarm_test_tools_test.dart test/debug_alarm_card_test.dart`. Checked-in recipes tap `Change alarm time`, `10 min before`, `Set time`, `Cancel`, `Ringtone`, `Morning light`, and `Save alarm`. Expect the saved offset and ringtone, cancelled edits to retain the old value, preview playback to stop on exit, and upcoming entries to reflect enabled prayers. These are widget-boundary proofs, not device delivery checks.
+- For the Alarms controls and alternate entry points, run `flutter test --no-pub test/alarm_controls_test.dart test/alarm_test_tools_test.dart test/debug_alarm_card_test.dart`. Checked-in recipes tap `Change alarm time`, `10 min before`, `Set time`, `Cancel`, `Ringtone`, `Morning light`, and `Save alarm`. Expect the saved offset and ringtone, cancelled edits to retain the old value, preview playback to stop on exit, and the next alarm to reflect enabled prayers. These are widget-boundary proofs, not device delivery checks.
 
 ## Gotchas
 

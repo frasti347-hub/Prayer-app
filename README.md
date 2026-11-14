@@ -53,12 +53,10 @@ Fresh renders from the app on `main`, updated 11 November 2026, showing the Outf
   <tr>
     <th>Prayer alarms</th>
     <th>Alarm editor</th>
-    <th>Upcoming alarms</th>
   </tr>
   <tr>
     <td><img src="docs/screenshots/alarms.png" alt="Next scheduled alarm highlighted above the daily prayer alarm cards" width="240"></td>
     <td><img src="docs/screenshots/alarm-editor.png" alt="Fajr alarm editor with enabled switch, timing preview, sunrise guidance, and save button" width="240"></td>
-    <td><img src="docs/screenshots/upcoming-alarms.png" alt="Compact date cards with queued prayer alarms and collapsible upcoming days" width="240"></td>
   </tr>
   <tr>
     <th>Daily alarm controls</th>
@@ -140,7 +138,7 @@ To render fresh UI previews:
 flutter test --no-pub tool/render_home_preview.dart tool/render_ui_rehaul.dart
 ```
 
-The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. The alarm renders include the overview, daily controls, upcoming dates, editor, time picker, and ringtone picker. Copy the onboarding, day/night home, schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
+The preview scripts use isolated fixtures and write images under `prayer_app/build/`. They do not add sample records to an app database or a hosted account. The alarm renders include the overview, daily controls, editor, time picker, and ringtone picker. Copy the onboarding, day/night home, schedule, history, settings, sign-in, and alarm renders into `docs/screenshots/` to refresh this gallery.
 
 ### Claude Code setup
 

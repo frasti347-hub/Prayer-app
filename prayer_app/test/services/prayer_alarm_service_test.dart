@@ -32,6 +32,53 @@ void main() {
     });
   });
   tearDown(() => database.close());
+  group('alarm-critical access', () {
+    test('notifications off is missing', () {
+      final status = AlarmDeliveryStatus.fromMap({
+        'exact': true,
+        'notifications': false,
+      });
+      expect(status.checked, isTrue);
+      expect(status.missing, {AlarmAccess.notifications});
+    });
+    test('exact alarms off is missing', () {
+      final status = AlarmDeliveryStatus.fromMap({
+        'exact': false,
+        'notifications': true,
+      });
+      expect(status.missing, {AlarmAccess.exactAlarms});
+    });
+    test('both off are missing and softer access is ignored', () {
+      final status = AlarmDeliveryStatus.fromMap({
+        'exact': false,
+        'notifications': false,
+        'fullScreen': false,
+        'overlay': false,
+      });
+      expect(status.missing, {
+        AlarmAccess.notifications,
+        AlarmAccess.exactAlarms,
+      });
+    });
+    test('full-screen off alone is not missing', () {
+      final status = AlarmDeliveryStatus.fromMap({
+        'exact': true,
+        'notifications': true,
+        'fullScreen': false,
+      });
+      expect(status.missing, isEmpty);
+    });
+    test('an incomplete read is unchecked and reports nothing', () {
+      final status = AlarmDeliveryStatus.fromMap({'notifications': false});
+      expect(status.checked, isFalse);
+      expect(status.missing, isEmpty);
+    });
+    test('the unsupported default is unchecked and reports nothing', () {
+      const status = AlarmDeliveryStatus();
+      expect(status.checked, isFalse);
+      expect(status.missing, isEmpty);
+    });
+  });
   test('a failed upload preserves the response and a manual retry uses the original timestamp', () async {
     var fail = true;
     var calls = 0;

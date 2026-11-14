@@ -262,7 +262,7 @@ void main() {
         'today' => find.byKey(const Key('prayer-time-button-isha')),
         'history' => find.byKey(const Key('missed-bar-isha')),
         'settings' => find.byKey(const Key('settings-logout')),
-        'alarms' => find.text('Upcoming alarms'),
+        'alarms' => find.text('Isha'),
         _ => null,
       };
       if (scrollTo != null) {

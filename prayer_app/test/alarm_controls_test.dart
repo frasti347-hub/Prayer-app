@@ -435,7 +435,7 @@ void main() {
       await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Upcoming alarms'),
+        find.text(PrayerName.isha.storedValue),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -621,4 +621,13 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('the Alarms tab has no upcoming section', (tester) async {
+    await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
+    await tester.pumpAndSettle();
+    expect(find.text('NEXT ALARM'), findsOneWidget);
+    expect(find.text('Upcoming alarms'), findsNothing);
+    expect(find.textContaining('queued'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
