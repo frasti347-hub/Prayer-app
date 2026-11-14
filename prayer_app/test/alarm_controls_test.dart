@@ -425,7 +425,7 @@ void main() {
       await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Upcoming alarms'),
+        find.byTooltip('Edit Isha alarm'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -605,6 +605,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Upcoming alarms'), findsNothing);
+      expect(find.byType(ExpansionTile), findsNothing);
       expect(find.text('6:15 AM'), findsOneWidget);
       expect(find.text('7:30 AM'), findsNothing);
       expect(find.text('5:00 AM'), findsNothing);
