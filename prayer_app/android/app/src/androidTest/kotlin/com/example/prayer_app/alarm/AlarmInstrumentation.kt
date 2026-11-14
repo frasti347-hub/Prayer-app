@@ -70,7 +70,7 @@ class AlarmInstrumentation : Instrumentation() {
                     next_alarm_at INTEGER, status TEXT DEFAULT 'pending', fire_count INTEGER DEFAULT 0, delay_count INTEGER NOT NULL DEFAULT 0,
                     first_fired_at INTEGER, confirmed_at INTEGER, response_bucket TEXT,
                     follow_up_at INTEGER, history_upload_failed INTEGER DEFAULT 0, history_user_id TEXT)""")
-                db.version = 6
+                db.version = 5
                 db.execSQL("CREATE TABLE prayer_schedule (date TEXT, prayer_name TEXT, effective_time INTEGER, sunrise_time INTEGER)")
                 rows.forEach { (id, prayer, due) ->
                     val date = if (prayer == "Isha") "2026-10-18" else "2026-10-19"
@@ -173,7 +173,7 @@ class AlarmInstrumentation : Instrumentation() {
             count++
 
             check(AlarmRules.bucket(1) == "bright_green" && AlarmRules.bucket(2) == "green_yellow")
-            check(AlarmRules.bucket(3) == "yellow_green" && AlarmRules.bucket(4) == "lime_yellow" && AlarmRules.bucket(5) == "yellow" && AlarmRules.bucket(20) == "yellow")
+            check(AlarmRules.bucket(3) == "yellow_green" && AlarmRules.bucket(20) == "yellow")
             check(!AlarmRules.mayFire("confirmed", now, now, now, now + 1))
             check(!AlarmRules.mayFire("pending", now, now, now, now))
             count++
@@ -280,7 +280,7 @@ class AlarmInstrumentation : Instrumentation() {
             count++
             reset(Triple(id, "Fajr", now - 1_000), Triple(id + 1, "Dhuhr", now + 3_600_000))
             database().use { it.execSQL("UPDATE prayer_instances SET status='firing',fire_count=99 WHERE id=?", arrayOf(id)) }
-            for (delay in 1..4) {
+            for (delay in 1..3) {
                 val chosen = System.currentTimeMillis() + 120_000
                 AlarmRuntime.respond(isolated, id, chosen)
                 check(row(id).getInt("delay_count") == delay) { "An accepted delay did not increment exactly once" }

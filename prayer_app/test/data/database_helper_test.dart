@@ -82,59 +82,6 @@ void main() {
     },
   );
 
-  test(
-    'version 5 history survives the expanded delay color constraint',
-    () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'prayer_colors_upgrade_',
-      );
-      final path = '${directory.path}/old.db';
-      final old = await databaseFactoryFfi.openDatabase(
-        path,
-        options: OpenDatabaseOptions(
-          version: 5,
-          onCreate: (db, _) async {
-            await db.execute(
-              "CREATE TABLE prayer_instances (id INTEGER PRIMARY KEY, response_bucket TEXT CHECK(response_bucket IN ('bright_green','green_yellow','yellow_green','yellow','red')), delay_count INTEGER)",
-            );
-            await db.execute(
-              "INSERT INTO prayer_instances VALUES(42, 'yellow', 4)",
-            );
-            await db.execute(
-              'CREATE INDEX saved_color_index ON prayer_instances(response_bucket)',
-            );
-          },
-        ),
-      );
-      await old.close();
-      final upgraded = DatabaseHelper(factory: databaseFactoryFfi, path: path);
-      try {
-        final db = await upgraded.database;
-        expect(await db.query('prayer_instances'), [
-          {'id': 42, 'response_bucket': 'yellow', 'delay_count': 4},
-        ]);
-        await db.insert('prayer_instances', {
-          'id': 43,
-          'response_bucket': 'lime_yellow',
-          'delay_count': 3,
-        });
-        expect(
-          await db.rawQuery(
-            "SELECT name FROM sqlite_master WHERE name='saved_color_index'",
-          ),
-          hasLength(1),
-        );
-        await expectLater(
-          db.insert('prayer_instances', {'id': 44, 'response_bucket': 'blue'}),
-          throwsA(isA<DatabaseException>()),
-        );
-      } finally {
-        await upgraded.close();
-        await directory.delete(recursive: true);
-      }
-    },
-  );
-
   test('rebuilding preserves IDs and creates no duplicate instances', () async {
     final scheduleId = await seed();
     await helper.createPrayerInstances(day);

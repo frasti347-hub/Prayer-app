@@ -193,7 +193,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.grid_view_rounded));
       await tester.pumpAndSettle();
-      expect(find.byTooltip(RegExp('0 delays')), findsOneWidget);
+      expect(find.byTooltip(RegExp('First reminder')), findsOneWidget);
       await tester.tap(find.byIcon(Icons.home_outlined).last);
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.grid_view_rounded));
@@ -203,7 +203,7 @@ void main() {
         const Duration(seconds: 2),
       );
       expect(history.gate.isCompleted, isFalse);
-      expect(find.byTooltip(RegExp('0 delays')), findsOneWidget);
+      expect(find.byTooltip(RegExp('First reminder')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

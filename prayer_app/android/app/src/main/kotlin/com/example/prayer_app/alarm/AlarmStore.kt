@@ -26,7 +26,7 @@ object AlarmStore {
         if (!file.exists()) return null
         val database = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
         // Dart owns upgrades. Journal responses until the upgraded schema is open.
-        if (database.version < 6) { database.close(); return null }
+        if (database.version < 5) { database.close(); return null }
         return database.also {
             it.rawQuery("PRAGMA busy_timeout=5000", null).use { cursor -> cursor.moveToFirst() }
             it.execSQL("PRAGMA foreign_keys=ON")
@@ -139,7 +139,7 @@ object AlarmStore {
     fun writeTest(context: Context, date: String, prayer: String, bucket: String?) {
         check(AlarmRuntime.isDebug(context))
         require(prayer in AlarmRules.prayers)
-        require(bucket == null || bucket in listOf("bright_green", "green_yellow", "yellow_green", "lime_yellow", "yellow", "red"))
+        require(bucket == null || bucket in listOf("bright_green", "green_yellow", "yellow_green", "yellow", "red"))
         val db = open(context) ?: error("Open the app once before testing")
         db.use {
             if (bucket == null) it.delete("prayer_test_records", "date=? AND prayer_name=?", arrayOf(date, prayer))

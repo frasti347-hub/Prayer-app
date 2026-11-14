@@ -20,7 +20,6 @@ enum ResponseBucket {
   brightGreen('bright_green'),
   greenYellow('green_yellow'),
   yellowGreen('yellow_green'),
-  limeYellow('lime_yellow'),
   yellow('yellow'),
   red('red');
 
