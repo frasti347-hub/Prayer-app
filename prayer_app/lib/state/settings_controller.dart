@@ -18,6 +18,9 @@ class SettingsController extends ChangeNotifier {
   final PrayerScheduleService? scheduleService;
   PrayerCalculationSettings? calculationSettings;
   bool isUpdatingSchedule = false;
+
+  /// Changes after every schedule update, so pickers drop a choice that failed.
+  int scheduleRevision = 0;
   // Supply the authentication SDK's sign-out operation when accounts are wired.
   final Future<void> Function()? signOut;
   // Deletes the signed-in account. Null when account services are off.
@@ -26,13 +29,29 @@ class SettingsController extends ChangeNotifier {
   String? errorMessage;
   bool isLoggingOut = false;
   bool isDeletingAccount = false;
-  bool _refreshing = false;
+  Future<void>? _refreshing;
+  bool _refreshAgain = false;
   bool _opening = false;
   bool _disposed = false;
 
-  Future<void> refresh() async {
-    if (_refreshing || _disposed) return;
-    _refreshing = true;
+  /// A resume from Android settings can land during an older read, so it
+  /// queues one more read instead of being dropped.
+  Future<void> refresh() {
+    if (_disposed) return Future.value();
+    final active = _refreshing;
+    if (active != null) {
+      _refreshAgain = true;
+      return active;
+    }
+    return _refreshing = () async {
+      do {
+        _refreshAgain = false;
+        await _read();
+      } while (_refreshAgain && !_disposed);
+    }().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _read() async {
     try {
       final result = await _service.read();
       if (!_disposed) {
@@ -53,7 +72,6 @@ class SettingsController extends ChangeNotifier {
           }
         }
       }
-      _refreshing = false;
       if (!_disposed) notifyListeners();
     }
   }
@@ -74,8 +92,18 @@ class SettingsController extends ChangeNotifier {
   ) => _updateSchedule(() async {
     final scheduler = scheduleService;
     if (scheduler == null) return;
-    await scheduler.saveCalculation(method, madhab, AppClock.instance.now());
-    calculationSettings = await scheduler.database.getCalculationSettings();
+    try {
+      await scheduler.saveCalculation(method, madhab, AppClock.instance.now());
+    } finally {
+      // The choice can be saved before a later alarm step fails, so always
+      // show what is stored rather than what was requested.
+      try {
+        final stored = await scheduler.database.getCalculationSettings();
+        if (!_disposed) calculationSettings = stored;
+      } catch (_) {
+        // Keep the last known choice; the update error is reported below.
+      }
+    }
   });
 
   Future<void> _updateSchedule(Future<void> Function() action) async {
@@ -93,6 +121,7 @@ class SettingsController extends ChangeNotifier {
       }
     } finally {
       isUpdatingSchedule = false;
+      scheduleRevision++;
       if (!_disposed) notifyListeners();
     }
   }

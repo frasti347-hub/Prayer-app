@@ -220,7 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     DropdownButtonFormField<PrayerCalculationMethod>(
                       key: ValueKey(
-                        'calculation-${_controller.calculationSettings?.method.name}',
+                        'calculation-${_controller.calculationSettings?.method.name}-${_controller.scheduleRevision}',
                       ),
                       initialValue:
                           _controller.calculationSettings?.method ??
@@ -256,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 20),
                     DropdownButtonFormField<PrayerMadhab>(
                       key: ValueKey(
-                        'madhab-${_controller.calculationSettings?.madhab.name}',
+                        'madhab-${_controller.calculationSettings?.madhab.name}-${_controller.scheduleRevision}',
                       ),
                       initialValue:
                           _controller.calculationSettings?.madhab ??

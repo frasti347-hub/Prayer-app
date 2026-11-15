@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -79,6 +81,31 @@ void main() {
   Future<void> save(PrayerAlarmConfig value) async {
     configs = [for (final c in configs) c.prayer == value.prayer ? value : c];
   }
+
+  testWidgets('a refresh during a running read loads once more after it', (
+    tester,
+  ) async {
+    final reads = <Completer<AlarmOverview>>[];
+    Future<AlarmOverview> slowLoad() {
+      reads.add(Completer<AlarmOverview>());
+      return reads.last.future;
+    }
+
+    await tester.pumpWidget(app(AlarmsScreen(load: slowLoad, save: save)));
+    expect(reads, hasLength(1));
+    // A save finishes while the first read still holds the old snapshot.
+    await tester.tap(find.byTooltip('Refresh alarms'));
+    await tester.tap(find.byTooltip('Refresh alarms'));
+    await tester.pump();
+    expect(reads, hasLength(1));
+    reads.first.complete(AlarmOverview(preferences: configs, upcoming: []));
+    await tester.pump();
+    expect(reads, hasLength(2));
+    reads.last.complete(AlarmOverview(preferences: configs, upcoming: [next]));
+    await tester.pumpAndSettle();
+    expect(reads, hasLength(2));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('alarm tab has no toggles and editing preserves a muted prayer', (
     tester,

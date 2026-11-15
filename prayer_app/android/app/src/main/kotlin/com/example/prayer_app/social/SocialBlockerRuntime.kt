@@ -78,7 +78,10 @@ object SocialBlockerRuntime {
                     if (prayer.problem != null) {
                         // A busy database can outlast one retry. Recover while monitoring is active,
                         // keeping the existing fail-open policy for unavailable/stale schedules.
-                        boundary = Runnable { reconcile(application) }.also { main.postDelayed(it, 5000) }
+                        // A stale schedule is fixed by a commit, which reconciles through
+                        // AlarmStore.change, so it only needs an occasional check.
+                        val delay = if (prayer.transient) 5_000L else 60_000L
+                        boundary = Runnable { reconcile(application) }.also { main.postDelayed(it, delay) }
                     }
                 }
             }

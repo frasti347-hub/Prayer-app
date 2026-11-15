@@ -29,6 +29,7 @@ class SocialBlockerStatus {
       audioAccess = value['audioAccess'] == true,
       serviceRunning = value['serviceRunning'] == true,
       prayer = value['prayer'] as String?,
+      betweenPrayers = value['betweenPrayers'] == true,
       blocked = value['blocked'] == true,
       problem = value['problem'] as String?,
       apps = List.unmodifiable(
@@ -42,6 +43,9 @@ class SocialBlockerStatus {
   final bool audioAccess;
   final bool serviceRunning;
   final String? prayer;
+
+  /// True after sunrise, when no prayer window is open until Dhuhr.
+  final bool betweenPrayers;
   final bool blocked;
   final String? problem;
   final List<SocialBlockerApp> apps;
@@ -52,7 +56,11 @@ class SocialBlockerStatus {
     if (!accessibility) return 'Setup needed · enable Accessibility';
     if (!serviceRunning) return 'Accessibility service is not connected';
     if (problem != null) return problem!;
-    if (prayer == null) return 'Refresh your prayer schedule to start blocking';
+    if (prayer == null) {
+      return betweenPrayers
+          ? 'No prayer window now · blocking resumes at the next prayer'
+          : 'Refresh your prayer schedule to start blocking';
+    }
     return blocked
         ? '$prayer is not confirmed · selected apps are blocked'
         : '$prayer confirmed · apps unlocked until the next prayer';

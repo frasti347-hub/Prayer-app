@@ -84,7 +84,9 @@ class AlarmAudioService : Service() {
                         if (generation == mine && currentId == id) {
                             silence(); currentId = null
                             AlarmRuntime.changed(this)
-                            stopSelf(startId)
+                            // A duplicate tap queues a later start, which makes
+                            // stopSelf(startId) a no-op and strands the notification.
+                            stopSelf()
                         }
                         responsePending = false
                     }

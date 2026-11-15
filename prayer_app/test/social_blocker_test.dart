@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
+import 'package:prayer_app/services/social_blocker_repository.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/social_blocker_settings.dart';
 
@@ -12,6 +13,28 @@ void main() {
   final calls = <MethodCall>[];
   late Map<String, Object?> status;
   String? failingMethod;
+  test('the gap after sunrise is not reported as a missing schedule', () {
+    SocialBlockerStatus status({required bool between}) =>
+        SocialBlockerStatus.fromMap({
+          'enabled': true,
+          'accessibility': true,
+          'serviceRunning': true,
+          'prayer': null,
+          'betweenPrayers': between,
+          'apps': [
+            {'package': 'com.instagram.android', 'enabled': true, 'name': 'I'},
+          ],
+        });
+    expect(
+      status(between: true).summary,
+      'No prayer window now · blocking resumes at the next prayer',
+    );
+    expect(
+      status(between: false).summary,
+      'Refresh your prayer schedule to start blocking',
+    );
+  });
+
   setUp(() {
     failingMethod = null;
     calls.clear();

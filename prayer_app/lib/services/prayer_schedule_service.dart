@@ -184,11 +184,43 @@ class PrayerScheduleService {
     parameters.madhab = settings.madhab == PrayerMadhab.hanafi
         ? adhan.Madhab.hanafi
         : adhan.Madhab.shafi;
-    return adhan.PrayerTimes(
-      coordinates: adhan.Coordinates(settings.latitude, settings.longitude),
-      date: DateTime.utc(date.year, date.month, date.day),
+    final day = DateTime.utc(date.year, date.month, date.day);
+    adhan.PrayerTimes at(double latitude) => adhan.PrayerTimes(
+      coordinates: adhan.Coordinates(latitude, settings.longitude),
+      date: day,
       calculationParameters: parameters,
     );
+    // Near and inside the polar circles the sun can stay up or down all day.
+    // adhan_dart 2.0.1 then returns finite but out-of-order times instead of
+    // NaN, so its own polar resolution never runs. Move toward the equator in
+    // half-degree steps, keeping the longitude, until the day is well formed.
+    var latitude = settings.latitude;
+    var times = at(latitude);
+    while (!_inOrder(times) && latitude.abs() > _polarFallbackLimit) {
+      latitude -= latitude.sign * 0.5;
+      times = at(latitude);
+    }
+    return times;
+  }
+
+  static const _polarFallbackLimit = 48.0;
+
+  static bool _inOrder(adhan.PrayerTimes times) {
+    final sequence = [
+      times.fajr,
+      times.sunrise,
+      times.dhuhr,
+      times.asr,
+      times.maghrib,
+      times.isha,
+    ];
+    // A sunset weeks away still sorts after Asr, so bound each gap too. Short
+    // summer nights put Isha a full day after Fajr, which is still valid.
+    for (var i = 1; i < sequence.length; i++) {
+      final gap = sequence[i].difference(sequence[i - 1]);
+      if (gap <= Duration.zero || gap >= const Duration(days: 1)) return false;
+    }
+    return true;
   }
 
   Future<void> saveCalculation(

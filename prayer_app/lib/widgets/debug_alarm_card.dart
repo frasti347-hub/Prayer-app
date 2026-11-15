@@ -20,6 +20,8 @@ class _DebugAlarmCardState extends State<DebugAlarmCard> {
   String? _error;
   bool _busy = false;
   bool _loading = false;
+  // Only a failed status check clears itself; action errors stay until the next action.
+  static const _checkFailed = 'Could not check the test alarm.';
   Timer? _timer;
 
   @override
@@ -42,9 +44,14 @@ class _DebugAlarmCardState extends State<DebugAlarmCard> {
     _loading = true;
     try {
       final status = await _service.status();
-      if (mounted) setState(() => _status = status);
+      if (mounted) {
+        setState(() {
+          _status = status;
+          if (_error == _checkFailed) _error = null;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not check the test alarm.');
+      if (mounted) setState(() => _error = _checkFailed);
     } finally {
       _loading = false;
     }

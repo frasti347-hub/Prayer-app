@@ -48,6 +48,9 @@ class _HistoryUploadNoticeState extends State<HistoryUploadNotice> {
       await OutcomeUploader.instance.retry();
       await _refresh();
       await widget.onUploaded?.call();
+    } catch (_) {
+      // The notice stays while rows remain unsent, so the user can retry again.
+      await _refresh();
     } finally {
       if (mounted) setState(() => _busy = false);
     }

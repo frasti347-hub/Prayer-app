@@ -190,7 +190,11 @@ def device_journey(serial, directory, record, checkpoint):
         checkpoint()
         device.shell('pm', 'revoke', '--user', created, PACKAGE, 'android.permission.POST_NOTIFICATIONS')
         device.shell('am', 'start', '--user', created, '-n', PACKAGE + '/.MainActivity')
-        for _ in range(3):
+        # Every page has the same Next label, so a tap sent mid-slide is lost.
+        # Wait for each page's counter and let the slide finish first.
+        for page in range(1, 4):
+            device.wait(f'{page} / 3')
+            time.sleep(.8)
             device.tap('Next')
         device.tap('Set up later')
         device.wait('Log in')
@@ -248,7 +252,7 @@ def device_journey(serial, directory, record, checkpoint):
         device.shell('wm', 'dismiss-keyguard')
         device.shell('am', 'start', '--user', created, '-n', PACKAGE + '/.MainActivity')
         device.scroll_to('View test history')
-        device.wait('Your test responses')
+        device.wait('Local test entries only. Your account history is unchanged.')
         device.capture(directory, 'test-history')
         device.shell('am', 'force-stop', '--user', created, PACKAGE)
         data = device.adb('exec-out', 'run-as', PACKAGE, '--user', created,

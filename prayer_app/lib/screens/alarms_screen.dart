@@ -40,7 +40,8 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
   late AlarmOverview? _overview = _live ? _lastOverview : null;
   late PrayerCalculationSettings? _location = _live ? _lastLocation : null;
   String? _error;
-  bool _loading = false;
+  Future<void>? _loading;
+  bool _reloadRequested = false;
   Timer? _timer;
 
   @override
@@ -61,9 +62,23 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    if (_loading) return;
-    _loading = true;
+  /// A save or resume during a running read may postdate its snapshot, so it
+  /// runs one more read after it instead of being dropped.
+  Future<void> _refresh() {
+    final active = _loading;
+    if (active != null) {
+      _reloadRequested = true;
+      return active;
+    }
+    return _loading = () async {
+      do {
+        _reloadRequested = false;
+        await _load();
+      } while (_reloadRequested && mounted);
+    }().whenComplete(() => _loading = null);
+  }
+
+  Future<void> _load() async {
     try {
       if (_live) {
         if (_overview == null) {
@@ -89,8 +104,6 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
           () => _error = 'Could not load alarms. Check your prayer location in Settings, then retry.',
         );
       }
-    } finally {
-      _loading = false;
     }
   }
 

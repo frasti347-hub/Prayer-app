@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:adhan_dart/adhan_dart.dart' as adhan;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/database_helper.dart';
 import 'package:prayer_app/data/prayer_calculation_settings.dart';
@@ -236,6 +238,55 @@ void main() {
       }),
       ['04:42', '13:21', '18:22', '20:32', '21:57'],
     );
+  });
+
+  test('polar day and polar night still produce five ordered prayer times', () {
+    // Tromsø has no sunset in late June and no sunrise in late December.
+    final settings = PrayerCalculationSettings(
+      latitude: 69.6492,
+      longitude: 18.9553,
+      timeZone: 'Europe/Oslo',
+    );
+    for (final date in [
+      DateTime.utc(2026, 6, 21),
+      DateTime.utc(2026, 12, 21),
+    ]) {
+      final times = PrayerScheduleService.calculate(
+        date,
+        settings,
+      ).values.toList();
+      for (var i = 1; i < times.length; i++) {
+        expect(times[i].isAfter(times[i - 1]), isTrue, reason: '$date $i');
+      }
+      expect(
+        () => PrayerScheduleService.daylightFor(date, settings),
+        returnsNormally,
+      );
+    }
+  });
+
+  test('short summer nights keep the location latitude', () {
+    // Oslo's midsummer Isha falls a full day after Fajr; that is valid.
+    final settings = PrayerCalculationSettings(
+      latitude: 59.9139,
+      longitude: 10.7522,
+      timeZone: 'Europe/Oslo',
+    );
+    final date = DateTime.utc(2026, 6, 21);
+    final parameters = adhan.CalculationMethodParameters.muslimWorldLeague()
+      ..madhab = adhan.Madhab.shafi;
+    final direct = adhan.PrayerTimes(
+      coordinates: adhan.Coordinates(settings.latitude, settings.longitude),
+      date: date,
+      calculationParameters: parameters,
+    );
+    expect(PrayerScheduleService.calculate(date, settings), {
+      PrayerName.fajr: direct.fajr.toUtc(),
+      PrayerName.dhuhr: direct.dhuhr.toUtc(),
+      PrayerName.asr: direct.asr.toUtc(),
+      PrayerName.maghrib: direct.maghrib.toUtc(),
+      PrayerName.isha: direct.isha.toUtc(),
+    });
   });
 
   test(

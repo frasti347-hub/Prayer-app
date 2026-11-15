@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 data class PrayerLockState(val prayer: String? = null, val blocked: Boolean = false,
-    val boundary: Long? = null, val problem: String? = null)
+    val boundary: Long? = null, val problem: String? = null, val transient: Boolean = false)
 
 object PrayerLockRepository {
     private val prayers = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
@@ -70,7 +70,7 @@ object PrayerLockRepository {
                 PrayerLockState(current.prayer, current.status !in listOf("confirmed", "completed"), end)
             }
         } catch (_: Exception) {
-            PrayerLockState(problem = "Prayer data is temporarily unavailable. Blocking is paused.")
+            PrayerLockState(problem = "Prayer data is temporarily unavailable. Blocking is paused.", transient = true)
         }
     }
 }

@@ -30,11 +30,20 @@ object AlarmRuntime {
         context.sendBroadcast(Intent(CHANGED).setPackage(context.packageName))
     }
 
-    private fun pending(context: Context, key: String, due: Long): PendingIntent =
-        PendingIntent.getBroadcast(context, 0, Intent(context, PrayerAlarmReceiver::class.java)
+    private fun fireIntent(context: Context, key: String, due: Long) =
+        Intent(context, PrayerAlarmReceiver::class.java)
             .setAction("prayer.alarm.FIRE").setData(Uri.parse("prayer-alarm://$key"))
-            .putExtra("key", key).putExtra("due", due),
+            .putExtra("key", key).putExtra("due", due)
+
+    private fun pending(context: Context, key: String, due: Long): PendingIntent =
+        PendingIntent.getBroadcast(context, 0, fireIntent(context, key, due),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    // A force stop cancels the package's alarms and PendingIntents without any
+    // broadcast, so the saved registration alone cannot prove an alarm is set.
+    private fun stillRegistered(context: Context, key: String, due: Long) =
+        PendingIntent.getBroadcast(context, 0, fireIntent(context, key, due),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE) != null
 
     @Synchronized
     fun reconcile(context: Context): List<Long> {
@@ -82,7 +91,7 @@ object AlarmRuntime {
         if (deliveryAllowed) {
             desired.forEach { (key, due) ->
                 try {
-                    if (!registered.has(key) || registered.getLong(key) != due) {
+                    if (!registered.has(key) || registered.getLong(key) != due || !stillRegistered(context, key, due)) {
                         manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(now + 100, due), pending(context, key, due))
                     }
                     next.put(key, due)

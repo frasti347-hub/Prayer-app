@@ -37,6 +37,8 @@ object SocialBlockerBridge {
                                         "audioAccess" to audio,
                                         "serviceRunning" to PrayerAccessibilityService.connected,
                                         "prayer" to prayer.prayer,
+                                        // After sunrise no prayer window is open until Dhuhr.
+                                        "betweenPrayers" to (prayer.prayer == null && prayer.problem == null && prayer.boundary != null),
                                         "blocked" to (config.active && accessibility && PrayerAccessibilityService.connected && prayer.blocked),
                                         "problem" to when {
                                             !config.active -> null
