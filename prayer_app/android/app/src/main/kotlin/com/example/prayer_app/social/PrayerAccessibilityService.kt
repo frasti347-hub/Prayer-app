@@ -79,7 +79,7 @@ class PrayerAccessibilityService : AccessibilityService() {
                     root?.packageName?.toString()?.also { packages[window.id] = it }
                 } finally { root?.recycle() }
             }
-            AppWindow(window.id, pkg, window.isFocused)
+            AppWindow(window.id, pkg, window.isFocused, android.graphics.Rect().also(window::getBoundsInScreen))
         }.toMutableList()
         // Some apps exclude their window from Accessibility metadata. Use their
         // validated Activity event only in that case. A late launcher event cannot
@@ -116,6 +116,7 @@ class PrayerAccessibilityService : AccessibilityService() {
             packageName = dialogOwners.get(focusedId)?.takeIf { it in selected }
                 ?: foreground?.takeIf { it in selected } ?: packageName
         }
+        if (packageName !in selected) FocusedAppWindow.otherPane(apps, selected)?.let { packageName = it }
         if (foreground == packageName) {
             // Unlock can send the same Activity after USER_PRESENT, once keyguard
             // actually clears. Reapply the cached decision without another DB read.
@@ -127,7 +128,12 @@ class PrayerAccessibilityService : AccessibilityService() {
             android.util.Log.d("PrayerFocus", "Focused app=$packageName window=$focusedId")
         // Clear immediately on leaving a target, before any database work.
         if (packageName !in selected) hide()
-        SocialBlockerRuntime.reconcile(this)
+        // Cover a selected app from the cached decision at once. Boundaries and
+        // schedule commits keep it current; read again only when it may be stale.
+        val cached = SocialBlockerRuntime.latest
+        cached?.let(::render)
+        val boundaryPassed = cached?.prayer?.boundary?.let { it <= System.currentTimeMillis() } == true
+        if (cached == null || cached.prayer.problem != null || boundaryPassed) SocialBlockerRuntime.reconcile(this)
     }
 
     private fun render(state: SocialState) {

@@ -106,6 +106,12 @@
         <package android:name="com.reddit.frontpage" />
         <package android:name="com.facebook.katana" />
         <package android:name="com.zhiliaoapp.musically" />
+        <!-- Other builds blocked with their main app (SocialBlockerConfig.variants). -->
+        <package android:name="com.instagram.lite" />
+        <package android:name="com.twitter.android.lite" />
+        <package android:name="com.facebook.lite" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.zhiliaoapp.musically.go" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

@@ -122,8 +122,8 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
     PerfTrace.markDrawn('alarms_ready');
   }
 
-  DateTime _local(DateTime time) =>
-      _location?.atLocation(time) ?? time.toLocal();
+  // Times follow the phone's time zone, the same as Home.
+  DateTime _local(DateTime time) => time.toLocal();
   String _time(DateTime time) =>
       MaterialLocalizations.of(context).formatTimeOfDay(
         TimeOfDay.fromDateTime(_local(time)),

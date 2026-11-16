@@ -6,6 +6,7 @@ import '../data/prayer_history.dart';
 import '../data/prayer_values.dart';
 import '../navigation/prayer_tab_route.dart';
 import '../state/heatmap_controller.dart';
+import '../services/alarm_off_answers.dart';
 import '../services/backend_services.dart';
 import '../services/perf_trace.dart';
 import '../theme/home_palette.dart';
@@ -55,6 +56,8 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
         HeatmapController(
           cache: BackendServices.historyPages,
           accountCreatedAt: () => BackendServices.auth?.accountCreatedAt,
+          answerAlarmOff: (date, prayer, prayed) =>
+              AlarmOffAnswers.instance.answer(date, prayer, prayed: prayed),
         );
     _scroll.addListener(_loadOlderNearTop);
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(_reload()));
@@ -72,6 +75,50 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
     // In a reversed grid, older rows sit at the maximum scroll offset.
     if (_scroll.hasClients && _scroll.position.extentAfter < 160) {
       unawaited(_controller.loadOlder());
+    }
+  }
+
+  /// A prayer that passed with its alarm off has no result until the user
+  /// says whether they prayed it.
+  Future<void> _askAnswer(DateTime day, PrayerName prayer) async {
+    final prayed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Did you pray ${prayer.storedValue}?'),
+        content: Text(
+          'Your ${prayer.storedValue} alarm was off on ${_shortDate(day)}, '
+          'so this prayer has no record yet.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Not now'),
+          ),
+          TextButton(
+            key: const Key('answer-missed'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Missed'),
+          ),
+          FilledButton(
+            key: const Key('answer-prayed'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Prayed'),
+          ),
+        ],
+      ),
+    );
+    if (prayed == null || !mounted) return;
+    try {
+      await _controller.answer(day, prayer, prayed);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not save your answer. Check your connection and try again.',
+          ),
+        ),
+      );
     }
   }
 
@@ -243,6 +290,25 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
                         final label =
                             '${historyDateKey(day)}, ${prayer.storedValue}: ${_bucketLabel(bucket)}';
                         final color = PrayerResponseColors.forBucket(bucket);
+                        if (_controller.canAnswer(day, prayer)) {
+                          return Semantics(
+                            label: label,
+                            button: true,
+                            excludeSemantics: true,
+                            child: Material(
+                              color: color,
+                              borderRadius: BorderRadius.circular(9),
+                              child: InkWell(
+                                key: Key(
+                                  'history-cell-${historyDateKey(day)}-${prayer.name}',
+                                ),
+                                borderRadius: BorderRadius.circular(9),
+                                onTap: () => _askAnswer(day, prayer),
+                                child: const SizedBox(height: 36),
+                              ),
+                            ),
+                          );
+                        }
                         return Semantics(
                           label: label,
                           excludeSemantics: true,
@@ -297,6 +363,8 @@ String _bucketLabel(ResponseBucket? bucket) => switch (bucket) {
   ResponseBucket.yellowGreen => 'Third reminder',
   ResponseBucket.yellow => '4+ reminders',
   ResponseBucket.red => 'Missed',
+  ResponseBucket.alarmOff => 'Alarm not set, tap to answer',
+  ResponseBucket.selfReported => 'Prayed, without an alarm',
   null => 'Not recorded',
 };
 

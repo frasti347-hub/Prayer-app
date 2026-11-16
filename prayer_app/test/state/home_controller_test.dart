@@ -10,6 +10,7 @@ import 'package:prayer_app/services/prayer_alarm_service.dart';
 import 'package:prayer_app/services/prayer_schedule_service.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 class PausedScheduleService extends PrayerScheduleService {
   PausedScheduleService(DatabaseHelper database, this.result)
@@ -587,6 +588,45 @@ void main() {
     expect(controller.today.every((p) => p.displayedAlarmTime == null), isTrue);
   });
 
+  test('Home uses the phone zone for the day and times, not the '
+      "prayer location's zone", () async {
+    final settings = PrayerCalculationSettings(
+      latitude: 24.8607,
+      longitude: 67.0011,
+      timeZone: 'Asia/Karachi',
+    );
+    for (final prayer in PrayerName.values) {
+      await database.upsertPrayerSchedule(
+        date: '2026-10-08',
+        prayer: prayer,
+        calculatedTime: DateTime.utc(
+          2026,
+          10,
+          8,
+          [0, 7, 10, 13, 22][prayer.index],
+        ),
+      );
+    }
+    final london = tz.getLocation('Europe/London');
+    controller.dispose();
+    controller = HomeController(
+      database: database,
+      scheduleService: PausedScheduleService(database, Future.value(settings)),
+      clock: () => now,
+      displayTime: (instant) => tz.TZDateTime.from(instant, london),
+    );
+    // It is already 9 October in Karachi but still 8 October in London.
+    now = DateTime.utc(2026, 10, 8, 20, 30);
+    await controller.refresh();
+
+    expect(controller.now, tz.TZDateTime.from(now, london));
+    expect(controller.today.map((prayer) => prayer.effectiveTime), [
+      for (final hour in [0, 7, 10, 13, 22])
+        tz.TZDateTime.from(DateTime.utc(2026, 10, 8, hour), london),
+    ]);
+    expect(controller.nextPrayer!.name, PrayerName.isha);
+  });
+
   test(
     'a slow refresh selects the next prayer using the completion time',
     () async {
@@ -619,7 +659,7 @@ void main() {
       now = DateTime.utc(2026, 10, 8, 9, 0, 1);
       result.complete(settings);
       await refresh;
-      expect(controller.now, settings.atLocation(now));
+      expect(controller.now, now.toLocal());
       expect(controller.nextPrayer!.name, PrayerName.asr);
     },
   );

@@ -19,6 +19,10 @@ class AlarmAudioService : Service() {
     companion object {
         const val CHANNEL_ID = "prayer_alarm_delivery"
         private const val NOTIFICATION_ID = 4101
+        // Swiping the ringing notification away delays the alarm instead of
+        // leaving it ringing with no buttons (Android 14+ allows the swipe).
+        const val DISMISS_DELAY = 5 * 60_000L
+        private const val DISMISS_END_MARGIN = 30_000L
         @Volatile var currentId: Long? = null
         @Volatile private var currentTestSession: String? = null
         fun stop(context: Context, id: Long) {
@@ -31,6 +35,20 @@ class AlarmAudioService : Service() {
     private var deadline: Runnable? = null
     private var generation = 0
     private var responsePending = false
+    private var notification: Notification? = null
+    private var windowEnd: Long? = null
+
+    private fun repost() {
+        notification?.let { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, it) }
+    }
+
+    /** The delayed time for a swipe, or null when the prayer window is nearly over. */
+    private fun dismissedDelay(now: Long): Long? {
+        val wanted = now + DISMISS_DELAY
+        val end = windowEnd ?: return wanted
+        if (wanted < end) return wanted
+        return (end - DISMISS_END_MARGIN).takeIf { it > now }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onCreate() {
@@ -57,8 +75,19 @@ class AlarmAudioService : Service() {
                 (currentId != AlarmRuntime.TEST_ID || intent.getStringExtra("testSession") == currentTestSession)) stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == "dismissed") {
+            val id = intent.getLongExtra("id", 0)
+            if (id != currentId) return START_NOT_STICKY
+            // A response is already saving. Keep the buttons in case it fails.
+            if (responsePending) { repost(); return START_NOT_STICKY }
+            val remindAt = dismissedDelay(System.currentTimeMillis())
+            if (remindAt == null) { repost(); return START_NOT_STICKY }
+            return onStartCommand(Intent(intent).setAction("respond").putExtra("remindAt", remindAt)
+                .putExtra("fromDismiss", true), flags, startId)
+        }
         if (intent?.action == "respond") {
             val id = intent.getLongExtra("id", 0)
+            val fromDismiss = intent.getBooleanExtra("fromDismiss", false)
             if (id != currentId) return START_NOT_STICKY
             val testSession = intent.getStringExtra("testSession")
             if (id == AlarmRuntime.TEST_ID && testSession != currentTestSession) return START_NOT_STICKY
@@ -69,6 +98,7 @@ class AlarmAudioService : Service() {
                 val chosen = intent.getLongExtra("remindAt", 0)
                 // Missing/stale actions must never silence an alarm with a default delay.
                 if (!ReminderChoices.valid(requestedAt, chosen)) {
+                    if (fromDismiss) repost()
                     sendBroadcast(Intent(AlarmRuntime.CHANGED).setPackage(packageName)
                         .putExtra("responseId", id).putExtra("responseError", "That time has passed. Choose a new future time."))
                     return START_NOT_STICKY
@@ -96,6 +126,8 @@ class AlarmAudioService : Service() {
                     handler.post {
                         if (generation == mine && currentId == id) {
                             responsePending = false
+                            // A failed swipe delay keeps ringing, so give back its buttons.
+                            if (fromDismiss) repost()
                             sendBroadcast(Intent(AlarmRuntime.CHANGED).setPackage(packageName)
                                 .putExtra("responseId", id).putExtra("responseError",
                                     error.message ?: "Could not save your response. Please try again."))
@@ -137,13 +169,19 @@ class AlarmAudioService : Service() {
             .setContentText("Time to pray")
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true).setContentIntent(open)
+            .setDeleteIntent(PendingIntent.getService(this, 0, Intent(this, AlarmAudioService::class.java)
+                .setAction("dismissed").setData(android.net.Uri.parse("prayer-dismiss://$id"))
+                .putExtra("id", id).putExtra("testSession", currentTestSession),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         run {
             notification.setFullScreenIntent(open, true)
                 .addAction(action(id, "confirm", "I'm praying"))
                 .addAction(Notification.Action.Builder(null, "Delay", chooseReminder).build())
         }
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        else startForeground(NOTIFICATION_ID, notification.build())
+        val built = notification.build().also { this.notification = it }
+        windowEnd = PrayerAlarmPreferences.end(row)
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, built, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        else startForeground(NOTIFICATION_ID, built)
         playback = AlarmPlayback(this, PrayerAlarmPreferences.sound(this, prayer)).also { it.start() }
         PrayerAlarmPreferences.end(row)?.let { end ->
             deadline = Runnable {
@@ -168,6 +206,7 @@ class AlarmAudioService : Service() {
     }
 
     private fun silence() {
+        notification = null; windowEnd = null
         deadline?.let { handler.removeCallbacks(it) }; deadline = null
         playback?.stop(); playback = null
     }

@@ -28,6 +28,12 @@ the prayer, stopping the sound, or scheduling a reminder. The user can then
 tap **I'm praying**. Tapping outside the picker or using system Back does not
 close it. The notification's **Delay** action opens the same minutes picker.
 
+Swiping the ringing notification away stops the sound and rings again five
+minutes later. If five minutes would pass the end of the delivery window, the
+reminder rings 30 seconds before the window ends instead. A swipe in the last
+30 seconds keeps the notification. A swipe counts as one accepted delay, so it
+lowers the history color the same way a chosen delay does.
+
 Each delayed reminder rings with the same controls, and the user can delay
 again until the delivery window ends or they tap **I'm praying**. Each accepted
 delay increments `delay_count` once; returning with **Back**, invalid choices,
@@ -55,6 +61,14 @@ Disabled prayers are not registered, and callbacks check the toggle again.
 Disabling a prayer is blocked while its alarm is ringing or waiting for a
 chosen reminder. Re-enabling a reminder whose due time has passed rings it now
 if its delivery window is still open.
+
+A prayer that passes while its switch is off and that never rang is saved as
+**alarm off**, not missed. Home shows **Alarm not set** for it and History
+shows a neutral blue cell. Tapping that cell asks **Did you pray?** with
+**Prayed** and **Missed**. Prayed is saved as a teal self-reported result with
+no confirmation time, and Missed is saved as red. The answer is sent online
+first and only then saved on the phone. A prayer whose alarm was blocked by a
+missing permission still counts as missed.
 
 Fajr delivery ends at calculated sunrise. An initial custom offset that would
 reach sunrise is capped at one minute before sunrise; chosen reminders must
@@ -85,8 +99,10 @@ A minimal device-protected alarm projection supports ringing before the first
 unlock after reboot. Responses made there are applied to SQLite after unlocking.
 Account IDs, tokens, and location are excluded from that projection.
 
-Denied notification or exact-alarm access appears in Settings. Force-stop is an
-accepted limitation: open the app again to restore its alarms. Full-screen
+Denied notification or exact-alarm access appears in Settings. After a force
+stop, the next reconciliation registers any alarm Android dropped. If Android
+refuses to start the alarm service when an alarm fires, the alarm is registered
+again after 30 seconds, doubling up to five minutes, for up to ten attempts. Full-screen
 presentation remains subject to Android permissions and device behavior.
 Unexpected process death remains a recovery risk: the audio service returns
 `START_NOT_STICKY`, so restoration of saved ringing state depends on a later

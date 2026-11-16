@@ -208,11 +208,8 @@ class _AlarmTestScreenState extends State<AlarmTestScreen> {
                     'Choose a result, then open test history to see its color. Choosing another result replaces only this test entry.',
                   ),
                   const SizedBox(height: 16),
-                  for (
-                    var index = 0;
-                    index < ResponseBucket.values.length;
-                    index++
-                  )
+                  // Only the alarm outcomes; the first five buckets match _labels.
+                  for (var index = 0; index < _labels.length; index++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: OutlinedButton(

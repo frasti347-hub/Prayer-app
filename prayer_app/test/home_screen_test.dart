@@ -349,6 +349,41 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('a prayer that passed with its alarm off says the alarm was '
+      'not set instead of missed', (tester) async {
+    final controller = CachedHomeController(
+      clock: () => DateTime(2026, 10, 20, 17),
+    );
+    controller.today = [
+      HomePrayer(
+        name: PrayerName.fajr,
+        effectiveTime: DateTime(2026, 10, 20, 5, 16),
+        status: PrayerStatus.missed,
+        responseBucket: ResponseBucket.alarmOff,
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: PostLoginScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.byKey(const Key('prayer-time-button-fajr'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: row, matching: find.text('Alarm not set')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('Missed')),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('home header and countdown show Fajr at its custom 5:20 time', (
     tester,
   ) async {

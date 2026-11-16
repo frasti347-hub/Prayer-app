@@ -451,7 +451,7 @@ void main() {
       try {
         await home.refresh();
         final asr = home.today[PrayerName.asr.index];
-        expect(asr.displayedAlarmTime, settings.atLocation(expected));
+        expect(asr.displayedAlarmTime, expected.toLocal());
         expect(asr.status, PrayerStatus.missed);
         expect(asr.responseBucket, ResponseBucket.red);
         expect(asr.nextAlarmAt, isNull);

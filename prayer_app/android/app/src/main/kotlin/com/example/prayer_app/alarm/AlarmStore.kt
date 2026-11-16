@@ -26,7 +26,8 @@ object AlarmStore {
         if (!file.exists()) return null
         val database = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
         // Dart owns upgrades. Journal responses until the upgraded schema is open.
-        if (database.version < 5) { database.close(); return null }
+        // Version 6 is the first whose CHECK accepts the alarm_off outcome.
+        if (database.version < 6) { database.close(); return null }
         return database.also {
             it.rawQuery("PRAGMA busy_timeout=5000", null).use { cursor -> cursor.moveToFirst() }
             it.execSQL("PRAGMA foreign_keys=ON")

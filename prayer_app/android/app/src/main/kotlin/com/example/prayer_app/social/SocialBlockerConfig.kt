@@ -13,12 +13,22 @@ object SocialBlockerConfig {
     val apps = linkedMapOf("com.instagram.android" to "Instagram", "com.twitter.android" to "X",
         "com.reddit.frontpage" to "Reddit", "com.facebook.katana" to "Facebook",
         "com.zhiliaoapp.musically" to "TikTok")
+    /** Other builds of the same app, blocked whenever the main app is selected. */
+    val variants = mapOf(
+        "com.instagram.android" to listOf("com.instagram.lite"),
+        "com.twitter.android" to listOf("com.twitter.android.lite"),
+        "com.facebook.katana" to listOf("com.facebook.lite"),
+        "com.zhiliaoapp.musically" to listOf("com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go"))
+    fun packagesFor(app: String) = listOf(app) + variants[app].orEmpty()
+    /** The display name for a main app or one of its other builds. */
+    fun nameFor(packageName: String?): String? = apps[packageName]
+        ?: variants.entries.firstOrNull { packageName in it.value }?.let { apps[it.key] }
     private fun prefs(context: Context) = context.getSharedPreferences("prayer_social_blocker", Context.MODE_PRIVATE)
     fun read(context: Context): SocialConfig {
         val preferences = prefs(context)
         return SocialConfig(preferences.getBoolean("enabled", false), apps.keys.filter {
             preferences.getBoolean(it, false)
-        }.toSet())
+        }.flatMap(::packagesFor).toSet())
     }
     fun setEnabled(context: Context, enabled: Boolean) {
         val editor = prefs(context).edit().putBoolean("enabled", enabled)

@@ -89,9 +89,9 @@ class SupabasePrayerHistoryService implements PrayerHistoryService {
     required ResponseBucket bucket,
     required DateTime? confirmedAt,
   }) async {
-    if ((bucket == ResponseBucket.red) != (confirmedAt == null)) {
+    if (bucket.hasConfirmationTime != (confirmedAt != null)) {
       throw ArgumentError(
-        'Only missed prayers have no confirmation timestamp.',
+        'Only an answered alarm has a confirmation timestamp.',
       );
     }
     if (date.year < 1 ||
@@ -101,13 +101,19 @@ class SupabasePrayerHistoryService implements PrayerHistoryService {
       throw ArgumentError('Prayer dates must be between years 1 and 9999.');
     }
     final user = _requireUser();
-    await client.from(table).upsert({
-      'user_id': user,
-      'date': historyDateKey(date),
-      'prayer_name': prayer.storedValue,
-      'response_bucket': bucket.storedValue,
-      'confirmed_at': confirmedAt?.toUtc().toIso8601String(),
-    }, onConflict: 'user_id,date,prayer_name');
+    await client.from(table).upsert(
+      {
+        'user_id': user,
+        'date': historyDateKey(date),
+        'prayer_name': prayer.storedValue,
+        'response_bucket': bucket.storedValue,
+        'confirmed_at': confirmedAt?.toUtc().toIso8601String(),
+      },
+      onConflict: 'user_id,date,prayer_name',
+      // An unanswered prayer never replaces a record, including the user's
+      // own answer saved from History before this upload ran.
+      ignoreDuplicates: bucket == ResponseBucket.alarmOff,
+    );
     _checkSession(user);
   }
 

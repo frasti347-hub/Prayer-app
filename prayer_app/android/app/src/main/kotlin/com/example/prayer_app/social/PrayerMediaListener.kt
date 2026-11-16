@@ -74,7 +74,7 @@ class PrayerMediaListener : NotificationListenerService() {
             val playback = controller.playbackState ?: continue
             if (!isPlaying(playback.state)) continue
             if (playback.actions and (PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE) == 0L) {
-                problem = "${SocialBlockerConfig.apps[controller.packageName]} does not expose a pause control."
+                problem = "${SocialBlockerConfig.nameFor(controller.packageName)} does not expose a pause control."
                 continue
             }
             val now = SystemClock.elapsedRealtime()
@@ -97,10 +97,10 @@ class PrayerMediaListener : NotificationListenerService() {
                 SocialBlockerRuntime.main.postDelayed({
                     if (connected && SocialBlockerRuntime.latest?.blocks(controller.packageName) == true &&
                         controller.playbackState?.state?.let(::isPlaying) == true)
-                        problem = "${SocialBlockerConfig.apps[controller.packageName]} did not pause its media session."
+                        problem = "${SocialBlockerConfig.nameFor(controller.packageName)} did not pause its media session."
                 }, 750)
             } catch (_: Exception) {
-                problem = "${SocialBlockerConfig.apps[controller.packageName]} could not pause its media session."
+                problem = "${SocialBlockerConfig.nameFor(controller.packageName)} could not pause its media session."
             }
         }
     }

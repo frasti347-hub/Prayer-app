@@ -10,6 +10,10 @@ abstract final class PrayerResponseColors {
     ResponseBucket.yellowGreen: Color(0xFFBED064),
     ResponseBucket.yellow: PrayerColors.gold,
     ResponseBucket.red: Color(0xFFD56B6B),
+    // Unknown, not a result: a muted blue that reads as "waiting".
+    ResponseBucket.alarmOff: Color(0xFF7D93B2),
+    // Prayed without an alarm: teal, apart from the reminder greens.
+    ResponseBucket.selfReported: Color(0xFF4FB3A9),
   };
 
   static Color? forBucket(ResponseBucket? bucket) => _colors[bucket];

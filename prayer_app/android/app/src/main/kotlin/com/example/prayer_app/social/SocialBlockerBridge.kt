@@ -51,7 +51,8 @@ object SocialBlockerBridge {
                                         },
                                         "apps" to SocialBlockerConfig.apps.map { (id, name) -> mapOf(
                                             "package" to id, "name" to name, "enabled" to (id in config.selected),
-                                            "installed" to runCatching { activity.packageManager.getPackageInfo(id, 0); true }.getOrDefault(false)) }
+                                            "installed" to SocialBlockerConfig.packagesFor(id).any { variant ->
+                                                runCatching { activity.packageManager.getPackageInfo(variant, 0); true }.getOrDefault(false) }) }
                                     )
                                     SocialBlockerRuntime.reconcile(activity)
                                     SocialBlockerRuntime.main.post { result.success(status) }

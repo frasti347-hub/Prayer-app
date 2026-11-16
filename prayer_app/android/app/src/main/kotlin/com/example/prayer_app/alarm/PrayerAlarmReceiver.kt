@@ -37,6 +37,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                             val service = Intent(context, AlarmAudioService::class.java)
                                 .putExtra("row", row.toString()).putExtra("uploads", uploads.toLongArray())
                             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service) else context.startService(service)
+                            AlarmRuntime.deliverySucceeded(context, intent.getStringExtra("key") ?: "")
                         } else if (AlarmStore.unlocked(context)) AlarmBackground.run(context, uploads, true)
                     }
                     else -> {
@@ -49,7 +50,12 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     }
                 }
             } catch (_: Exception) {
-                AlarmStore.prefs(context).edit().putString("error", "Could not restore prayer alarms. Open PrayerApp to retry.").commit()
+                // A failed delivery must not wait for the app to be opened.
+                val retried = intent.action == "prayer.alarm.FIRE" && runCatching {
+                    AlarmRuntime.retryDelivery(context, intent.getStringExtra("key") ?: "", intent.getLongExtra("due", 0))
+                }.getOrDefault(false)
+                if (!retried) AlarmStore.prefs(context).edit()
+                    .putString("error", "Could not restore prayer alarms. Open PrayerApp to retry.").commit()
                 AlarmRuntime.changed(context)
             } finally { pending.finish() }
         }

@@ -70,7 +70,7 @@ class AlarmInstrumentation : Instrumentation() {
                     next_alarm_at INTEGER, status TEXT DEFAULT 'pending', fire_count INTEGER DEFAULT 0, delay_count INTEGER NOT NULL DEFAULT 0,
                     first_fired_at INTEGER, confirmed_at INTEGER, response_bucket TEXT,
                     follow_up_at INTEGER, history_upload_failed INTEGER DEFAULT 0, history_user_id TEXT)""")
-                db.version = 5
+                db.version = 6
                 db.execSQL("CREATE TABLE prayer_schedule (date TEXT, prayer_name TEXT, effective_time INTEGER, sunrise_time INTEGER)")
                 rows.forEach { (id, prayer, due) ->
                     val date = if (prayer == "Isha") "2026-10-18" else "2026-10-19"
@@ -130,6 +130,44 @@ class AlarmInstrumentation : Instrumentation() {
             check(row(id).getString("status") == "missed")
             check(row(id).getString("response_bucket") == "red")
             check(row(id).isNull("next_alarm_at"))
+            count++
+
+            // A prayer whose alarm was off and never rang is unknown, not missed.
+            reset(Triple(id, "Isha", now - 7_200_000), Triple(id + 1, "Fajr", now - 1000), Triple(id + 2, "Dhuhr", now + 3_600_000))
+            AlarmStore.prefs(isolated).edit().putString("config/Isha", JSONObject().put("enabled", false).toString()).commit()
+            AlarmRuntime.reconcile(isolated)
+            check(row(id).getString("status") == "missed") { "An expired alarm-off prayer stayed open" }
+            check(row(id).getString("response_bucket") == "alarm_off") { "An alarm-off prayer was recorded as missed" }
+            check(row(id).isNull("confirmed_at") && row(id).getInt("history_upload_failed") == 1)
+            count++
+
+            // A force stop removes the alarm and its PendingIntent but not the saved registration.
+            reset(Triple(id, "Fajr", now + 3_600_000), Triple(id + 1, "Dhuhr", now + 7_200_000))
+            AlarmRuntime.reconcile(isolated)
+            val due = JSONObject(AlarmStore.prefs(isolated).getString("registered", "{}")).getLong("prayer/$id")
+            fun fireIntent() = android.app.PendingIntent.getBroadcast(isolated, 0,
+                android.content.Intent(isolated, PrayerAlarmReceiver::class.java).setAction("prayer.alarm.FIRE")
+                    .setData(android.net.Uri.parse("prayer-alarm://prayer/$id")),
+                android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE)
+            fireIntent()?.let { isolated.getSystemService(android.app.AlarmManager::class.java).cancel(it); it.cancel() }
+            check(fireIntent() == null) { "The simulated force stop left the PendingIntent" }
+            AlarmRuntime.reconcile(isolated)
+            check(fireIntent() != null) { "Reconcile trusted a registration a force stop had removed" }
+            check(JSONObject(AlarmStore.prefs(isolated).getString("registered", "{}")).getLong("prayer/$id") == due)
+            count++
+
+            // A delivery that threw is registered again with a growing delay.
+            check(AlarmRuntime.retryDelay(0) == 30_000L && AlarmRuntime.retryDelay(1) == 60_000L)
+            check(AlarmRuntime.retryDelay(3) == 240_000L && AlarmRuntime.retryDelay(9) == 300_000L)
+            AlarmStore.prefs(isolated).edit().putString("registered", "{}").commit()
+            check(AlarmRuntime.retryDelivery(isolated, "prayer/$id", due))
+            check(JSONObject(AlarmStore.prefs(isolated).getString("registered", "{}")).getLong("prayer/$id") == due) {
+                "A retried delivery must keep its original due time"
+            }
+            check(JSONObject(AlarmStore.prefs(isolated).getString("retries", "{}")).getInt("prayer/$id") == 1)
+            AlarmRuntime.deliverySucceeded(isolated, "prayer/$id")
+            check(!JSONObject(AlarmStore.prefs(isolated).getString("retries", "{}")).has("prayer/$id"))
+            check(!AlarmRuntime.retryDelivery(isolated, "", due)) { "A delivery without a key was retried" }
             count++
 
             // The next prayer may be an old, already-confirmed row excluded

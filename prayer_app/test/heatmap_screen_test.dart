@@ -116,6 +116,121 @@ void main() {
     },
   );
 
+  void phoneScreen(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+  }
+
+  HeatmapController alarmOffHistory(
+    Future<void> Function(DateTime, PrayerName, bool) save,
+    ResponseBucket Function() bucket,
+  ) => HeatmapController(
+    clock: () => DateTime(2026, 10, 16),
+    loadMissedCounts: () async => {},
+    answerAlarmOff: save,
+    loadPage: (_, through) async => PrayerHistoryPage(
+      records: [
+        PrayerHistoryRecord(
+          date: through,
+          prayer: PrayerName.fajr,
+          bucket: bucket(),
+        ),
+      ],
+      hasMore: false,
+    ),
+  );
+
+  testWidgets(
+    'a prayer with its alarm off asks the user and saves the answer',
+    (tester) async {
+      phoneScreen(tester);
+      var saved = ResponseBucket.alarmOff;
+      final answers = <(DateTime, PrayerName, bool)>[];
+      final controller = alarmOffHistory((date, prayer, prayed) async {
+        answers.add((date, prayer, prayed));
+        saved = prayed ? ResponseBucket.selfReported : ResponseBucket.red;
+      }, () => saved);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: HeatmapScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cell = find.byKey(const Key('history-cell-2026-10-16-fajr'));
+      expect(
+        find.bySemanticsLabel(RegExp('Alarm not set, tap to answer')),
+        findsOneWidget,
+      );
+
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+      expect(find.text('Did you pray Fajr?'), findsOneWidget);
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(answers, isEmpty);
+      expect(
+        controller.canAnswer(DateTime(2026, 10, 16), PrayerName.fajr),
+        isTrue,
+      );
+
+      await tester.tap(cell);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('answer-prayed')));
+      await tester.pumpAndSettle();
+      expect(answers, [(DateTime(2026, 10, 16), PrayerName.fajr, true)]);
+      expect(
+        controller.bucketFor(DateTime(2026, 10, 16), PrayerName.fajr),
+        ResponseBucket.selfReported,
+      );
+      expect(
+        controller.canAnswer(DateTime(2026, 10, 16), PrayerName.fajr),
+        isFalse,
+      );
+      final answered = tester.widget<Container>(cell);
+      expect(
+        (answered.decoration as BoxDecoration).color,
+        const Color(0xFF4FB3A9),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('Prayed, without an alarm')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('a failed answer keeps the prayer open and says so', (
+    tester,
+  ) async {
+    phoneScreen(tester);
+    final controller = alarmOffHistory(
+      (_, _, _) async => throw StateError('offline'),
+      () => ResponseBucket.alarmOff,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: HeatmapScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('history-cell-2026-10-16-fajr')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('answer-missed')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not save your answer. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      controller.bucketFor(DateTime(2026, 10, 16), PrayerName.fajr),
+      ResponseBucket.alarmOff,
+    );
+  });
+
   testWidgets('scrolling upward loads older rows and missed bars use records', (
     tester,
   ) async {

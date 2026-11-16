@@ -1,6 +1,6 @@
 # Prayer times
 
-The app calculates five prayers in the selected location's timezone and keeps them available offline.
+The app calculates five prayers for the selected location's calendar day and keeps them available offline. Home shows them in the phone's timezone.
 
 ## Sub-features
 

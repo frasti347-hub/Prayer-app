@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/prayer_history.dart';
@@ -13,6 +15,7 @@ class HeatmapController extends ChangeNotifier {
     this.loadMissedCounts,
     this.cache,
     this.accountCreatedAt,
+    this.answerAlarmOff,
     this.pageSize = 30,
     DateTime Function()? clock,
   }) : assert(pageSize > 0),
@@ -26,6 +29,10 @@ class HeatmapController extends ChangeNotifier {
   final MissedPrayerCountsLoader? loadMissedCounts;
   final HistoryPageCache? cache;
   final DateTime? Function()? accountCreatedAt;
+
+  /// Saves the user's answer for a prayer that passed with its alarm off.
+  final Future<void> Function(DateTime date, PrayerName prayer, bool prayed)?
+  answerAlarmOff;
   final int pageSize;
   final DateTime Function() _clock;
   late List<DateTime> _days;
@@ -85,6 +92,32 @@ class HeatmapController extends ChangeNotifier {
       }
     }
     return Map.unmodifiable(counts);
+  }
+
+  bool canAnswer(DateTime date, PrayerName prayer) =>
+      answerAlarmOff != null &&
+      bucketFor(date, prayer) == ResponseBucket.alarmOff;
+
+  /// Shows the answer at once, then reloads so the saved history matches.
+  Future<void> answer(DateTime date, PrayerName prayer, bool prayed) async {
+    final save = answerAlarmOff;
+    if (save == null || _disposed) return;
+    final generation = _sessionGeneration;
+    await save(date, prayer, prayed);
+    if (_disposed || generation != _sessionGeneration) return;
+    final key = _key(date, prayer);
+    final record = _records[key];
+    if (record != null) {
+      _records[key] = PrayerHistoryRecord(
+        date: record.date,
+        prayer: prayer,
+        bucket: prayed ? ResponseBucket.selfReported : ResponseBucket.red,
+      );
+      // Missed totals come from the server, so reload them with the grid.
+      _allMissedCounts = null;
+    }
+    notifyListeners();
+    unawaited(refresh());
   }
 
   Future<void> refresh() async {

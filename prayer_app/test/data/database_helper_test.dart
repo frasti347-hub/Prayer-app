@@ -43,6 +43,65 @@ void main() {
     },
   );
 
+  test('a prayer passed with its alarm off can be answered once', () async {
+    await seed();
+    await helper.createPrayerInstances(day);
+    final db = await helper.database;
+    // Native code writes this bucket when the per-prayer switch was off.
+    await db.update('prayer_instances', {
+      'status': 'missed',
+      'response_bucket': 'alarm_off',
+      'history_upload_failed': 1,
+    });
+
+    expect(
+      await helper.answerAlarmOff(day, PrayerName.dhuhr, prayed: true),
+      isFalse,
+    );
+    expect(
+      await helper.answerAlarmOff(day, PrayerName.fajr, prayed: true),
+      isTrue,
+    );
+    final row = (await helper.getPrayerInstances(day)).single;
+    expect(row, containsPair('status', 'confirmed'));
+    expect(row, containsPair('response_bucket', 'self_reported'));
+    expect(row, containsPair('history_upload_failed', 0));
+    expect(row['confirmed_at'], isNull);
+    // An answered prayer is no longer waiting for the user.
+    expect(
+      await helper.answerAlarmOff(day, PrayerName.fajr, prayed: false),
+      isFalse,
+    );
+    expect(
+      (await helper.getPrayerInstances(day)).single['response_bucket'],
+      'self_reported',
+    );
+  });
+
+  test('a missed answer for an alarm off prayer is stored as red', () async {
+    await seed();
+    await helper.createPrayerInstances(day);
+    await (await helper.database).update('prayer_instances', {
+      'status': 'missed',
+      'response_bucket': 'alarm_off',
+    });
+    await helper.answerAlarmOff(day, PrayerName.fajr, prayed: false);
+    final row = (await helper.getPrayerInstances(day)).single;
+    expect(row, containsPair('status', 'missed'));
+    expect(row, containsPair('response_bucket', 'red'));
+  });
+
+  test('the instance table still rejects unknown buckets', () async {
+    await seed();
+    await helper.createPrayerInstances(day);
+    await expectLater(
+      (await helper.database).update('prayer_instances', {
+        'response_bucket': 'purple',
+      }),
+      throwsA(isA<DatabaseException>()),
+    );
+  });
+
   test(
     'upgrading preserves old reminders and backfills accepted delay counts',
     () async {
@@ -54,12 +113,20 @@ void main() {
         path,
         options: OpenDatabaseOptions(
           version: 4,
+          // The version 4 tables this upgrade touches, as earlier versions
+          // created them.
           onCreate: (db, _) async {
             await db.execute(
-              'CREATE TABLE prayer_instances (id INTEGER PRIMARY KEY, status TEXT, fire_count INTEGER, next_alarm_at INTEGER, follow_up_at INTEGER, response_bucket TEXT)',
+              'CREATE TABLE prayer_schedule (id INTEGER PRIMARY KEY, date TEXT, prayer_name TEXT, effective_time INTEGER, sunrise_time INTEGER, UNIQUE (id, date, prayer_name))',
             );
             await db.execute(
-              "INSERT INTO prayer_instances VALUES (1,'pending',2,123456,NULL,NULL),(2,'firing',3,234567,NULL,NULL),(3,'confirmed',4,NULL,345678,'yellow'),(4,'pending',0,456789,NULL,NULL)",
+              'CREATE TABLE prayer_instances (id INTEGER PRIMARY KEY, schedule_id INTEGER NOT NULL, date TEXT NOT NULL, prayer_name TEXT NOT NULL, effective_time INTEGER NOT NULL, next_alarm_at INTEGER, history_upload_failed INTEGER NOT NULL DEFAULT 0, status TEXT, fire_count INTEGER, first_fired_at INTEGER, confirmed_at INTEGER, response_bucket TEXT, history_user_id TEXT, follow_up_at INTEGER)',
+            );
+            await db.execute(
+              "INSERT INTO prayer_schedule VALUES (1,'2026-10-18','Fajr',100,90),(2,'2026-10-18','Dhuhr',200,NULL),(3,'2026-10-18','Asr',300,NULL),(4,'2026-10-18','Maghrib',400,NULL)",
+            );
+            await db.execute(
+              "INSERT INTO prayer_instances (id, schedule_id, date, prayer_name, effective_time, status, fire_count, next_alarm_at, confirmed_at, follow_up_at, response_bucket, history_user_id) VALUES (1,1,'2026-10-18','Fajr',100,'pending',2,123456,NULL,NULL,NULL,'user-1'),(2,2,'2026-10-18','Dhuhr',200,'firing',3,234567,NULL,NULL,NULL,NULL),(3,3,'2026-10-18','Asr',300,'confirmed',4,NULL,999,345678,'yellow',NULL),(4,4,'2026-10-18','Maghrib',400,'pending',0,456789,NULL,NULL,NULL,NULL)",
             );
           },
         ),
@@ -74,7 +141,15 @@ void main() {
         expect(rows.map((r) => r['delay_count']), [2, 2, 3, 0]);
         expect(rows.first['next_alarm_at'], 123456);
         expect(rows[2]['response_bucket'], 'yellow');
+        expect(rows[2]['confirmed_at'], 999);
         expect(rows[2]['follow_up_at'], isNull);
+        expect(rows.first['history_user_id'], 'user-1');
+        expect(rows.map((r) => r['prayer_name']), [
+          'Fajr',
+          'Dhuhr',
+          'Asr',
+          'Maghrib',
+        ]);
       } finally {
         await upgraded.close();
         await directory.delete(recursive: true);

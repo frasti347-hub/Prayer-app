@@ -420,7 +420,10 @@ class _TodayHeading extends StatelessWidget {
 
 String _status(HomePrayer prayer, DateTime now) => switch (prayer.status) {
   PrayerStatus.confirmed => 'Prayed',
-  PrayerStatus.missed => 'Missed',
+  PrayerStatus.missed =>
+    prayer.responseBucket == ResponseBucket.alarmOff
+        ? 'Alarm not set'
+        : 'Missed',
   PrayerStatus.firing => 'Time to pray',
   PrayerStatus.pending =>
     prayer.displayedAlarmTime == null
@@ -476,6 +479,14 @@ class _PrayerRow extends StatelessWidget {
         ink: _prayedInk,
         fill: _prayedFill,
       ),
+      // Unknown, not a failure: answered later in History.
+      PrayerStatus.missed
+          when prayer.responseBucket == ResponseBucket.alarmOff =>
+        _StatusChip(
+          label: status,
+          ink: palette.secondary,
+          fill: palette.track.withValues(alpha: .18),
+        ),
       PrayerStatus.missed => _StatusChip(
         label: status,
         ink: palette.error,

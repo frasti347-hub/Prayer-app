@@ -60,6 +60,28 @@ try {
   await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket, confirmed_at)
     values ('${accountA}', '2026-10-18', 'Dhuhr', 'red', now())`, '23514');
   await reject(`delete from public.prayer_records`, '42501');
+
+  // Alarm-off outcomes: unanswered and self-reported carry no confirmation time.
+  await db.exec('reset role;');
+  await db.exec(await readFile(new URL('../migrations/20261115160000_add_alarm_off_outcomes.sql', import.meta.url), 'utf8'));
+  await become(accountA);
+  await db.exec(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Asr', 'alarm_off');`);
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket, confirmed_at)
+    values ('${accountA}', '2026-10-18', 'Maghrib', 'alarm_off', now())`, '23514');
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket, confirmed_at)
+    values ('${accountA}', '2026-10-18', 'Maghrib', 'self_reported', now())`, '23514');
+  await db.exec(`update public.prayer_records set response_bucket = 'self_reported'
+    where prayer_name = 'Asr';`);
+  // The client uploads alarm_off insert-only, so it never replaces an answer.
+  await db.exec(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Asr', 'alarm_off')
+    on conflict (user_id, date, prayer_name) do nothing;`);
+  assert.equal((await db.query(`select response_bucket from public.prayer_records
+    where prayer_name = 'Asr'`)).rows[0].response_bucket, 'self_reported');
+  checks++;
+  await reject(`insert into public.prayer_records (user_id, date, prayer_name, response_bucket)
+    values ('${accountA}', '2026-10-18', 'Isha', 'bright_green')`, '23514');
   await become('');
   await rows('select * from public.prayer_records', 0);
   await db.exec('reset role; set role anon;');

@@ -126,6 +126,43 @@ void main() {
     );
     expect(requests, isEmpty);
   });
+  test('an answer without an alarm has no confirmation time', () async {
+    await expectLater(
+      history.upsertOutcome(
+        date: DateTime(2026, 10, 18),
+        prayer: PrayerName.fajr,
+        bucket: ResponseBucket.selfReported,
+        confirmedAt: DateTime.utc(2026, 10, 18, 1),
+      ),
+      throwsArgumentError,
+    );
+    expect(requests, isEmpty);
+    await history.upsertOutcome(
+      date: DateTime(2026, 10, 18),
+      prayer: PrayerName.fajr,
+      bucket: ResponseBucket.selfReported,
+      confirmedAt: null,
+    );
+    final body = jsonDecode(requests.single.body) as Map;
+    expect(body['response_bucket'], 'self_reported');
+    expect(body['confirmed_at'], isNull);
+    expect(
+      requests.single.headers['Prefer'],
+      contains('resolution=merge-duplicates'),
+    );
+  });
+  test('an alarm off upload never replaces a saved answer', () async {
+    await history.upsertOutcome(
+      date: DateTime(2026, 10, 18),
+      prayer: PrayerName.fajr,
+      bucket: ResponseBucket.alarmOff,
+      confirmedAt: null,
+    );
+    expect(
+      requests.single.headers['Prefer'],
+      contains('resolution=ignore-duplicates'),
+    );
+  });
   test('a changed session discards the old account response', () async {
     switchAccount = true;
     await expectLater(

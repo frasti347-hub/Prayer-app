@@ -12,7 +12,7 @@ Use an Android device to verify the local scheduling flow before merging.
    remain available and the app explains how to restore location access.
 5. Restore location services and select **Use current location** in Settings.
    Confirm that the location warning clears and the home screen refreshes.
-6. Reopen the app after midnight in the prayer location's timezone. Confirm that
+6. Reopen the app after midnight on the phone's clock. Confirm that
    the home screen shows the new day's schedule.
 
 This check covers schedule calculation and storage. Android alarm delivery is a

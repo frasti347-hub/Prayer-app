@@ -48,6 +48,21 @@ object SocialBlockerChecks {
             check(FocusedAppWindow.packageName(listOf(AppWindow(9, "com.instagram.android", false))) == null) {
                 "Background windows must not be mistaken for a foreground app"
             }
+            val top = android.graphics.Rect(0, 0, 1080, 1180)
+            val bottom = android.graphics.Rect(0, 1220, 1080, 2400)
+            val full = android.graphics.Rect(0, 0, 1080, 2400)
+            check(FocusedAppWindow.otherPane(listOf(AppWindow(9, "com.instagram.android", false, top),
+                AppWindow(7, "org.example.notes", true, bottom)), setOf("com.instagram.android")) == "com.instagram.android") {
+                "A selected app in the other split-screen pane must block"
+            }
+            check(FocusedAppWindow.otherPane(listOf(AppWindow(9, "com.instagram.android", false, full),
+                AppWindow(7, "org.example.launcher", true, full)), setOf("com.instagram.android")) == null) {
+                "A closing full-screen app behind the focused one must not block"
+            }
+            check(FocusedAppWindow.otherPane(listOf(AppWindow(9, "org.example.notes", false, top),
+                AppWindow(7, "org.example.mail", true, bottom)), setOf("com.instagram.android")) == null)
+            check(SocialBlockerConfig.nameFor("com.instagram.lite") == "Instagram")
+            check(SocialBlockerConfig.nameFor("com.ss.android.ugc.trill") == "TikTok")
             check(!ForegroundActivity.isTransient(base, base.packageName,
                 "com.example.prayer_app.MainActivity")) { "PrayerApp must not be mistaken for a temporary dialog" }
             val chooser = "com.google.android.gms.identitycredentials.ui.CredentialChooserActivity"
@@ -162,6 +177,9 @@ object SocialBlockerChecks {
             SocialBlockerConfig.setEnabled(context, true)
             val pending = PrayerLockState("Fajr", true)
             check(SocialBlockerConfig.read(context).blocks("com.instagram.android", pending))
+            check(SocialBlockerConfig.read(context).blocks("com.instagram.lite", pending)) {
+                "Instagram Lite must block with Instagram"
+            }
             check(SocialBlockerConfig.read(context).blocks("com.twitter.android", pending))
             SocialBlockerConfig.setApp(context, "com.twitter.android", false)
             check(!SocialBlockerConfig.read(context).blocks("com.twitter.android", pending))

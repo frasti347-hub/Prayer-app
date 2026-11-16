@@ -60,7 +60,7 @@ object AlarmRuntime {
                     row.put("next_alarm_at", PrayerAlarmPreferences.initialDue(row, config))
                 }
                 if (!AlarmRules.terminal(status) && AlarmRules.expired(now, AlarmStore.cutoff(rows, index))) {
-                    missed(row); uploads.add(id)
+                    expire(context, row); uploads.add(id)
                     if (AlarmAudioService.currentId == id) AlarmAudioService.stop(context, id)
                 } else if (!AlarmRules.terminal(status) && AlarmRules.expired(now, end)) {
                     row.put("next_alarm_at", JSONObject.NULL)
@@ -98,9 +98,54 @@ object AlarmRuntime {
                 } catch (_: SecurityException) { error = "Allow exact alarms in Settings." }
             }
         } else error = if (!canNotify(context)) "Allow prayer alarm notifications in Settings." else "Allow exact alarms in Settings."
-        preferences.edit().putString("registered", next.toString()).putString("error", error).commit()
+        val retries = JSONObject(preferences.getString("retries", "{}"))
+        retries.keys().asSequence().toList().forEach { if (!next.has(it)) retries.remove(it) }
+        preferences.edit().putString("registered", next.toString()).putString("error", error)
+            .putString("retries", retries.toString()).commit()
         changed(context)
         return uploads
+    }
+
+    private const val MAX_DELIVERY_RETRIES = 10
+
+    /** Backoff for a delivery that threw: 30 s, 1, 2, 4 min, then every 5 min. */
+    fun retryDelay(attempt: Int): Long = minOf(30_000L shl minOf(attempt, 4), 5 * 60_000L)
+
+    /**
+     * A delivery that threw (busy database, blocked service start) already
+     * dropped its registration. Register it again later under the same due
+     * time, so fire() still accepts it and its re-entrancy checks still hold.
+     */
+    @Synchronized
+    fun retryDelivery(context: Context, key: String, due: Long): Boolean {
+        if (key.isEmpty()) return false
+        val prefs = AlarmStore.prefs(context)
+        val retries = JSONObject(prefs.getString("retries", "{}"))
+        val attempt = retries.optInt(key, 0)
+        if (attempt >= MAX_DELIVERY_RETRIES || !canSchedule(context)) return false
+        val at = System.currentTimeMillis() + retryDelay(attempt)
+        context.getSystemService(AlarmManager::class.java)
+            .setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context, key, due))
+        val registered = JSONObject(prefs.getString("registered", "{}")).put(key, due)
+        return prefs.edit().putString("registered", registered.toString())
+            .putString("retries", retries.put(key, attempt + 1).toString()).commit()
+    }
+
+    fun deliverySucceeded(context: Context, key: String) {
+        val prefs = AlarmStore.prefs(context)
+        val retries = JSONObject(prefs.getString("retries", "{}"))
+        if (retries.has(key)) { retries.remove(key); prefs.edit().putString("retries", retries.toString()).commit() }
+    }
+
+    /**
+     * A prayer whose alarm was turned off and never rang is not known to be
+     * missed. It keeps the terminal 'missed' status, so no alarm logic changes,
+     * with the 'alarm_off' outcome the user answers later in History.
+     */
+    fun expire(context: Context, row: JSONObject) {
+        val enabled = PrayerAlarmPreferences.get(context, row.getString("prayer_name")).enabled
+        missed(row)
+        if (!enabled && row.optInt("fire_count") == 0) row.put("response_bucket", "alarm_off")
     }
 
     fun missed(row: JSONObject) {
@@ -122,7 +167,7 @@ object AlarmRuntime {
         AlarmStore.change(context) { rows ->
             rows.forEachIndexed { index, row ->
                 if (!AlarmRules.terminal(row.getString("status")) && AlarmRules.expired(now, AlarmStore.cutoff(rows, index))) {
-                    missed(row); uploads.add(row.getLong("id"))
+                    expire(context, row); uploads.add(row.getLong("id"))
                 }
             }
         }

@@ -21,10 +21,20 @@ enum ResponseBucket {
   greenYellow('green_yellow'),
   yellowGreen('yellow_green'),
   yellow('yellow'),
-  red('red');
+  red('red'),
+
+  /// The prayer passed with its alarm turned off, so nobody knows yet whether
+  /// it was prayed. The user answers it in History.
+  alarmOff('alarm_off'),
+
+  /// The user answered an [alarmOff] prayer as prayed.
+  selfReported('self_reported');
 
   const ResponseBucket(this.storedValue);
   final String storedValue;
+
+  /// Only an answered alarm carries a confirmation time.
+  bool get hasConfirmationTime => index <= yellow.index;
 
   static ResponseBucket fromStored(Object? value) =>
       values.firstWhere((bucket) => bucket.storedValue == value);
