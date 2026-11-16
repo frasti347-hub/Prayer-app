@@ -640,7 +640,7 @@ void main() {
       expect(find.text('PM'), findsOneWidget);
       expect(find.text('in 1h 3m'), findsOneWidget);
       expect(find.text('2 of 5 prayed'), findsOneWidget);
-      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Next'), findsNWidgets(2));
       expect(find.text('Prayed'), findsNWidgets(2));
       for (final prayer in PrayerName.values) {
         expect(

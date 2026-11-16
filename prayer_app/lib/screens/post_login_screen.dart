@@ -378,35 +378,39 @@ class _TodayHeading extends StatelessWidget {
           ),
         ),
         Flexible(
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: const Key('home-grid-region'),
-              onTap: onOpenHistory,
-              borderRadius: BorderRadius.circular(12),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '$prayed of 5 prayed',
-                          style: text.labelMedium?.copyWith(
-                            color: palette.accent,
-                            fontWeight: FontWeight.w600,
+          fit: FlexFit.tight,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: const Key('home-grid-region'),
+                onTap: onOpenHistory,
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '$prayed of 5 prayed',
+                            style: text.labelMedium?.copyWith(
+                              color: palette.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        key: const Key('home-grid-arrow'),
-                        size: 20,
-                        color: palette.accent,
-                      ),
-                    ],
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          key: const Key('home-grid-arrow'),
+                          size: 20,
+                          color: palette.accent,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
