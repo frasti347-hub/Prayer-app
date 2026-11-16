@@ -13,4 +13,19 @@ abstract final class PrayerResponseColors {
   };
 
   static Color? forBucket(ResponseBucket? bucket) => _colors[bucket];
+
+  /// The daily tally shares the history grid's palette. Three outstanding
+  /// prayers use the shade halfway to yellow, keeping four fully yellow.
+  static Color forUncompleted(int count) => switch (count.clamp(0, 5)) {
+    0 => _colors[ResponseBucket.brightGreen]!,
+    1 => _colors[ResponseBucket.greenYellow]!,
+    2 => _colors[ResponseBucket.yellowGreen]!,
+    3 => Color.lerp(
+      _colors[ResponseBucket.yellowGreen],
+      _colors[ResponseBucket.yellow],
+      .5,
+    )!,
+    4 => _colors[ResponseBucket.yellow]!,
+    _ => _colors[ResponseBucket.red]!,
+  };
 }

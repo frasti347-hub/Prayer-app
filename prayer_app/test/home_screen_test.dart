@@ -11,6 +11,7 @@ import 'package:prayer_app/services/prayer_alarm_service.dart';
 import 'package:prayer_app/state/home_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/theme/home_palette.dart';
+import 'package:prayer_app/theme/prayer_response_colors.dart';
 import 'package:prayer_app/widgets/prayer_sky_hero.dart';
 import 'package:prayer_app/widgets/prayer_navigation_bar.dart';
 
@@ -648,6 +649,87 @@ void main() {
           findsOneWidget,
         );
       }
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'tally and arrow use the grid colors for elapsed uncompleted prayers',
+    (tester) async {
+      final controller = HomeFixture();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark,
+          home: PostLoginScreen(controller: controller),
+        ),
+      );
+      final green = PrayerResponseColors.forBucket(ResponseBucket.brightGreen)!;
+      final yellowGreen = PrayerResponseColors.forBucket(
+        ResponseBucket.yellowGreen,
+      )!;
+      final yellow = PrayerResponseColors.forBucket(ResponseBucket.yellow)!;
+      final colors = [
+        green,
+        PrayerResponseColors.forBucket(ResponseBucket.greenYellow)!,
+        yellowGreen,
+        Color.lerp(yellowGreen, yellow, .5)!,
+        yellow,
+        PrayerResponseColors.forBucket(ResponseBucket.red)!,
+      ];
+      for (var uncompleted = 0; uncompleted <= 5; uncompleted++) {
+        controller.today = [
+          for (final prayer in PrayerName.values)
+            HomePrayer(
+              name: prayer,
+              effectiveTime: controller.now.subtract(const Duration(hours: 1)),
+              status: prayer.index < uncompleted
+                  ? PrayerStatus.pending
+                  : PrayerStatus.confirmed,
+            ),
+        ];
+        controller.setTime(controller.now);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Text>(find.text('${5 - uncompleted} of 5 prayed'))
+              .style
+              ?.color,
+          colors[uncompleted],
+        );
+        expect(
+          tester.widget<Icon>(find.byKey(const Key('home-grid-arrow'))).color,
+          colors[uncompleted],
+        );
+      }
+      // Future and unknown times do not reduce the current day's standing.
+      controller.today = [
+        HomePrayer(
+          name: PrayerName.fajr,
+          effectiveTime: controller.now,
+          status: PrayerStatus.confirmed,
+        ),
+        HomePrayer(
+          name: PrayerName.dhuhr,
+          effectiveTime: controller.now.add(const Duration(hours: 1)),
+        ),
+        const HomePrayer(name: PrayerName.asr),
+      ];
+      controller.setTime(controller.now);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('1 of 5 prayed')).style?.color,
+        green,
+      );
+      controller.setTime(DateTime(2026, 10, 8));
+      await tester.pumpAndSettle();
+      final headingContext = tester.element(
+        find.byKey(const Key('home-today-heading')),
+      );
+      expect(
+        tester.widget<Text>(find.text('0 of 5 prayed')).style?.color,
+        HomePalette.of(headingContext).accent,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
     },

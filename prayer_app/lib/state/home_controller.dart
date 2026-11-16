@@ -44,6 +44,8 @@ class HomePrayer {
   }
 }
 
+typedef DailyPrayerProgress = ({int completed, int occurred});
+
 /// Builds schedules when connected, then reads the saved times and outcomes.
 class HomeController extends ChangeNotifier {
   HomeController({
@@ -95,6 +97,22 @@ class HomeController extends ChangeNotifier {
   bool _loading = false;
   Future<void>? _refreshing;
   bool get isLoading => _loading;
+
+  /// Today's completed prayers out of those whose scheduled time has arrived.
+  /// Derived from the existing saved snapshot and clock, so it cannot become
+  /// stale after a refresh, time change, or day rollover. No storage reads.
+  DailyPrayerProgress get todayProgress {
+    var completed = 0;
+    var occurred = 0;
+    for (final prayer in today) {
+      final due = prayer.effectiveTime;
+      if (due == null || due.isAfter(now)) continue;
+      occurred++;
+      if (prayer.status == PrayerStatus.confirmed) completed++;
+    }
+    return (completed: completed, occurred: occurred);
+  }
+
   bool _disposed = false;
   final Set<PrayerName> _savingAlarms = {};
 
@@ -134,12 +152,14 @@ class HomeController extends ChangeNotifier {
     final previousCountdown = _countdownMinutes;
     final previousArtwork = artwork;
     final previousToday = today;
+    final previousProgress = todayProgress;
     _updateTime();
     if (previousMinute != now.millisecondsSinceEpoch ~/ 60000 ||
         previousPrayer != nextPrayer ||
         previousCountdown != _countdownMinutes ||
         previousArtwork != artwork ||
-        previousToday != today) {
+        previousToday != today ||
+        previousProgress != todayProgress) {
       notifyListeners();
     }
   }

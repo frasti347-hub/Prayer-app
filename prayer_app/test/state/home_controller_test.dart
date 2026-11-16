@@ -129,6 +129,71 @@ void main() {
     );
   }
 
+  test(
+    'daily progress reloads saved outcomes on startup and refresh',
+    () async {
+      await seed();
+      final db = await database.database;
+      Future<void> confirm(PrayerName name) => db
+          .update(
+            DatabaseHelper.instancesTable,
+            {'status': 'confirmed'},
+            where: 'date = ? AND prayer_name = ?',
+            whereArgs: ['2026-10-08', name.storedValue],
+          )
+          .then((_) {});
+
+      await confirm(PrayerName.fajr);
+      await controller.loadSaved();
+      expect(controller.todayProgress, (completed: 1, occurred: 3));
+      await confirm(PrayerName.dhuhr);
+      await controller.refresh();
+      expect(controller.todayProgress, (completed: 2, occurred: 3));
+
+      controller.dispose();
+      controller = HomeController(database: database, clock: () => now);
+      await controller.loadSaved();
+      expect(controller.todayProgress, (completed: 2, occurred: 3));
+      now = DateTime(2026, 10, 9);
+      controller.tick();
+      expect(controller.todayProgress, (completed: 0, occurred: 0));
+    },
+  );
+
+  test(
+    'progress counts arrived times, regardless of delayed alarms or status',
+    () {
+      final due = DateTime(2026, 10, 8, 17, 0, 30);
+      controller.today = [
+        HomePrayer(
+          name: PrayerName.fajr,
+          effectiveTime: due,
+          nextAlarmAt: due.add(const Duration(minutes: 20)),
+          status: PrayerStatus.confirmed,
+        ),
+        for (final status in [
+          PrayerStatus.pending,
+          PrayerStatus.firing,
+          PrayerStatus.missed,
+        ])
+          HomePrayer(
+            name: PrayerName.dhuhr,
+            effectiveTime: due,
+            status: status,
+          ),
+        const HomePrayer(name: PrayerName.isha, status: PrayerStatus.confirmed),
+      ];
+      expect(controller.todayProgress, (completed: 0, occurred: 0));
+      controller.tick();
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+      now = due;
+      controller.tick();
+      expect(controller.todayProgress, (completed: 1, occurred: 4));
+      expect(notifications, 1);
+    },
+  );
+
   test('home mute persists only enabled and rejects duplicate taps', () async {
     var configs = [
       for (final prayer in PrayerName.values)
