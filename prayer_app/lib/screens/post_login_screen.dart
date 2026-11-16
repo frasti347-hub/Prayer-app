@@ -13,6 +13,7 @@ import '../services/prayer_schedule_service.dart';
 import '../services/prayer_location_service.dart';
 import '../theme/prayer_theme.dart';
 import '../theme/home_palette.dart';
+import '../theme/prayer_response_colors.dart';
 import '../config/home_artwork_settings.dart';
 import '../state/page_artwork.dart';
 import '../widgets/prayer_navigation_bar.dart';
@@ -266,9 +267,7 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
                             ),
                           ),
                         _TodayHeading(
-                          prayed: _controller.today
-                              .where((p) => p.status == PrayerStatus.confirmed)
-                              .length,
+                          progress: _controller.todayProgress,
                           onOpenHistory: _openGrid,
                         ),
                         const SizedBox(height: 6),
@@ -354,14 +353,19 @@ class _HomeLayout extends StatelessWidget {
 
 /// "Today" with a link to the history page that also gives today's tally.
 class _TodayHeading extends StatelessWidget {
-  const _TodayHeading({required this.prayed, required this.onOpenHistory});
-  final int prayed;
+  const _TodayHeading({required this.progress, required this.onOpenHistory});
+  final DailyPrayerProgress progress;
   final VoidCallback onOpenHistory;
 
   @override
   Widget build(BuildContext context) {
     final palette = HomePalette.of(context);
     final text = Theme.of(context).textTheme;
+    final tallyColor = progress.occurred == 0
+        ? palette.accent
+        : PrayerResponseColors.forUncompleted(
+            progress.occurred - progress.completed,
+          );
     return Row(
       children: [
         Expanded(
@@ -378,35 +382,39 @@ class _TodayHeading extends StatelessWidget {
           ),
         ),
         Flexible(
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: const Key('home-grid-region'),
-              onTap: onOpenHistory,
-              borderRadius: BorderRadius.circular(12),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '$prayed of 5 prayed',
-                          style: text.labelMedium?.copyWith(
-                            color: palette.accent,
-                            fontWeight: FontWeight.w600,
+          fit: FlexFit.tight,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: const Key('home-grid-region'),
+                onTap: onOpenHistory,
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${progress.completed} of 5 prayed',
+                            style: text.labelMedium?.copyWith(
+                              color: tallyColor,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        key: const Key('home-grid-arrow'),
-                        size: 20,
-                        color: palette.accent,
-                      ),
-                    ],
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          key: const Key('home-grid-arrow'),
+                          size: 20,
+                          color: tallyColor,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

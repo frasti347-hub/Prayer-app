@@ -649,6 +649,53 @@ void main() {
     },
   );
 
+  for (final (offset, expected) in [
+    (0, '8:00 PM'),
+    (15, '8:15 PM'),
+    (-10, '7:50 PM'),
+    (120, '9:29 PM'),
+  ]) {
+    testWidgets(
+      'daily Isha keeps configured time with offset $offset after delay',
+      (tester) async {
+        final isha = UpcomingPrayerAlarm(
+          prayer: PrayerName.isha,
+          date: '2030-01-05',
+          prayerTime: DateTime(2030, 1, 5, 20),
+          due: DateTime(2030, 1, 5, 21, 4),
+          end: DateTime(2030, 1, 5, 21, 30),
+          snoozed: true,
+          scheduled: true,
+        );
+        await tester.pumpWidget(
+          app(
+            AlarmsScreen(
+              load: () async => AlarmOverview(
+                preferences: [
+                  PrayerAlarmConfig(prayer: PrayerName.isha, offset: offset),
+                ],
+                upcoming: [isha],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final dailyRow = find.byTooltip('Edit Isha alarm');
+        expect(
+          find.descendant(of: dailyRow, matching: find.text(expected)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: dailyRow, matching: find.textContaining('9:04')),
+          findsNothing,
+        );
+        expect(find.text('9:04 PM'), findsOneWidget);
+        expect(find.text('Reminder'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('the Alarms tab has no upcoming section', (tester) async {
     await tester.pumpWidget(app(AlarmsScreen(load: load, save: save)));
     await tester.pumpAndSettle();

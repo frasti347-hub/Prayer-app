@@ -243,7 +243,20 @@ class _Header extends StatelessWidget {
             style: text.titleLarge?.copyWith(color: ink, shadows: _heroShadow),
           ),
         ),
-        const SizedBox(height: 26),
+        if (time != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Next',
+            key: const Key('next-prayer-label'),
+            style: text.labelSmall?.copyWith(
+              color: ink.withValues(alpha: .88),
+              letterSpacing: .4,
+              shadows: _heroShadow,
+            ),
+          ),
+          const SizedBox(height: 3),
+        ] else
+          const SizedBox(height: 26),
         // The time moves under the name when enlarged text needs the room.
         Wrap(
           alignment: WrapAlignment.spaceBetween,

@@ -92,7 +92,6 @@ class AppPermissionsScreen extends StatelessWidget {
     listenable: controller,
     builder: (context, _) => ArtworkPage(
       title: 'App permissions',
-      subtitle: 'Tap one to change it in your phone’s settings',
       showBack: true,
       body: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

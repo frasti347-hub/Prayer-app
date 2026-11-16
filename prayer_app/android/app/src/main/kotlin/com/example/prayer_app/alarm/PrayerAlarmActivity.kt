@@ -24,10 +24,10 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.TextClock
 import android.widget.NumberPicker
 import org.json.JSONObject
 import com.example.prayer_app.R
+import io.flutter.FlutterInjector
 
 class PrayerAlarmActivity : Activity() {
     private var id = 0L
@@ -38,7 +38,14 @@ class PrayerAlarmActivity : Activity() {
     private var keepAlarmOpen: OnBackInvokedCallback? = null
     private val backgroundColor = Color.rgb(16, 24, 36)
     private val textColor = Color.rgb(246, 243, 236)
-    private val gold = Color.rgb(230, 191, 121)
+    private val gold = Color.rgb(251, 180, 94)
+    // Reuse Flutter's bundled Outfit fonts rather than shipping native copies.
+    private val regularFont by lazy { outfitFont("Regular") }
+    private val semiboldFont by lazy { outfitFont("SemiBold") }
+    private fun outfitFont(weight: String): Typeface = Typeface.createFromAsset(
+        assets,
+        FlutterInjector.instance().flutterLoader().getLookupKeyForAsset("assets/fonts/Outfit-$weight.ttf"),
+    )
     private val changed = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getLongExtra("responseId", 0) == id && intent.hasExtra("responseError")) {
@@ -92,29 +99,26 @@ class PrayerAlarmActivity : Activity() {
         fun label(text: String, size: Float, color: Int, gap: Int = 16) {
             content.addView(TextView(this).apply {
                 this.text = text; textSize = size; setTextColor(color); gravity = Gravity.CENTER
+                typeface = semiboldFont
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(gap) })
         }
-        label("PrayerApp", 20f, gold, 52)
         if (id == AlarmRuntime.TEST_ID) label("Test alarm", 16f, gold, 12)
-        label(if (row.optBoolean("standalone")) "Test alarm" else "Time for ${row.getString("prayer_name")}", 40f, textColor, 20)
-        content.addView(TextClock(this).apply {
-            textSize = 24f; setTextColor(textColor); gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
-        label("Take a moment for your prayer.", 17f, Color.rgb(178, 190, 205), 56)
-        fun button(text: String, filled: Boolean, action: () -> Unit) {
+        label("Its time to pray!", 20f, gold, 12)
+        label(if (row.optBoolean("standalone")) "Test alarm" else row.getString("prayer_name"), 50f, textColor, 40)
+        fun button(text: String, fill: Int, action: () -> Unit) {
             content.addView(Button(this).apply {
-                this.text = text; isAllCaps = false; textSize = 18f; minHeight = dp(64)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setTextColor(if (filled) backgroundColor else textColor)
-                backgroundTintList = ColorStateList.valueOf(if (filled) Color.rgb(164, 217, 188) else Color.rgb(34, 49, 66))
-                background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(if (filled) Color.rgb(164, 217, 188) else Color.rgb(34, 49, 66)) }
+                this.text = text; isAllCaps = false; textSize = 16f; minHeight = dp(64)
+                typeface = semiboldFont
+                setTextColor(backgroundColor)
+                backgroundTintList = ColorStateList.valueOf(fill)
+                background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(fill) }
                 setPadding(dp(12), dp(16), dp(12), dp(16))
                 setOnClickListener { if (!responding) action() }
             }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
-        button("I'm praying", true) { respond(null) }
-        button("Delay", false) { chooseReminder(row) }
+        button("I'm praying", Color.rgb(164, 217, 188)) { respond(null) }
+        button("Delay", gold) { chooseReminder(row) }
         scroll.addView(content); setContentView(scroll)
         if (intent.getBooleanExtra("chooseReminder", false)) chooseReminder(row)
     }
@@ -134,6 +138,7 @@ class PrayerAlarmActivity : Activity() {
         }
         fun label(text: String, size: Float, color: Int) = TextView(dialogContext).apply {
             this.text = text; textSize = size; setTextColor(color)
+            typeface = regularFont
         }
         val picker = NumberPicker(dialogContext).apply {
             minValue = 0
@@ -159,7 +164,7 @@ class PrayerAlarmActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(8))
             addView(label("Delay alarm", 21f, textColor).apply {
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                typeface = semiboldFont
                 if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
             })
             addView(label("Choose how many minutes to wait before your next reminder.", 14f, secondary),
@@ -170,7 +175,7 @@ class PrayerAlarmActivity : Activity() {
                 setPadding(dp(16), dp(16), dp(16), dp(12))
                 addView(label("MINUTES", 12f, gold).apply {
                     gravity = Gravity.CENTER; letterSpacing = .12f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    typeface = semiboldFont
                 })
                 addView(picker, LinearLayout.LayoutParams(-1, dp(180)))
                 addView(label("Scroll to choose · 1–120 min", 12f, secondary).apply { gravity = Gravity.CENTER })
@@ -194,7 +199,7 @@ class PrayerAlarmActivity : Activity() {
                 dialog.getButton(which).apply {
                     val filled = which == DialogInterface.BUTTON_POSITIVE
                     isAllCaps = false; textSize = 15f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    typeface = semiboldFont
                     setTextColor(if (filled) backgroundColor else textColor)
                     backgroundTintList = null
                     background = panel(if (filled) gold else surface, 16, if (filled) gold else border)

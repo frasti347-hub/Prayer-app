@@ -48,6 +48,20 @@ class PrayerAlarmConfig {
   final bool enabled;
   final int offset;
   final String ringtone, ringtoneName;
+
+  /// The daily configured time, independent of a delayed reminder's due time.
+  /// Match the native scheduler's cap at one minute before the window ends.
+  DateTime alarmTimeFor(UpcomingPrayerAlarm alarm) {
+    final requested = alarm.prayerTime.add(Duration(minutes: offset));
+    final end = alarm.end;
+    if (end == null) return requested;
+    final beforeEnd = end.subtract(const Duration(minutes: 1));
+    final limit = beforeEnd.isBefore(alarm.prayerTime)
+        ? alarm.prayerTime
+        : beforeEnd;
+    return requested.isAfter(limit) ? limit : requested;
+  }
+
   String get timingLabel => offset == 0
       ? 'At prayer time'
       : '${offset.abs()} min ${offset < 0 ? 'before' : 'after'}';
