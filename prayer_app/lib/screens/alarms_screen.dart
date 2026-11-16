@@ -335,7 +335,7 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
                                     ? 'Alarm off'
                                     : next == null
                                     ? 'Time not available'
-                                    : _time(next.due),
+                                    : _time(config.alarmTimeFor(next)),
                                 style: Theme.of(context)
                                     .textTheme
                                     .headlineMedium
@@ -350,13 +350,6 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(config.timingLabel),
-                            if (config.enabled && next != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                _nextLabel(next),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
                           ],
                         ),
                       ),
@@ -433,8 +426,7 @@ class _PrayerAlarmEditorState extends State<PrayerAlarmEditor> {
       return 'A preview will appear after your prayer location is set.';
     }
     final requested = next.prayerTime.add(Duration(minutes: _value.offset));
-    final limit = next.end?.subtract(const Duration(minutes: 1));
-    final due = limit != null && requested.isAfter(limit) ? limit : requested;
+    final due = _value.alarmTimeFor(next);
     return 'Prayer at ${widget.formatTime(next.prayerTime)}\nAlarm at ${widget.formatTime(due)}${next.sunrise == null ? '' : '\nSunrise at ${widget.formatTime(next.sunrise!)}'}${due != requested ? '\nThis delay reaches the end of the window. The alarm will ring one minute before it ends.' : ''}${next.snoozed ? '\nThe current reminder keeps its chosen time. These timing changes apply to alarms that have not rung yet.' : ''}';
   }
 
