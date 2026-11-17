@@ -138,7 +138,7 @@ void main() {
 
   for (final size in [const Size(320, 568)]) {
     testWidgets(
-      'sign-up validates matching passwords and displays confirmation at ${size.width}',
+      'sign-up requires matching passwords and agreement before creating an account at ${size.width}',
       (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -178,6 +178,15 @@ void main() {
           find.byKey(const Key('signup-confirmation')),
           'password123',
         );
+        await tester.ensureVisible(find.text('Create account'));
+        await tester.tap(find.text('Create account'));
+        await tester.pumpAndSettle();
+        expect(auth.requests, 0);
+        expect(find.text('You need to check this box.'), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const Key('signup-agreement')));
+        await tester.tap(find.byKey(const Key('signup-agreement')));
+        await tester.pumpAndSettle();
+        expect(find.text('You need to check this box.'), findsNothing);
         await tester.ensureVisible(find.text('Create account'));
         await tester.tap(find.text('Create account'));
         await tester.pumpAndSettle();

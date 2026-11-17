@@ -261,7 +261,7 @@ class TermsNote extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          'By creating an account, you agree to the',
+          'By signing up, you agree to our',
           style: small,
           textAlign: TextAlign.center,
         ),
