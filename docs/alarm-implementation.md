@@ -189,8 +189,8 @@ and unlocked disposable user with the app installed:
 .\android\gradlew.bat -p android :app:assembleDebugAndroidTest '-Pkotlin.incremental=false'
 adb install -r build\app\outputs\apk\androidTest\debug\app-debug-androidTest.apk
 $alarmTestUser = 15 # Replace with your disposable user's ID.
-adb shell cmd package install-existing --user $alarmTestUser com.example.prayer_app.test
-adb shell am instrument --user $alarmTestUser -w com.example.prayer_app.test/com.example.prayer_app.alarm.AlarmInstrumentation
+adb shell cmd package install-existing --user $alarmTestUser app.praymate.test
+adb shell am instrument --user $alarmTestUser -w app.praymate.test/app.praymate.alarm.AlarmInstrumentation
 ```
 
 The app's notifications and exact-alarm access must be allowed in that test user.

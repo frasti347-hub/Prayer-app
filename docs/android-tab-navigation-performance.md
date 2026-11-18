@@ -24,7 +24,7 @@ The benchmark uses real Android services, SQLite, artwork, and theme. It prepare
 - The full Flutter suite passed 217 tests, and static analysis found no issues.
 - The release APK built successfully. Its normal application ID, alarm affinity, ARM libraries, and signature were verified.
 
-The benchmark APK uses `com.example.prayer_app.navigation_benchmark`. Its storage assertion runs before opening the database or seeding schedules. This keeps benchmark settings and native alarm state separate from the normal app.
+The benchmark APK uses `app.praymate.navigation_benchmark`. Its storage assertion runs before opening the database or seeding schedules. This keeps benchmark settings and native alarm state separate from the normal app.
 
 ## Repeat the benchmark
 

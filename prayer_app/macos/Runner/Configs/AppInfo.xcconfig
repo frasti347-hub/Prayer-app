@@ -8,7 +8,7 @@
 PRODUCT_NAME = prayer_app
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.prayerApp
+PRODUCT_BUNDLE_IDENTIFIER = app.praymate
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.

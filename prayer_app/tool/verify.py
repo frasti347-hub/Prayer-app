@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from verify_doctor import doctor
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = 'com.example.prayer_app'
+PACKAGE = 'app.praymate'
 
 
 def require(condition, message):

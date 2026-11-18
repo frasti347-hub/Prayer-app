@@ -7,7 +7,7 @@ class SupabaseConfig {
     url: String.fromEnvironment('SUPABASE_URL'),
     publishableKey: String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
   );
-  static const authRedirectUrl = 'com.konikyt.prayer://login-callback';
+  static const authRedirectUrl = 'app.praymate://login-callback';
   final String url;
   final String publishableKey;
   bool get isConfigured => url.isNotEmpty && publishableKey.isNotEmpty;

@@ -36,7 +36,7 @@ The runner replaces the installed APK globally while preserving existing users' 
 ```powershell
 adb -s emulator-5554 shell am get-current-user | Set-Content "$verifySession/original-user.txt"
 adb -s emulator-5554 shell pm list users | Set-Content "$verifySession/original-users.txt"
-$verifyPackage = @(adb -s emulator-5554 shell pm path com.example.prayer_app)
+$verifyPackage = @(adb -s emulator-5554 shell pm path app.praymate)
 if ($verifyPackage.Count -eq 1 -and $verifyPackage[0].StartsWith('package:')) {
     adb -s emulator-5554 pull $verifyPackage[0].Substring(8).Trim() "$verifySession/original-app.apk"
     if ($LASTEXITCODE -ne 0) { throw 'APK backup failed. Stop before replacing the app.' }

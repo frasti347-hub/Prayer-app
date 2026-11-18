@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.prayer_app"
+    namespace = "app.praymate"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.prayer_app"
+        applicationId = "app.praymate"
         if (providers.gradleProperty("target").orNull?.replace('\\', '/')
                 ?.endsWith("integration_test/navigation_performance_test.dart") == true) {
             applicationIdSuffix = ".navigation_benchmark"
@@ -31,7 +31,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        testInstrumentationRunner = "com.example.prayer_app.alarm.AlarmInstrumentation"
+        testInstrumentationRunner = "app.praymate.alarm.AlarmInstrumentation"
     }
 
     buildTypes {

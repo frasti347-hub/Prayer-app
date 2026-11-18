@@ -158,7 +158,7 @@ void main() {
       final storagePath = await getDatabasesPath();
       expect(
         storagePath.split('/'),
-        contains('com.example.prayer_app.navigation_benchmark'),
+        contains('app.praymate.navigation_benchmark'),
         reason: 'The benchmark must use its isolated Android package.',
       );
       report['storage_path'] = storagePath;
