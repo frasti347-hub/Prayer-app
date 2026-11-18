@@ -12,21 +12,27 @@ Full-screen alarm access allows the custom screen over the lock screen. While
 the phone is in use, **Display over other apps** access lets the alarm activity
 open over another app. Without it, Android can show an actionable notification.
 
-The ringing screen shows the app name, prayer, current time, **I'm praying**,
+The ringing screen shows **It's time to pray**, the prayer name, **I'm praying**,
 and **Delay**. There is no dismiss or stop button. System Back does not close
 the ringing screen, and the sound has no fixed one-minute timeout.
 
-**Delay** opens a scrolling minutes picker titled **How many minutes to delay?**.
-The user must choose 1 to 120 minutes each time; **Choose minutes** is an
-unselected placeholder, not a default duration. **Delay alarm** schedules the
-next reminder for the confirmation time plus the selected number of minutes.
-The reminder must fall before the prayer's delivery window ends. Until the
-reminder is successfully scheduled and saved, the alarm keeps ringing.
+Tapping **I'm praying** shrinks the button to **Logging** with a spinner and
+fades **Delay** out. Once the response is saved, the button turns to
+**Logged** with a tick, **<prayer> logged at <time>.** fades in, and the
+screen closes about two seconds later. If saving fails, the buttons come back.
 
-The picker's **Back** button returns to the ringing screen without changing
-the prayer, stopping the sound, or scheduling a reminder. The user can then
-tap **I'm praying**. Tapping outside the picker or using system Back does not
-close it. The notification's **Delay** action opens the same minutes picker.
+**Delay** crossfades the screen into **Delay alarm**, a scrolling 1 to 120
+minute picker that starts at 10 minutes (or fewer when the prayer's window
+closes sooner). A live line under it reads **<prayer> rings again at <time>**.
+**Delay alarm** schedules the next reminder for the confirmation time plus the
+selected number of minutes, then shows a clock and **Delayed N minutes**
+before the screen closes. The reminder must fall before the prayer's delivery
+window ends. Until the reminder is successfully scheduled and saved, the alarm
+keeps ringing; a failed save returns to the picker with the error.
+
+**Cancel** returns to the ringing screen without changing the prayer, stopping
+the sound, or scheduling a reminder. System Back does not close the picker.
+The notification's **Delay** action opens the same picker.
 
 Swiping the ringing notification away stops the sound and rings again five
 minutes later. If five minutes would pass the end of the delivery window, the
@@ -183,8 +189,8 @@ and unlocked disposable user with the app installed:
 .\android\gradlew.bat -p android :app:assembleDebugAndroidTest '-Pkotlin.incremental=false'
 adb install -r build\app\outputs\apk\androidTest\debug\app-debug-androidTest.apk
 $alarmTestUser = 15 # Replace with your disposable user's ID.
-adb shell cmd package install-existing --user $alarmTestUser com.example.prayer_app.test
-adb shell am instrument --user $alarmTestUser -w com.example.prayer_app.test/com.example.prayer_app.alarm.AlarmInstrumentation
+adb shell cmd package install-existing --user $alarmTestUser app.praymate.test
+adb shell am instrument --user $alarmTestUser -w app.praymate.test/app.praymate.alarm.AlarmInstrumentation
 ```
 
 The app's notifications and exact-alarm access must be allowed in that test user.

@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
-        android:label="PrayerApp"
+        android:label="Praymate"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <service android:name=".social.PrayerAccessibilityService" android:exported="true"
@@ -77,7 +77,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.konikyt.prayer" android:host="login-callback" />
+                <data android:scheme="app.praymate" android:host="login-callback" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

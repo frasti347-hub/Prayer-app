@@ -53,7 +53,7 @@ be separate migration files.
 - Under Authentication > URL Configuration, add this redirect URL exactly:
 
   ```text
-  com.konikyt.prayer://login-callback
+  app.praymate://login-callback
   ```
 
 - The Android manifest handles that callback for account confirmation, Google

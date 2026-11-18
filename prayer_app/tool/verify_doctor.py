@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-PACKAGE = 'com.example.prayer_app'
+PACKAGE = 'app.praymate'
 
 
 def doctor(serial, user, apk):

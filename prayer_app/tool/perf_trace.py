@@ -13,7 +13,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-PACKAGE = 'com.example.prayer_app'
+PACKAGE = 'app.praymate'
 ROOT = Path(__file__).resolve().parents[1]
 # Tab label -> (nav mark, marks awaited after the tap; the last one ends the wait).
 TABS = [

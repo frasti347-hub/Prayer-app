@@ -76,7 +76,7 @@ void main() {
       await tester.ensureVisible(find.text('Next'));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      expect(find.text('Set up PrayerApp'), findsOneWidget);
+      expect(find.text('Set up Praymate'), findsOneWidget);
       expect(find.text('Sign up'), findsNothing);
       expect(
         await SharedPreferencesAsync().getBool('permission_setup_completed'),
@@ -97,7 +97,7 @@ void main() {
       );
       await tester.pumpWidget(const SizedBox.shrink());
       await launch(tester);
-      expect(find.text('Set up PrayerApp'), findsOneWidget);
+      expect(find.text('Set up Praymate'), findsOneWidget);
       expect(find.text('Next'), findsNothing);
     },
   );
@@ -122,7 +122,7 @@ void main() {
     final auth = FakeAuthService()..userId = 'restored-account';
     await tester.pumpWidget(MyApp(auth: auth));
     await tester.pumpAndSettle();
-    expect(find.text('Set up PrayerApp'), findsOneWidget);
+    expect(find.text('Set up Praymate'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await auth.events.close();
   });

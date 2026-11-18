@@ -2,7 +2,7 @@
     <application>
         <activity android:name="android.app.Activity" android:exported="true" />
         <!-- Installed only with the instrumentation APK, never in the app. -->
-        <activity android:name="com.example.prayer_app.alarm.AudioFocusProbeActivity"
+        <activity android:name="app.praymate.alarm.AudioFocusProbeActivity"
             android:exported="true" android:launchMode="singleTask"
             android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>

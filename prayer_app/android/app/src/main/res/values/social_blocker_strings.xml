@@ -1,5 +1,5 @@
 <resources>
     <string name="prayer_focus_name">Prayer focus</string>
     <string name="prayer_focus_audio_name">Prayer focus audio</string>
-    <string name="prayer_focus_accessibility_description">Checks focused application windows and covers selected social apps until the current prayer is marked Prayed. Android grants window-content access; PrayerApp uses only window and package identifiers, without inspecting screen text, controls, or screenshots. App activity is not uploaded. Turn off Prayer focus in PrayerApp or disable this service here.</string>
+    <string name="prayer_focus_accessibility_description">Checks focused application windows and covers selected social apps until the current prayer is marked Prayed. Android grants window-content access; Praymate uses only window and package identifiers, without inspecting screen text, controls, or screenshots. App activity is not uploaded. Turn off Prayer focus in Praymate or disable this service here.</string>
 </resources>

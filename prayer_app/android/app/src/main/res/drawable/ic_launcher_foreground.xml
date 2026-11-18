@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Praymate: a prayer mat with a mihrab arch and a crescent. Drawn from
+     icon.svg's 64-unit artboard, scaled to sit inside the adaptive safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.0625"
+        android:scaleY="1.0625"
+        android:translateX="20"
+        android:translateY="20">
+        <path
+            android:fillColor="#FBB45E"
+            android:pathData="M19.5,7H44.5A3.5,3.5 0,0 1,48 10.5V53.5A3.5,3.5 0,0 1,44.5 57H19.5A3.5,3.5 0,0 1,16 53.5V10.5A3.5,3.5 0,0 1,19.5 7Z" />
+        <path
+            android:strokeColor="#353B56"
+            android:strokeAlpha="0.35"
+            android:strokeWidth="1.3"
+            android:pathData="M21.3,10.5H42.7A1.8,1.8 0,0 1,44.5 12.3V51.7A1.8,1.8 0,0 1,42.7 53.5H21.3A1.8,1.8 0,0 1,19.5 51.7V12.3A1.8,1.8 0,0 1,21.3 10.5Z" />
+        <path
+            android:fillColor="#353B56"
+            android:pathData="M24,49V27.5A13,13 0,0 1,32 15.5A13,13 0,0 1,40 27.5V49Z" />
+        <path
+            android:fillColor="#FBB45E"
+            android:pathData="M33.6,26.4A5.6,5.6 0,1 0,36.9 35.8A4.7,4.7 0,0 1,33.6 26.4Z" />
+    </group>
+</vector>
