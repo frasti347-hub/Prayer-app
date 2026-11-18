@@ -170,7 +170,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const AuthDivider(),
           GoogleAction(
             enabled: !_auth.busy,
-            onPressed: _auth.isConfigured ? () => _auth.google() : null,
+            onPressed: _auth.googleAvailable ? () => _auth.google() : null,
           ),
           const SizedBox(height: 20),
           const Spacer(),

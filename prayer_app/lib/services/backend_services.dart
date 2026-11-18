@@ -68,7 +68,10 @@ abstract final class BackendServices {
           authFlowType: AuthFlowType.pkce,
         ),
       );
-      auth = SupabaseAuthService(instance.client);
+      auth = SupabaseAuthService(
+        instance.client,
+        googleWebClientId: SupabaseConfig.googleWebClientId,
+      );
       history = SupabasePrayerHistoryService(instance.client);
       try {
         _preferences = await SharedPreferences.getInstance();

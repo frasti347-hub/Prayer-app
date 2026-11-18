@@ -8,6 +8,11 @@ class SupabaseConfig {
     publishableKey: String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
   );
   static const authRedirectUrl = 'app.praymate://login-callback';
+
+  /// The Google Web OAuth client ID. It is public, not a secret.
+  static const googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
   final String url;
   final String publishableKey;
   bool get isConfigured => url.isNotEmpty && publishableKey.isNotEmpty;

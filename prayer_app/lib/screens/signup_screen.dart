@@ -53,7 +53,7 @@ class _SignupScreenState extends State<SignupScreen> {
         const SizedBox(height: 12),
         GoogleAction(
           enabled: !_auth.busy,
-          onPressed: _auth.isConfigured ? () => _auth.google() : null,
+          onPressed: _auth.googleAvailable ? () => _auth.google() : null,
         ),
         AuthFeedback(error: _auth.error, notice: _auth.notice),
         const SizedBox(height: 16),

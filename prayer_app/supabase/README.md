@@ -56,12 +56,18 @@ be separate migration files.
   app.praymate://login-callback
   ```
 
-- The Android manifest handles that callback for account confirmation, Google
-  sign-in, and password recovery. Password recovery opens the new-password form.
-- To enable Google sign-in, configure the Google provider in Supabase with your
-  Google OAuth client ID and secret. In Google Cloud, use the Supabase callback
-  URL shown in the provider configuration as an authorized redirect URI.
-  These provider secrets belong in Supabase, never in the app's `.env`.
+- The Android manifest handles that callback for account confirmation and
+  password recovery. Password recovery opens the new-password form.
+- Google sign-in uses Android's native account picker, so it needs no
+  callback. In Google Cloud, create two OAuth clients:
+  - A Web application client. Add the Supabase callback URL shown in the
+    Google provider settings as an authorized redirect URI.
+  - An Android client with package name `app.praymate` and the SHA-1 of each
+    signing key (`keytool -list -v -keystore <keystore>`).
+- In Supabase, enable the Google provider with the Web client ID and secret.
+  The secret belongs in Supabase, never in the app's `.env`.
+- Put the Web client ID in `.env` as `GOOGLE_WEB_CLIENT_ID`. It is public. The
+  Google button reports Google sign-in as unavailable until it is set.
 - Configure email delivery in Supabase for your intended users. Default hosted
   email delivery has restrictions; use your own SMTP configuration for release.
 
@@ -79,7 +85,7 @@ Release builds never create a fake authenticated session.
 
 Sign up with a test account, open the confirmation link on the same Android
 device, sign out, and sign in again. Relaunch to verify session restoration.
-Test password recovery and Google callbacks on that device as well.
+Test password recovery and Google sign-in on that device as well.
 
 The heatmap reads cloud history and total missed counts for the signed-in user.
 With no records, it shows an empty history state. `upsertOutcome` is available

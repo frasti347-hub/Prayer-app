@@ -66,15 +66,31 @@ void main() {
     expect(await controller.sendRecovery('person@example.com'), isTrue);
     expect(controller.notice, contains('If an account exists'));
   });
-  test(
-    'failed browser launch never reports completed Google sign-in',
-    () async {
-      service.openedGoogle = false;
-      expect(await controller.google(), isFalse);
-      expect(controller.notice, isNull);
-      expect(controller.error, isNotNull);
-    },
-  );
+  test('Google sign-in establishes a session without a browser notice', () async {
+    expect(controller.googleAvailable, isTrue);
+    expect(await controller.google(), isTrue);
+    expect(service.userId, 'account-a');
+    expect(controller.notice, isNull);
+    expect(controller.error, isNull);
+  });
+  test('closing the Google picker is not reported as an error', () async {
+    service.pickedGoogleAccount = false;
+    expect(await controller.google(), isTrue);
+    expect(service.userId, isNull);
+    expect(controller.error, isNull);
+    expect(controller.notice, isNull);
+  });
+  test('a failed Google sign-in reports an error and stays signed out', () async {
+    service.failure = Exception('network error');
+    expect(await controller.google(), isFalse);
+    expect(service.userId, isNull);
+    expect(controller.error, isNotNull);
+  });
+  test('Google is unavailable when the service has no client ID', () {
+    service.googleAvailable = false;
+    expect(controller.googleAvailable, isFalse);
+    expect(AuthController().googleAvailable, isFalse);
+  });
   test('unconfigured auth fails without pretending to authenticate', () async {
     final absent = AuthController();
     addTearDown(absent.dispose);

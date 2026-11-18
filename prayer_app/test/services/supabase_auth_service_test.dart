@@ -98,6 +98,53 @@ void main() {
     },
   );
   test(
+    'Google sign-in exchanges the picked account ID token for a session',
+    () async {
+      String? audience;
+      final google = SupabaseAuthService(
+        client,
+        googleWebClientId: 'web-client',
+        googleIdToken: (serverClientId) async {
+          audience = serverClientId;
+          return 'google-id-token';
+        },
+      );
+      expect(google.googleAvailable, isTrue);
+      expect(await google.signInWithGoogle(), isTrue);
+      expect(audience, 'web-client');
+      expect(google.userId, accountA);
+      final request = requests.single;
+      expect(request.url.queryParameters['grant_type'], 'id_token');
+      final body = jsonDecode(request.body) as Map;
+      expect(body['provider'], 'google');
+      expect(body['id_token'], 'google-id-token');
+    },
+  );
+  test('closing the Google picker sends nothing and stays signed out', () async {
+    final google = SupabaseAuthService(
+      client,
+      googleWebClientId: 'web-client',
+      googleIdToken: (_) async => null,
+    );
+    expect(await google.signInWithGoogle(), isFalse);
+    expect(google.userId, isNull);
+    expect(requests, isEmpty);
+  });
+  test('Google sign-in without a client ID never opens the picker', () async {
+    var opened = false;
+    final google = SupabaseAuthService(
+      client,
+      googleIdToken: (_) async {
+        opened = true;
+        return 'google-id-token';
+      },
+    );
+    expect(google.googleAvailable, isFalse);
+    await expectLater(google.signInWithGoogle(), throwsStateError);
+    expect(opened, isFalse);
+    expect(requests, isEmpty);
+  });
+  test(
     'sign-out clears the current session and emits the sign-out event',
     () async {
       await restoreTestSession(client);
