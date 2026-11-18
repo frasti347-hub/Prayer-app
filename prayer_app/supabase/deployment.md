@@ -14,6 +14,9 @@ Verified on 2026-10-18 against project `qbxgltsvidqwywofsshz`.
   disabled pending Google OAuth client credentials.
 - Added `com.konikyt.prayer://login-callback` to the auth redirect allow list
   and verified it persisted after reloading the dashboard.
+- On 2026-11-18, after the package ID changed to `app.praymate`, replaced that
+  entry with `app.praymate://login-callback` through the Management API and
+  read the setting back to confirm it. It is now the only allowed redirect.
 - Applied `20261018131455_revoke_rls_auto_enable_client_execute.sql` to remove
   execution grants on `public.rls_auto_enable()` from `PUBLIC`, `anon`, and
   `authenticated`. Verified all three have no execution access, while the owner
