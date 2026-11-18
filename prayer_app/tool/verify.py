@@ -223,11 +223,18 @@ def device_journey(serial, directory, record, checkpoint):
         device.capture(directory, 'locked-alarm-ringing')
         device.tap('Delay')
         device.wait('Delay alarm')
+        device.tap('Cancel')
+        device.wait("I'm praying")
+        require(device.playing(), 'Cancelling the delay silenced the ringing alarm.')
+        device.tap('Delay')
+        device.wait('10 min')
+        # The picker starts at 10 minutes; step it down to 1 by tapping the row above.
+        for minutes in range(9, 0, -1):
+            device.tap(f'{minutes} min')
+            time.sleep(.4)
         device.tap('Delay alarm')
-        device.wait('Choose a delay from 1 to 120 minutes.')
-        require(device.playing(), 'Invalid delay silenced the ringing alarm.')
-        device.tap('1 minute')
-        device.tap('Delay alarm')
+        device.wait('Delayed 1 minute')
+        device.capture(directory, 'alarm-delayed')
         deadline = time.monotonic() + 15
         while device.playing() and time.monotonic() < deadline:
             time.sleep(.3)
@@ -240,8 +247,10 @@ def device_journey(serial, directory, record, checkpoint):
         checkpoint()
         device.capture(directory, 'delayed-alarm-ringing')
         device.tap('Delay')
-        device.tap('Back')
+        device.tap('Cancel')
         device.tap("I'm praying")
+        device.wait('Logged')
+        device.capture(directory, 'alarm-logged')
         deadline = time.monotonic() + 15
         while device.playing() and time.monotonic() < deadline:
             time.sleep(.3)

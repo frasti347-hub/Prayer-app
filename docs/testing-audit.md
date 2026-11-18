@@ -64,7 +64,7 @@ The helper now requests a unique XML file, requires Android's dump-success marke
 
 - Native tests cover stale and duplicate callbacks, repeated responses, saved delays, next-prayer boundaries, Fajr sunrise, offsets, disabled prayers, registration identity, restoration state, and journal replay.
 - Native audio tests cover a missing selected ringtone, recovery after pause or player failure, and explicit stop without queued recovery restarting it.
-- The device journey uses the normal debug UI and Android alarm callback. Its required assertions include lock-screen alarm UI, started and unmuted alarm-stream playback, rejected zero-minute delay without silence, a saved one-minute delay that rings again, confirmation, stopped playback, and a durable second-reminder test result.
+- The device journey uses the normal debug UI and Android alarm callback. Its required assertions include lock-screen alarm UI, started and unmuted alarm-stream playback, a cancelled delay without silence, a saved one-minute delay that rings again, confirmation, stopped playback, and a durable second-reminder test result.
 - Flutter tests cover alarm toggles, timing edits, ringtone selection and preview cleanup, error states, and constrained layouts.
 
 The test alarm writes to `prayer_test_records`. The native suite uses disposable synthetic prayer rows. These checks complement each other. They do not prove one continuous calculated real-prayer-to-cloud journey.

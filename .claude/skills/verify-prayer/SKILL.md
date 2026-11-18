@@ -81,7 +81,7 @@ Run the doctor first whenever the instance looks wrong. Inspect `results.json`, 
 
 The runner matches enabled, unambiguous Android accessibility `text` or `content-desc`, then taps bounds from the fresh accessibility tree. It drives the real debug APK, not a screenshot fixture.
 
-The [alarm recipe](features/alarms.md) follows `Next` three times, `Alarm test tools`, `Unlock`, and `Ring test alarm in 10 seconds`. It checks denied notifications, restores access, rings while locked, rejects an empty `Delay`, accepts `1 minute`, waits for another ring, confirms `I'm praying`, and opens `View test history`. The debug-tools password defaults to `prayer-test-2026` and can be overridden through `PRAYER_TEST_PASSWORD`. It is not an account password.
+The [alarm recipe](features/alarms.md) follows `Next` three times, `Alarm test tools`, `Unlock`, and `Ring test alarm in 10 seconds`. It checks denied notifications, restores access, rings while locked, cancels `Delay` without silencing, accepts `1 min`, waits for another ring, confirms `I'm praying`, and opens `View test history`. The debug-tools password defaults to `prayer-test-2026` and can be overridden through `PRAYER_TEST_PASSWORD`. It is not an account password.
 
 The runner checks started, unmuted alarm-stream playback during both rings and stopped playback after confirmation. It copies SQLite after stopping its own user's app and requires one `Fajr / green_yellow` test response and zero real prayer instances.
 
