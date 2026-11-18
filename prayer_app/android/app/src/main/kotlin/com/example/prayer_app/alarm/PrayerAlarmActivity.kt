@@ -160,7 +160,6 @@ class PrayerAlarmActivity : Activity() {
     }
 
     private fun buildAlarmPane() = column().apply {
-        if (this@PrayerAlarmActivity.id == AlarmRuntime.TEST_ID) addView(text("Test alarm", 14f, gold, mediumFont), wrap(bottom = 8))
         addView(text("It's time to pray", 17f, gold, mediumFont), wrap())
         addView(text(prayerName, 64f, cream, serifFont).apply {
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
@@ -200,9 +199,6 @@ class PrayerAlarmActivity : Activity() {
         addView(text("Delay alarm", 32f, cream, serifFont).apply {
             if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         }, wrap())
-        addView(text("Choose how many minutes to wait before your next reminder.", 15f, secondary, regularFont),
-            wrap(top = 8))
-        addView(text("MINUTES", 12f, gold, mediumFont).apply { letterSpacing = .16f }, wrap(top = 24))
         picker = NumberPicker(ContextThemeWrapper(this@PrayerAlarmActivity, R.style.PrayerDelayDialog)).apply {
             minValue = 1; maxValue = 120
             displayedValues = Array(120) { "${it + 1} min" }
@@ -221,7 +217,7 @@ class PrayerAlarmActivity : Activity() {
             addView(View(this@PrayerAlarmActivity).apply { background = rounded(raised, 14) },
                 FrameLayout.LayoutParams(-1, dp(44), Gravity.CENTER))
             addView(picker, FrameLayout.LayoutParams(-1, -1))
-        }, LinearLayout.LayoutParams(-1, dp(156)).apply { topMargin = dp(4) })
+        }, LinearLayout.LayoutParams(-1, dp(156)).apply { topMargin = dp(20) })
         ringsAgain = text("", 14f, secondary, regularFont)
         addView(ringsAgain, wrap(top = 8))
         delayError = text("", 14f, errorColor, regularFont).apply {
