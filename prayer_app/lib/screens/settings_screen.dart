@@ -161,14 +161,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _about() => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('About PrayerApp'),
+      title: const Text('About Praymate'),
       content: Text(
-        'PrayerApp${_controller.snapshot.appVersion == null ? '' : '\nVersion ${_controller.snapshot.appVersion}'}',
+        'Praymate${_controller.snapshot.appVersion == null ? '' : '\nVersion ${_controller.snapshot.appVersion}'}',
       ),
       actions: [
         TextButton(
           onPressed: () =>
-              showLicensePage(context: context, applicationName: 'PrayerApp'),
+              showLicensePage(context: context, applicationName: 'Praymate'),
           child: const Text('Licenses'),
         ),
         TextButton(

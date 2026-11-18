@@ -8,7 +8,7 @@ import '../widgets/social_blocker_permissions.dart';
 
 typedef _Permission = ({DeviceSetting setting, IconData icon, String title});
 
-/// Everything PrayerApp asks the phone for. Each row opens its page in the
+/// Everything Praymate asks the phone for. Each row opens its page in the
 /// phone's settings, where the user turns it on or off.
 class AppPermissionsScreen extends StatelessWidget {
   const AppPermissionsScreen({required this.controller, super.key});
@@ -113,7 +113,7 @@ class AppPermissionsScreen extends StatelessWidget {
                 key: const Key('setting-appPermissions'),
                 icon: Icons.shield_outlined,
                 title: 'All app permissions',
-                subtitle: 'Open PrayerApp in your phone’s settings',
+                subtitle: 'Open Praymate in your phone’s settings',
                 onTap: () => _open(context, DeviceSetting.appPermissions),
               ),
             ],

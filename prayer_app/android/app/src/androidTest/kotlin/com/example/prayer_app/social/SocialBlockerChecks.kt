@@ -64,7 +64,7 @@ object SocialBlockerChecks {
             check(SocialBlockerConfig.nameFor("com.instagram.lite") == "Instagram")
             check(SocialBlockerConfig.nameFor("com.ss.android.ugc.trill") == "TikTok")
             check(!ForegroundActivity.isTransient(base, base.packageName,
-                "com.example.prayer_app.MainActivity")) { "PrayerApp must not be mistaken for a temporary dialog" }
+                "com.example.prayer_app.MainActivity")) { "Praymate must not be mistaken for a temporary dialog" }
             val chooser = "com.google.android.gms.identitycredentials.ui.CredentialChooserActivity"
             if (runCatching { base.packageManager.getActivityInfo(
                     android.content.ComponentName("com.google.android.gms", chooser), 0) }.isSuccess) {
@@ -89,7 +89,7 @@ object SocialBlockerChecks {
                 "Interrupting accessibility feedback must not forget the blocked foreground app"
             }
             check(ForegroundActivity.isActivity(base, base.packageName,
-                "com.example.prayer_app.MainActivity", 0)) { "PrayerApp must remain reachable to confirm prayer" }
+                "com.example.prayer_app.MainActivity", 0)) { "Praymate must remain reachable to confirm prayer" }
             for (className in listOf("android.widget.LinearLayout", "android.view.ViewGroup",
                 "android.app.Dialog", "missing.custom.Popup")) {
                 check(!ForegroundActivity.isActivity(base, base.packageName, className, 0)) {

@@ -53,7 +53,7 @@ class _AlarmAccessNoticeState extends State<AlarmAccessNotice> {
         : _notifications
         ? 'Notifications are'
         : 'Exact alarms are';
-    return "Prayer alarms can't ring. $what off for PrayerApp.";
+    return "Prayer alarms can't ring. $what off for Praymate.";
   }
 
   String get _action => _notifications && _exact

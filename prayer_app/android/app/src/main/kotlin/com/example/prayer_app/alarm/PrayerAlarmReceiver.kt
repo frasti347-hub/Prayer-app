@@ -55,7 +55,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     AlarmRuntime.retryDelivery(context, intent.getStringExtra("key") ?: "", intent.getLongExtra("due", 0))
                 }.getOrDefault(false)
                 if (!retried) AlarmStore.prefs(context).edit()
-                    .putString("error", "Could not restore prayer alarms. Open PrayerApp to retry.").commit()
+                    .putString("error", "Could not restore prayer alarms. Open Praymate to retry.").commit()
                 AlarmRuntime.changed(context)
             } finally { pending.finish() }
         }

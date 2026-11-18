@@ -60,7 +60,7 @@ void main() {
       tester.pumpWidget(const SizedBox.shrink());
 
   Future<void> deferMissingPermissions(WidgetTester tester) async {
-    expect(find.text('Set up PrayerApp'), findsOneWidget);
+    expect(find.text('Set up Praymate'), findsOneWidget);
     expect(find.text('Location access'), findsOneWidget);
     await tester.ensureVisible(find.text('Set up later'));
     await tester.tap(find.text('Set up later'));
@@ -283,7 +283,7 @@ void main() {
       await tester.pumpWidget(MyApp(auth: auth));
       await tester.pumpAndSettle();
       expect(find.byType(PostLoginScreen), findsOneWidget);
-      expect(find.text('Set up PrayerApp'), findsNothing);
+      expect(find.text('Set up Praymate'), findsNothing);
       await finish(tester);
     },
   );
@@ -302,7 +302,7 @@ void main() {
       await auth.signIn('person@example.com', 'password');
       await tester.pumpAndSettle();
       expect(find.byType(PostLoginScreen), findsOneWidget);
-      expect(find.text('Set up PrayerApp'), findsNothing);
+      expect(find.text('Set up Praymate'), findsNothing);
       await finish(tester);
     },
   );

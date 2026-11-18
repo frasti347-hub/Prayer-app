@@ -22,19 +22,19 @@ const _steps = [
   _PermissionStep(
     DeviceSetting.locationPermission,
     'Location access',
-    'Allow location access while using PrayerApp to calculate prayer times for where you are.',
+    'Allow location access while using Praymate to calculate prayer times for where you are.',
     Icons.location_on_outlined,
   ),
   _PermissionStep(
     DeviceSetting.locationServices,
     'Location services',
-    'Turn on your phone’s location services so PrayerApp can find your location.',
+    'Turn on your phone’s location services so Praymate can find your location.',
     Icons.my_location_outlined,
   ),
   _PermissionStep(
     DeviceSetting.notifications,
     'Notifications',
-    'Allow notifications so PrayerApp can show prayer reminders.',
+    'Allow notifications so Praymate can show prayer reminders.',
     Icons.notifications_outlined,
   ),
   _PermissionStep(
@@ -52,7 +52,7 @@ const _steps = [
   _PermissionStep(
     DeviceSetting.displayOverApps,
     'Display over other apps',
-    'Allow PrayerApp to show its alarm screen while you are using another app.',
+    'Allow Praymate to show its alarm screen while you are using another app.',
     Icons.layers_outlined,
   ),
   _PermissionStep(
@@ -335,7 +335,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
               Text(
                 widget.scope == PermissionScope.blocker
                     ? 'Set up social app blocking'
-                    : 'Set up PrayerApp',
+                    : 'Set up Praymate',
                 style: text.headlineMedium,
               ),
               const SizedBox(height: 20),

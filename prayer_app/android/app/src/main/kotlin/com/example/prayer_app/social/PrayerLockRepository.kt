@@ -13,7 +13,7 @@ data class PrayerLockState(val prayer: String? = null, val blocked: Boolean = fa
 
 object PrayerLockRepository {
     private val prayers = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
-    private fun unknown() = PrayerLockState(problem = "Refresh your prayer schedule in PrayerApp.")
+    private fun unknown() = PrayerLockState(problem = "Refresh your prayer schedule in Praymate.")
     fun read(context: Context, now: Long = System.currentTimeMillis()): PrayerLockState {
         if (!AlarmStore.unlocked(context)) return PrayerLockState(problem = "Unlock your device to read the prayer schedule.")
         val file = context.getDatabasePath("prayer_app.db")

@@ -187,7 +187,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Destination'), findsOneWidget);
-    expect(find.text('Set up PrayerApp'), findsNothing);
+    expect(find.text('Set up Praymate'), findsNothing);
     expect(find.text('Background battery access'), findsNothing);
     expect(service.requested, isEmpty);
   });

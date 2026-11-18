@@ -88,17 +88,17 @@ void main() {
     for (final (blocked, body, button) in [
       (
         {AlarmAccess.notifications},
-        "Prayer alarms can't ring. Notifications are off for PrayerApp.",
+        "Prayer alarms can't ring. Notifications are off for Praymate.",
         'Allow notifications',
       ),
       (
         {AlarmAccess.exactAlarms},
-        "Prayer alarms can't ring. Exact alarms are off for PrayerApp.",
+        "Prayer alarms can't ring. Exact alarms are off for Praymate.",
         'Allow exact alarms',
       ),
       (
         {AlarmAccess.notifications, AlarmAccess.exactAlarms},
-        "Prayer alarms can't ring. Notifications and exact alarms are off for PrayerApp.",
+        "Prayer alarms can't ring. Notifications and exact alarms are off for Praymate.",
         'Review permissions',
       ),
     ]) {

@@ -41,7 +41,7 @@ class AlarmPlayback(private val context: Context, private val selectedSound: Uri
         if (isActive) return
         isActive = true
         wake = context.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PrayerApp:alarm").apply {
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Praymate:alarm").apply {
                 setReferenceCounted(false)
                 // Released by stop(), including response, cutoff, replacement and destruction.
                 acquire()
