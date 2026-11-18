@@ -71,7 +71,6 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
           ],
         ),
-        const TermsNote(),
       ],
     ),
   );

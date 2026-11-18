@@ -247,28 +247,41 @@ class TermsNote extends StatelessWidget {
     Widget link(String label, LegalDocument document, String key) => TextButton(
       key: Key(key),
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: small,
       ),
       onPressed: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => LegalScreen(document: document),
         ),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 12)),
+      child: Text(label),
     );
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          'By signing up, you agree to our',
-          style: small,
-          textAlign: TextAlign.center,
-        ),
-        link('Terms and Conditions', termsAndConditions, 'signup-terms'),
-        Text('and', style: small),
-        link('Privacy Policy', privacyPolicy, 'signup-privacy'),
-      ],
+    return Text.rich(
+      TextSpan(
+        children: [
+          const TextSpan(text: 'By signing up, you agree to our '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: link(
+              'Terms and Conditions',
+              termsAndConditions,
+              'signup-terms',
+            ),
+          ),
+          const TextSpan(text: ' and '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: link('Privacy Policy', privacyPolicy, 'signup-privacy'),
+          ),
+        ],
+      ),
+      style: small,
+      textAlign: TextAlign.left,
     );
   }
 }

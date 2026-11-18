@@ -5,7 +5,6 @@ import '../services/auth_service.dart';
 import '../services/backend_services.dart';
 import '../state/auth_controller.dart';
 import '../widgets/auth_components.dart';
-import '../widgets/prayer_components.dart';
 
 class EmailSignupScreen extends StatefulWidget {
   const EmailSignupScreen({this.controller, super.key});
@@ -59,14 +58,10 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
     builder: (context, _) => AuthScaffold(
       children: [
         const SizedBox(height: 36),
-        const PrayerEyebrow('Begin with intention'),
-        const SizedBox(height: 12),
         Text(
           'Create your account',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 12),
-        const Text('Save your prayer history and access it after signing in.'),
         const SizedBox(height: 28),
         Form(
           key: _form,
@@ -137,6 +132,7 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
                 ),
                 const SizedBox(height: 20),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Checkbox(
                       key: const Key('signup-agreement'),
@@ -149,7 +145,12 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
                               if (_agreedToTerms) _showTermsError = false;
                             }),
                     ),
-                    const Expanded(child: TermsNote()),
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 14),
+                        child: TermsNote(),
+                      ),
+                    ),
                   ],
                 ),
                 if (_showTermsError)
