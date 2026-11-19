@@ -108,6 +108,12 @@ object AlarmBridge {
                                 ringtone = call.argument<String>("ringtone") ?: ""))
                             AlarmRuntime.reconcile(context)
                         }
+                        "prayNow" -> {
+                            val logged = AlarmRuntime.prayNow(context, call.argument<Number>("id")!!.toLong())
+                            // Confirmed rows are not desired, so this cancels the queued alarm.
+                            // If it fails, fire() still skips the confirmed row.
+                            logged + (runCatching { AlarmRuntime.reconcile(context) }.getOrNull() ?: emptyList())
+                        }
                         "ringtones" -> PrayerAlarmPreferences.ringtones(context)
                         "previewRingtone" -> { PrayerAlarmPreferences.preview(context, call.argument<String>("uri") ?: ""); null }
                         "stopRingtonePreview" -> { PrayerAlarmPreferences.stopPreview(); null }

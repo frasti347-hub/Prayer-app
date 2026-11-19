@@ -87,6 +87,7 @@ class PrayerAlarmConfig {
 
 class UpcomingPrayerAlarm {
   const UpcomingPrayerAlarm({
+    this.id,
     required this.prayer,
     required this.date,
     required this.due,
@@ -106,6 +107,7 @@ class UpcomingPrayerAlarm {
             isUtc: true,
           );
     return UpcomingPrayerAlarm(
+      id: (map['id'] as num?)?.toInt(),
       prayer: PrayerName.fromStored(map['prayer']),
       date: map['date'] as String,
       due: time('due')!,
@@ -118,6 +120,8 @@ class UpcomingPrayerAlarm {
       followup: map['kind'] == 'followup',
     );
   }
+  /// The prayer instance this alarm belongs to, used to log it early.
+  final int? id;
   final PrayerName prayer;
   final String date;
   final DateTime due, prayerTime;

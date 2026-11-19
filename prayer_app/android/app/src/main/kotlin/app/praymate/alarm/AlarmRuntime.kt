@@ -267,6 +267,32 @@ object AlarmRuntime {
         return uploads
     }
 
+    /**
+     * Logs a queued prayer from the Alarms tab before its alarm rings, such as
+     * after a delay. It saves what "I'm praying" would save at the next ring,
+     * and the caller's reconcile then cancels the queued alarm.
+     */
+    @Synchronized
+    fun prayNow(context: Context, id: Long): List<Long> {
+        check(AlarmAudioService.currentId != id) { "This alarm is ringing. Answer it on the alarm screen." }
+        val now = System.currentTimeMillis()
+        AlarmStore.change(context) { rows ->
+            val index = rows.indexOfFirst { it.getLong("id") == id }
+            check(index >= 0) { "This alarm is no longer queued." }
+            val row = rows[index]
+            val prayer = row.getString("prayer_name")
+            check(!AlarmRules.terminal(row.getString("status"))) { "$prayer is already logged." }
+            check(!AlarmRules.expired(now, AlarmStore.cutoff(rows, index))) { "The time for $prayer has ended." }
+            check(now >= row.getLong("effective_time")) { "The time for $prayer has not started yet." }
+            row.put("status", "confirmed").put("confirmed_at", now)
+                .put("response_bucket", AlarmRules.bucket(AlarmStore.delays(row) + 1))
+                .put("next_alarm_at", JSONObject.NULL).put("follow_up_at", JSONObject.NULL)
+                .put("history_upload_failed", 1)
+        }
+        changed(context)
+        return listOf(id)
+    }
+
     fun test(context: Context): JSONObject? = AlarmStore.prefs(context).getString("test", null)?.let { JSONObject(it) }
 
     fun overview(context: Context): Map<String, Any> {
