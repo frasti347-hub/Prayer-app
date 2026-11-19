@@ -84,6 +84,8 @@ Future<void> main() async {
   );
   // Signing in or out must not wait on the rest, only the first frame does.
   await backend;
+  // Home read its rows before the backend knew who is signed in.
+  home.applyAccount();
   Future<void>? alarmReady;
   if (PrayerAlarmService.supported) {
     final alarms = PrayerAlarmService.instance;

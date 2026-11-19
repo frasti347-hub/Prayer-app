@@ -9,6 +9,7 @@ import '../data/home_artwork.dart';
 import '../data/prayer_values.dart';
 import '../data/sky_cycle.dart';
 import '../services/app_clock.dart';
+import '../services/backend_services.dart';
 import '../services/prayer_alarm_service.dart';
 import '../services/prayer_schedule_service.dart';
 
@@ -57,9 +58,11 @@ class HomeController extends ChangeNotifier {
     this.loadAlarmPreferences,
     this.loadAlarmStatus,
     this.saveAlarmPreference,
+    String? Function()? accountId,
     DateTime Function()? clock,
     DateTime Function(DateTime instant)? displayTime,
-  }) : _clock = clock ?? _appTime,
+  }) : _accountId = accountId ?? _signedInAccount,
+       _clock = clock ?? _appTime,
        _display = displayTime ?? _phoneTime,
        _usesAppClock = clock == null {
     now = _clock();
@@ -71,6 +74,10 @@ class HomeController extends ChangeNotifier {
   final Future<AlarmDeliveryStatus> Function()? loadAlarmStatus;
   final Future<void> Function(PrayerAlarmConfig)? saveAlarmPreference;
   final DateTime Function() _clock;
+
+  /// The signed-in account. Its outcomes are the only ones Home shows.
+  final String? Function() _accountId;
+  static String? _signedInAccount() => BackendServices.auth?.userId;
 
   /// Home shows times and decides "today" in the phone's time zone. The saved
   /// location's zone only decides which prayer calendar day a schedule is.
@@ -417,8 +424,37 @@ class HomeController extends ChangeNotifier {
     _updateDaylight(time);
   }
 
+  /// Shows the saved rows for the account signed in now, without a new read.
+  /// Startup reads rows before the backend knows who is signed in.
+  void applyAccount() {
+    if (_disposed || _savedRows == null) return;
+    _applySaved();
+    _updateTime();
+    notifyListeners();
+  }
+
+  /// The phone keeps one row per prayer, shared by every account that signs
+  /// in on it. A row that rang or was answered for another account keeps that
+  /// account's outcome, so Home leaves it out. An unfired row holds no outcome
+  /// and is handed to whoever is signed in when it rings.
+  static List<Map<String, Object?>> _ownedBy(
+    String? account,
+    List<Map<String, Object?>> instances,
+  ) => [
+    for (final row in instances)
+      if (row['history_user_id'] == account ||
+          (row['status'] == PrayerStatus.pending.name &&
+              ((row['fire_count'] as num?)?.toInt() ?? 0) == 0))
+        row,
+  ];
+
   void _applySaved() {
-    final rows = _savedRows!;
+    final saved = _savedRows!;
+    final account = _accountId();
+    final rows = [
+      for (var i = 0; i < saved.length; i++)
+        i.isOdd ? _ownedBy(account, saved[i]) : saved[i],
+    ];
     final display = _display;
     final prayerTimes = {
       for (final day in [rows[0], rows[2], rows[4]])
