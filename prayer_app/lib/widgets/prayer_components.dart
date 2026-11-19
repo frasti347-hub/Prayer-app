@@ -67,20 +67,25 @@ class PrayerContent extends StatelessWidget {
 class PrayerBrand extends StatelessWidget {
   const PrayerBrand({super.key});
   @override
-  Widget build(BuildContext context) => const Row(
+  Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      ExcludeSemantics(
+      const ExcludeSemantics(
         child: Icon(
           Icons.nightlight_outlined,
           size: 22,
           color: PrayerColors.gold,
         ),
       ),
-      SizedBox(width: 10),
+      const SizedBox(width: 10),
       Text(
-        'PRAYER',
-        style: TextStyle(
+        'PRAYMATE',
+        // The wordmark is branding, so it stops growing at 1.5x to stay on
+        // one line beside the back button on small phones.
+        textScaler: MediaQuery.textScalerOf(
+          context,
+        ).clamp(maxScaleFactor: 1.5),
+        style: const TextStyle(
           fontSize: 12,
           letterSpacing: 3,
           fontWeight: FontWeight.w600,

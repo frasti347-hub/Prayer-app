@@ -58,13 +58,9 @@ class _IntroScreenState extends State<IntroScreen> {
           ),
           const SizedBox(height: 12),
         ] else
-          PrimaryAction(
-            label: _auth.busy ? 'Signing in...' : 'Continue with Google',
-            onPressed: _auth.busy
-                ? null
-                : _auth.googleAvailable
-                ? _auth.google
-                : () => showAuthUnavailable(context, 'Google sign-in'),
+          GoogleAction(
+            enabled: !_auth.busy,
+            onPressed: _auth.googleAvailable ? _auth.google : null,
           ),
         if (kDebugMode)
           TextButton(

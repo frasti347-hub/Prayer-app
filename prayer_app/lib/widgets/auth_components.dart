@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/legal_documents.dart';
 import '../screens/legal_screen.dart';
@@ -200,20 +201,57 @@ class GoogleAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool enabled;
 
+  // Google's Sign in with Google branding fixes these colours, the G mark,
+  // Roboto Medium and the label, so they don't come from the app theme.
+  // https://developers.google.com/identity/branding-guidelines
+  static const _fill = Color(0xFF131314);
+  static const _stroke = Color(0xFF8E918F);
+  static const _label = Color(0xFFE3E3E3);
+
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: enabled
-        ? onPressed ?? () => showAuthUnavailable(context, 'Google sign-in')
-        : null,
-    child: const Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Text('Continue with Google', textAlign: TextAlign.center),
+  Widget build(BuildContext context) {
+    final active = enabled;
+    return OutlinedButton(
+      onPressed: active
+          ? onPressed ?? () => showAuthUnavailable(context, 'Google sign-in')
+          : null,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: _fill,
+        foregroundColor: _label,
+        disabledBackgroundColor: _fill.withValues(alpha: .38),
+        disabledForegroundColor: _label.withValues(alpha: .38),
+        side: BorderSide(
+          color: active ? _stroke : _stroke.withValues(alpha: .12),
         ),
-      ],
-    ),
-  );
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        textStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
+          height: 20 / 14,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Opacity(
+            opacity: active ? 1 : .38,
+            child: SvgPicture.asset(
+              'Images/google_g.svg',
+              width: 20,
+              height: 20,
+              excludeFromSemantics: true,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Flexible(
+            child: Text('Continue with Google', textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AuthDivider extends StatelessWidget {

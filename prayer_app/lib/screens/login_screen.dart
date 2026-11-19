@@ -178,7 +178,7 @@ class _LoginScreenState extends State<LoginScreen> {
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text('New to Prayer?'),
+              const Text('New to Praymate?'),
               TextButton(
                 onPressed: () => Navigator.pushReplacement(
                   context,

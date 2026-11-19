@@ -247,7 +247,7 @@ class _MyAppState extends State<MyApp> {
       navigatorKey: _navigator,
       navigatorObservers: [appRouteObserver],
       scaffoldMessengerKey: _messenger,
-      title: 'Prayer',
+      title: 'Praymate',
       debugShowCheckedModeBanner: false,
       theme: PrayerTheme.dark,
       home: LaunchScreen(
