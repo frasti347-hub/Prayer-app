@@ -56,12 +56,16 @@ class PrayerAlarmService {
     if (supported) await channel.invokeMethod<void>('flush');
   }
 
+  /// Prayer alarms ring only while signed in, so signing in or out
+  /// schedules or cancels them.
   Future<void> syncUser() async {
-    if (supported) {
-      await channel.invokeMethod<void>('syncUser', {
-        'user': BackendServices.auth?.userId,
-      });
-    }
+    if (!supported) return;
+    final ids =
+        await channel.invokeListMethod<int>('syncUser', {
+          'user': BackendServices.auth?.userId,
+        }) ??
+        [];
+    await OutcomeUploader.instance.upload(ids);
   }
 
   Future<List<int>> reconcile() async {

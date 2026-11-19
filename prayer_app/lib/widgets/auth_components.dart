@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -325,24 +326,30 @@ class TermsNote extends StatelessWidget {
 }
 
 /// This UI phase must never imply an account was created or a reset email sent.
-Future<void> showAuthUnavailable(BuildContext context, String action) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: PrayerColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text('$action is coming soon'),
-        content: const Text(
-          'Account services arenÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢t available yet. Please check back soon.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it'),
-          ),
-        ],
+Future<void> showAuthUnavailable(
+  BuildContext context,
+  String action,
+) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    backgroundColor: PrayerColors.surface,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    title: Text('$action is coming soon'),
+    // A debug build without .env reaches this too. Say how to fix it.
+    content: Text(
+      kDebugMode
+          ? 'This build has no account settings. '
+                'Run it with --dart-define-from-file=.env.'
+          : "Account services aren't available yet. Please check back soon.",
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Got it'),
       ),
-    );
+    ],
+  ),
+);
 
 class AuthFeedback extends StatelessWidget {
   const AuthFeedback({this.error, this.notice, super.key});

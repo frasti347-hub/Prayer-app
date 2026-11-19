@@ -90,10 +90,11 @@ object AlarmBridge {
                     val value: Any? = when (call.method) {
                         "flush" -> { AlarmStore.change(context) { }; null }
                         "syncUser" -> {
-                            context.getSharedPreferences("prayer_alarm_account", Context.MODE_PRIVATE).edit()
-                                .putString("user", call.argument<String>("user")).commit(); null
+                            // Signing in or out schedules or cancels every prayer alarm.
+                            if (AlarmAccount.sync(context, call.argument<String>("user"))) AlarmRuntime.reconcile(context)
+                            else emptyList<Long>()
                         }
-                        "currentUser" -> context.getSharedPreferences("prayer_alarm_account", Context.MODE_PRIVATE).getString("user", null)
+                        "currentUser" -> AlarmAccount.user(context)
                         "reconcile" -> AlarmRuntime.reconcile(context)
                         "overview" -> AlarmRuntime.overview(context)
                         "prayerAlarmPreferences" -> AlarmRules.prayers.map {
