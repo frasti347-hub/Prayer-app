@@ -12,7 +12,7 @@ class FakeAuthService implements AuthService {
   Completer<void>? pending;
   int requests = 0;
   bool needsConfirmation = true;
-  bool openedGoogle = true;
+  bool pickedGoogleAccount = true;
   String? email;
   String? password;
   @override
@@ -46,9 +46,15 @@ class FakeAuthService implements AuthService {
   }
 
   @override
+  bool googleAvailable = true;
+
+  @override
   Future<bool> signInWithGoogle() async {
     await _request();
-    return openedGoogle;
+    if (!pickedGoogleAccount) return false;
+    userId = 'account-a';
+    events.add(SessionEvent.signedIn);
+    return true;
   }
 
   @override

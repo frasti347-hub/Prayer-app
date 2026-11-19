@@ -77,7 +77,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text('Set up Praymate'), findsOneWidget);
-      expect(find.text('Sign up'), findsNothing);
+      expect(find.text('Continue with Google'), findsNothing);
       expect(
         await SharedPreferencesAsync().getBool('permission_setup_completed'),
         isNot(true),
@@ -85,10 +85,10 @@ void main() {
       await tester.ensureVisible(find.text('Set up later'));
       await tester.tap(find.text('Set up later'));
       await tester.pumpAndSettle();
-      expect(find.text('Sign up'), findsOneWidget);
-      expect(find.text('Log in'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text('Log in'), findsNothing);
       expect(
-        Navigator.of(tester.element(find.text('Sign up'))).canPop(),
+        Navigator.of(tester.element(find.text('Continue with Google'))).canPop(),
         isFalse,
       );
       expect(

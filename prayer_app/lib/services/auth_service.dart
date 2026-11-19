@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
@@ -10,6 +12,9 @@ abstract interface class AuthService {
   Stream<SessionEvent> get sessionEvents;
   Future<void> signIn(String email, String password);
   Future<bool> signUp(String email, String password);
+  bool get googleAvailable;
+
+  /// False means the person closed the Google account picker.
   Future<bool> signInWithGoogle();
   Future<void> sendPasswordRecovery(String email);
   Future<void> updatePassword(String password);
@@ -29,9 +34,58 @@ void validatePassword(String password) {
   }
 }
 
+/// Returns an ID token issued to [serverClientId], or null when the person
+/// closes the account picker.
+typedef GoogleIdTokenSource = Future<String?> Function(String serverClientId);
+
+Future<void>? _googleReady;
+
+/// Shows Android's Credential Manager account sheet.
+Future<String?> pickGoogleIdToken(String serverClientId) async {
+  final google = GoogleSignIn.instance;
+  // The plugin allows only one initialize call per process, so a nonce could
+  // not change per request. Without one, Supabase still checks the token's
+  // audience and expiry, and a captured token stays valid for about an hour.
+  try {
+    await (_googleReady ??= google.initialize(serverClientId: serverClientId));
+  } catch (_) {
+    _googleReady = null;
+    rethrow;
+  }
+  try {
+    final token = (await google.authenticate()).authentication.idToken;
+    if (token == null) throw StateError('Google returned no ID token.');
+    return token;
+  } on GoogleSignInException catch (error) {
+    // Credential Manager also reports a wrong SHA-1 or a missing Android
+    // client as canceled, so name the code while debugging setup.
+    if (kDebugMode) debugPrint('Google sign-in ended: ${error.code.name}');
+    if (error.code == GoogleSignInExceptionCode.canceled) return null;
+    rethrow;
+  }
+}
+
+/// Clears the Google account choice so the next sign-in asks again.
+Future<void> _forgetGoogleAccount() async {
+  if (_googleReady == null) return;
+  try {
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {
+    // The Supabase session is already gone, which is what signs the person out.
+  }
+}
+
 class SupabaseAuthService implements AuthService {
-  SupabaseAuthService(this.client);
+  SupabaseAuthService(
+    this.client, {
+    this.googleWebClientId = '',
+    this._googleIdToken = pickGoogleIdToken,
+  });
   final SupabaseClient client;
+
+  /// The Web OAuth client that Supabase verifies Google ID tokens against.
+  final String googleWebClientId;
+  final GoogleIdTokenSource _googleIdToken;
 
   @override
   String? get userId => client.auth.currentUser?.id;
@@ -86,10 +140,21 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
-  Future<bool> signInWithGoogle() => client.auth.signInWithOAuth(
-    OAuthProvider.google,
-    redirectTo: SupabaseConfig.authRedirectUrl,
-  );
+  bool get googleAvailable => googleWebClientId.isNotEmpty;
+
+  @override
+  Future<bool> signInWithGoogle() async {
+    if (!googleAvailable) {
+      throw StateError('Google sign-in is not configured.');
+    }
+    final idToken = await _googleIdToken(googleWebClientId);
+    if (idToken == null) return false;
+    await client.auth.signInWithIdToken(
+      provider: OAuthProvider.google,
+      idToken: idToken,
+    );
+    return true;
+  }
 
   @override
   Future<void> sendPasswordRecovery(String email) =>
@@ -106,7 +171,10 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() => client.auth.signOut();
+  Future<void> signOut() async {
+    await client.auth.signOut();
+    await _forgetGoogleAccount();
+  }
 
   @override
   Future<void> deleteAccount() async {
@@ -118,5 +186,6 @@ class SupabaseAuthService implements AuthService {
       // The account is already gone. signOut clears the local session before
       // its network call, so a failed call leaves nothing signed in.
     }
+    await _forgetGoogleAccount();
   }
 }

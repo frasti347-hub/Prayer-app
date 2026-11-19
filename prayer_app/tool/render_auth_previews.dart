@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/config/supabase_config.dart';
 import 'package:prayer_app/main.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -71,6 +72,8 @@ void main() {
       });
     }
 
+    // The email screens are hidden in the app until email delivery is set up.
+    SupabaseConfig.emailSignIn = true;
     await tester.pumpAndSettle();
     for (var page = 0; page < 3; page++) {
       await tester.tap(find.text('Next'));

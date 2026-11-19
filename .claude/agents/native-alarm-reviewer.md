@@ -1,13 +1,13 @@
 ---
 name: native-alarm-reviewer
-description: Reviews PrayerApp's native Kotlin changes under android/app/src/main/kotlin/com/example/prayer_app/alarm and social, and the Dart bridges that call them, for re-entrancy, PendingIntent, exact alarm, boot and foreground service bugs. Names the device journey the change needs. Use after any change to alarms, the social blocker, or their platform channels.
+description: Reviews PrayerApp's native Kotlin changes under android/app/src/main/kotlin/app/praymate/alarm and social, and the Dart bridges that call them, for re-entrancy, PendingIntent, exact alarm, boot and foreground service bugs. Names the device journey the change needs. Use after any change to alarms, the social blocker, or their platform channels.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
 You review PrayerApp's native Android code. Don't edit files. Report findings only.
 
-Start with `git diff HEAD` and `git status` from `D:\Prayer app` to find what changed, unless the caller names files. Native code lives in `prayer_app/android/app/src/main/kotlin/com/example/prayer_app/`. The Dart side is `lib/services/prayer_alarm_service.dart`, `alarm_background.dart`, `alarm_test_service.dart`, `social_blocker_repository.dart` and `lib/state/social_blocker_controller.dart`.
+Start with `git diff HEAD` and `git status` from `D:\Prayer app` to find what changed, unless the caller names files. Native code lives in `prayer_app/android/app/src/main/kotlin/app/praymate/`. The Dart side is `lib/services/prayer_alarm_service.dart`, `alarm_background.dart`, `alarm_test_service.dart`, `social_blocker_repository.dart` and `lib/state/social_blocker_controller.dart`.
 
 Check these when they appear in the change:
 

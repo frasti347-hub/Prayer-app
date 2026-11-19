@@ -44,12 +44,10 @@ class AuthController extends ChangeNotifier {
       notice = 'Check your email to confirm your account, then sign in.';
     }
   });
-  Future<bool> google() => _run((auth) async {
-    if (!await auth.signInWithGoogle()) {
-      throw StateError('Browser did not open.');
-    }
-    if (!_disposed) notice = 'Complete sign-in in your browser.';
-  });
+  bool get googleAvailable => service?.googleAvailable ?? false;
+
+  /// Closing the account picker counts as success with no session.
+  Future<bool> google() => _run((auth) => auth.signInWithGoogle());
   Future<bool> sendRecovery(String email) => _run((auth) async {
     await auth.sendPasswordRecovery(email);
     if (!_disposed) notice = 'If an account exists for this email, a password reset link has been sent.';

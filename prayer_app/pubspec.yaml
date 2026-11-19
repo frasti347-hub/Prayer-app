@@ -39,6 +39,8 @@ dependencies:
   timezone: ^0.11.0
   timezone_finder: ^1.0.0
   supabase_flutter: ^2.18.3
+  google_sign_in: ^7.2.0
+  flutter_svg: ^2.4.0
 
 dev_dependencies:
   integration_test:
@@ -72,6 +74,7 @@ flutter:
     - Images/1.png
     - Images/2.png
     - Images/3.png
+    - Images/google_g.svg
     - Images/kaaba_palms-daytime.png
     - Images/kaaba_palms-evening.png
     - Images/kaaba_palms-night.png

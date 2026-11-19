@@ -70,7 +70,7 @@ void main() {
       await tester.tap(find.text('Next'));
     }
     await tester.pumpAndSettle();
-    expect(find.text('Sign up'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
     await tester.runAsync(() async {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/config/supabase_config.dart';
 import 'package:prayer_app/main.dart';
 import 'package:prayer_app/screens/email_signup_screen.dart';
 import 'package:prayer_app/screens/intro_screen.dart';
@@ -67,9 +68,44 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> passOnboarding(WidgetTester tester) async {
+    for (var page = 0; page < 3; page++) {
+      await tester.ensureVisible(find.text('Next'));
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.text('Set up later'));
+    await tester.tap(find.text('Set up later'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Google sign-in from the intro opens home and closing the picker does not',
+    (tester) async {
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      await passOnboarding(tester);
+      expect(find.text('Log in'), findsNothing);
+      auth.pickedGoogleAccount = false;
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(find.byType(IntroScreen), findsOneWidget);
+      expect(find.byType(PostLoginScreen), findsNothing);
+      auth.pickedGoogleAccount = true;
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      await deferMissingPermissions(tester);
+      expect(auth.userId, 'account-a');
+      expect(find.byType(PostLoginScreen), findsOneWidget);
+      await finish(tester);
+    },
+  );
+
   testWidgets(
     'sign-in journey retries bad credentials and signs out through Settings',
     (tester) async {
+      SupabaseConfig.emailSignIn = true;
+      addTearDown(() => SupabaseConfig.emailSignIn = false);
       await tester.pumpWidget(MyApp(auth: auth));
       await tester.pumpAndSettle();
       for (var page = 0; page < 3; page++) {
