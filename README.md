@@ -17,6 +17,31 @@ A Flutter app for Android that helps you keep track of the five daily prayers. I
 
 ## Screenshots
 
+The Google Play listing screenshots, updated 19 November 2026. The source files are in `docs/store/screenshots/`.
+
+<table>
+  <tr>
+    <th>Home</th>
+    <th>Prayer alarm</th>
+    <th>Social app blocker</th>
+  </tr>
+  <tr>
+    <td><img src="docs/store/screenshots/1-home.png" alt="Home screen under the caption Pray on time, every time, with the Dhuhr countdown, sun arc over the Kaaba, and today's prayer list" width="240"></td>
+    <td><img src="docs/store/screenshots/2-alarm.png" alt="Fajr alarm screen under the caption An alarm that waits for you, with I'm praying and Delay buttons" width="240"></td>
+    <td><img src="docs/store/screenshots/3-blocker.png" alt="Social app blocker under the caption Pause social apps at prayer time, with switches for Instagram, X, Reddit, Facebook, and TikTok" width="240"></td>
+  </tr>
+  <tr>
+    <th>Alarms</th>
+    <th>History</th>
+  </tr>
+  <tr>
+    <td><img src="docs/store/screenshots/4-alarms.png" alt="Alarms screen under the caption An alarm for each prayer, with the next Fajr alarm and the daily alarm list" width="240"></td>
+    <td><img src="docs/store/screenshots/5-history.png" alt="History grid under the caption See every prayer you kept, with a month of prayers colored by outcome" width="240"></td>
+  </tr>
+</table>
+
+### More screens
+
 Fresh renders from the app on `main`, updated 11 November 2026, showing the Outfit and Fraunces typography, the Home sky arc, and the time-adaptive Kaaba artwork across every page. These use the actual Flutter screens with sample schedules, history, device permissions, and ringtone names, not live account data.
 
 <table>
