@@ -9,6 +9,11 @@ class SupabaseConfig {
   );
   static const authRedirectUrl = 'app.praymate://login-callback';
 
+  /// Email sign-in stays hidden until the project has its own SMTP server,
+  /// because Supabase's built-in mailer sends only a few emails an hour.
+  /// Tests turn it on to cover the email screens.
+  static bool emailSignIn = false;
+
   /// The Google Web OAuth client ID. It is public, not a secret.
   static const googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',

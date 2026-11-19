@@ -197,7 +197,7 @@ def device_journey(serial, directory, record, checkpoint):
             time.sleep(.8)
             device.tap('Next')
         device.tap('Set up later')
-        device.wait('Log in')
+        device.wait('Continue with Google')
         record['doctor'] = doctor(serial, created, apk)
         checkpoint()
         device.capture(directory, 'onboarding-complete')

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'support/social_blocker_platform.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prayer_app/config/supabase_config.dart';
 import 'package:prayer_app/main.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -19,6 +20,9 @@ void main() {
   );
 
   const deviceSettings = MethodChannel('prayer_app/device_settings');
+  // Most tests here cover the email screens, which are off by default.
+  setUp(() => SupabaseConfig.emailSignIn = true);
+  tearDown(() => SupabaseConfig.emailSignIn = false);
   setUp(() {
     mockSocialBlockerPlatform();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -60,6 +64,20 @@ void main() {
       }
     }
   }
+
+  testWidgets('without email, intro offers only Google sign-in', (
+    tester,
+  ) async {
+    SupabaseConfig.emailSignIn = false;
+    await openApp(tester);
+    expect(find.text('Sign up'), findsNothing);
+    expect(find.text('Log in'), findsNothing);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    await tester.tap(find.text('Continue with Google'));
+    await tester.pumpAndSettle();
+    expect(find.text('Google sign-in is coming soon'), findsOneWidget);
+    expect(find.byType(PostLoginScreen), findsNothing);
+  });
 
   testWidgets('leaving a login form does not request credential saving', (
     tester,
