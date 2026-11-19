@@ -5,7 +5,6 @@ import '../services/auth_service.dart';
 import '../services/backend_services.dart';
 import '../state/auth_controller.dart';
 import '../widgets/auth_components.dart';
-import '../widgets/prayer_components.dart';
 
 class EmailSignupScreen extends StatefulWidget {
   const EmailSignupScreen({this.controller, super.key});
@@ -21,6 +20,8 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
   final _confirmation = TextEditingController();
   late final AuthController _auth;
   bool _hidePassword = true;
+  bool _agreedToTerms = false;
+  bool _showTermsError = false;
 
   @override
   void initState() {
@@ -38,7 +39,10 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
   }
 
   Future<void> _submit() async {
-    if (_auth.busy || !_form.currentState!.validate()) return;
+    if (_auth.busy) return;
+    final formValid = _form.currentState!.validate();
+    setState(() => _showTermsError = !_agreedToTerms);
+    if (!formValid || !_agreedToTerms) return;
     FocusScope.of(context).unfocus();
     final success = await _auth.signUp(_email.text, _password.text);
     if (success && mounted) {
@@ -54,14 +58,10 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
     builder: (context, _) => AuthScaffold(
       children: [
         const SizedBox(height: 36),
-        const PrayerEyebrow('Begin with intention'),
-        const SizedBox(height: 12),
         Text(
           'Create your account',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 12),
-        const Text('Save your prayer history and access it after signing in.'),
         const SizedBox(height: 28),
         Form(
           key: _form,
@@ -130,6 +130,36 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
                       : 'The passwords do not match.',
                   onFieldSubmitted: (_) => _submit(),
                 ),
+                const SizedBox(height: 20),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Checkbox(
+                      key: const Key('signup-agreement'),
+                      value: _agreedToTerms,
+                      semanticLabel: 'Agree to the Terms and Conditions and Privacy Policy',
+                      onChanged: _auth.busy
+                          ? null
+                          : (value) => setState(() {
+                              _agreedToTerms = value ?? false;
+                              if (_agreedToTerms) _showTermsError = false;
+                            }),
+                    ),
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 14),
+                        child: TermsNote(),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_showTermsError)
+                  Text(
+                    'You need to check this box.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 AuthFeedback(error: _auth.error, notice: _auth.notice),
                 const SizedBox(height: 24),
                 PrimaryAction(
@@ -141,7 +171,6 @@ class _EmailSignupScreenState extends State<EmailSignupScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        const TermsNote(),
         const Spacer(),
       ],
     ),

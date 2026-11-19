@@ -113,7 +113,7 @@ void main() {
         addTearDown(settings.dispose);
         final screens = <(Widget, Finder)>[
           (const IntroScreen(), find.text('Privacy Policy')),
-          (const SignupScreen(), find.text('Privacy Policy')),
+          (const SignupScreen(), find.text('Log in')),
           (
             const LegalScreen(document: privacyPolicy),
             find.text('Deleting your account'),
