@@ -1,12 +1,12 @@
 /// The terms and privacy policy shown in the app.
 ///
-/// Fill in [legalOwner] and [legalContact] before release. Every mention in
-/// both documents reads from these two values.
+/// Every mention of the provider and contact address in both documents reads
+/// from [legalOwner] and [legalContact].
 library;
 
-const legalOwner = '[Developer name]';
-const legalContact = '[Contact email]';
-const legalUpdated = '14 November 2026';
+const legalOwner = 'Uzair';
+const legalContact = 'uzairbinadnan@gmail.com';
+const legalUpdated = '19 November 2026';
 
 class LegalSection {
   const LegalSection(this.heading, this.paragraphs);
@@ -57,9 +57,10 @@ const termsAndConditions = LegalDocument(
           'time.',
     ]),
     LegalSection('Your account', [
-      'You need an account to save your prayer history to our servers. Give '
-          'a working email address, keep your password private, and tell us '
-          'at $legalContact if you think someone else has used your account.',
+      'You need an account to save your prayer history to our servers. You '
+          'sign in with your Google account, so keep that account secure, and '
+          'tell us at $legalContact if you think someone else has used your '
+          'Praymate account.',
       'You are responsible for what happens under your account. One account '
           'is for one person.',
       'You can delete your account at any time in Settings, under Account.',
@@ -72,7 +73,7 @@ const termsAndConditions = LegalDocument(
       'We may suspend or delete an account that breaks these rules.',
     ]),
     LegalSection('Ownership', [
-      'Praymate, its design and its artwork belong to $legalOwner or its '
+      'Praymate, its design and its artwork belong to $legalOwner or their '
           'licensors. Open source parts of the app are covered by their own '
           'licences, listed in Settings under About, then Licenses.',
       'Your prayer history belongs to you. You let us store and process it '
@@ -137,11 +138,9 @@ const privacyPolicy = LegalDocument(
           'backup under its own privacy policy.',
     ]),
     LegalSection('Kept with your account', [
-      'Account details. Your email address. If you sign up with a password, '
-          'our sign-in provider stores it in a scrambled (hashed) form that we '
-          'cannot read. If you sign in with Google, Google shares your email '
-          'address and basic profile details, such as your name and profile '
-          'picture.',
+      'Account details. You sign in with Google, which shares your email '
+          'address, your name and your profile picture with us. We store these '
+          'with your account. We never see your Google password.',
       'Prayer history. For each prayer: the date, the prayer’s name, the '
           'time you confirmed it, and how quickly you responded or whether '
           'you missed it.',
@@ -152,15 +151,14 @@ const privacyPolicy = LegalDocument(
     ]),
     LegalSection('How we use it', [
       'We use this information to sign you in, save and show your prayer '
-          'history on any phone you sign in on, send password reset emails, '
-          'and keep the service secure.',
+          'history on any phone you sign in on, and keep the service secure.',
       'We do not sell your information. We do not show ads. Praymate does '
           'not include advertising or analytics tools.',
     ]),
     LegalSection('Who else handles it', [
       'Supabase hosts our database and sign-in service and stores the '
           'information kept with your account.',
-      'Google handles sign-in if you choose to sign in with Google.',
+      'Google handles sign-in.',
       'These providers may process information on servers outside Pakistan. '
           'We share information with others only if the law requires it.',
     ]),
