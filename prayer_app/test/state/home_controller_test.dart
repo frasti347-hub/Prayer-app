@@ -354,6 +354,60 @@ void main() {
     },
   );
 
+  test('outcomes recorded by another account on this phone stay hidden, '
+      'and show again for the account that recorded them', () async {
+    await seed();
+    final db = await database.database;
+    await db.update(
+      DatabaseHelper.instancesTable,
+      {'history_user_id': 'account-a'},
+    );
+    await db.update(
+      DatabaseHelper.instancesTable,
+      {
+        'status': 'missed',
+        'response_bucket': 'red',
+        'fire_count': 3,
+        'next_alarm_at': null,
+      },
+      where: 'prayer_name = ?',
+      whereArgs: ['Fajr'],
+    );
+    await db.update(
+      DatabaseHelper.instancesTable,
+      {
+        'status': 'confirmed',
+        'response_bucket': 'bright_green',
+        'fire_count': 1,
+        'next_alarm_at': null,
+      },
+      where: 'prayer_name = ?',
+      whereArgs: ['Dhuhr'],
+    );
+    var account = 'account-b';
+    controller.dispose();
+    controller = HomeController(
+      database: database,
+      clock: () => now,
+      accountId: () => account,
+    );
+
+    await controller.refresh();
+    expect(controller.today[0].status, PrayerStatus.pending);
+    expect(controller.today[0].bucketAt(now), isNull);
+    expect(controller.today[0].hasStarted, isFalse);
+    expect(controller.today[1].status, PrayerStatus.pending);
+    expect(controller.today[1].bucketAt(now), isNull);
+    // An unfired alarm holds no outcome, so it still shows its next ring.
+    expect(controller.today[4].nextAlarmAt, isNotNull);
+
+    account = 'account-a';
+    controller.applyAccount();
+    expect(controller.today[0].status, PrayerStatus.missed);
+    expect(controller.today[0].bucketAt(now), ResponseBucket.red);
+    expect(controller.today[1].bucketAt(now), ResponseBucket.brightGreen);
+  });
+
   test(
     'processed rows display current offsets without rewriting saved outcomes',
     () async {

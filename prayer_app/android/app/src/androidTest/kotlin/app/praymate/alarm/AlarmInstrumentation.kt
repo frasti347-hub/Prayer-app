@@ -86,6 +86,26 @@ class AlarmInstrumentation : Instrumentation() {
         try {
             val now = System.currentTimeMillis()
             val id = 910001L
+            AlarmAccount.sync(isolated, "instrumentation-user")
+
+            // Signed out, no prayer alarm is registered or rings.
+            reset(Triple(id, "Fajr", now + 3_600_000), Triple(id + 1, "Dhuhr", now + 7_200_000))
+            check(AlarmAccount.sync(isolated, null)) { "Signing out was not reported as a change" }
+            AlarmRuntime.reconcile(isolated)
+            check(JSONObject(AlarmStore.prefs(isolated).getString("registered", "{}")).length() == 0) {
+                "A signed-out device registered a prayer alarm"
+            }
+            register(id, now - 1000)
+            database().use { it.execSQL("UPDATE prayer_instances SET next_alarm_at=? WHERE id=?", arrayOf(now - 1000, id)) }
+            check(AlarmRuntime.fire(isolated, "prayer/$id", now - 1000).first == null) { "A prayer alarm rang while signed out" }
+            check(AlarmAccount.sync(isolated, "instrumentation-user")) { "Signing in was not reported as a change" }
+            check(!AlarmAccount.sync(isolated, "instrumentation-user")) { "An unchanged account was reported as a change" }
+            AlarmRuntime.reconcile(isolated)
+            check(JSONObject(AlarmStore.prefs(isolated).getString("registered", "{}")).optLong("prayer/$id") == now + 3_600_000) {
+                "Signing in did not register prayer alarms"
+            }
+            count++
+
             reset(Triple(id, "Fajr", now - 1000), Triple(id + 1, "Dhuhr", now + 3_600_000))
             register(id, now - 1000)
             check(AlarmRuntime.fire(isolated, "prayer/$id", now - 2000).first == null) { "Stale timestamp fired" }

@@ -50,6 +50,7 @@ object AlarmRuntime {
         val now = System.currentTimeMillis()
         val desired = mutableMapOf<String, Long>()
         val uploads = mutableListOf<Long>()
+        val signedIn = AlarmAccount.signedIn(context)
         AlarmStore.change(context) { rows ->
             rows.forEachIndexed { index, row ->
                 val id = row.getLong("id")
@@ -65,6 +66,11 @@ object AlarmRuntime {
                 } else if (!AlarmRules.terminal(status) && AlarmRules.expired(now, end)) {
                     row.put("next_alarm_at", JSONObject.NULL)
                     if (status == "firing") row.put("status", "pending")
+                    if (AlarmAudioService.currentId == id) AlarmAudioService.stop(context, id)
+                } else if (!signedIn) {
+                    // Signed out: nothing rings. A ringing alarm stops for good,
+                    // so signing back in does not start it again.
+                    if (status == "firing") row.put("status", "pending").put("next_alarm_at", JSONObject.NULL)
                     if (AlarmAudioService.currentId == id) AlarmAudioService.stop(context, id)
                 } else if (!AlarmRules.terminal(status) && config.enabled) {
                     row.longOrNull("next_alarm_at")?.takeIf { AlarmStore.cutoff(rows, index) != null }?.let { due ->
@@ -188,6 +194,7 @@ object AlarmRuntime {
             return row to uploads
         }
         var ringing: JSONObject? = null
+        if (!AlarmAccount.signedIn(context)) return null to uploads
         AlarmStore.change(context) { rows ->
             val index = rows.indexOfFirst { it.getLong("id") == key.substringAfter('/').toLongOrNull() }
             if (index < 0) return@change

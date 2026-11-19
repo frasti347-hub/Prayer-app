@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -60,6 +61,23 @@ android {
             signingConfig = signingConfigs.findByName("upload")
                 ?: signingConfigs.getByName("debug")
         }
+    }
+}
+
+// A release build without the .env values ships an app whose sign-in only
+// says "coming soon" and where nobody can sign in. Stop the build instead.
+// Flutter passes each --dart-define as base64 "KEY=VALUE" in this property.
+val requiredDartDefines = listOf("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "GOOGLE_WEB_CLIENT_ID")
+val dartDefines = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(',').filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .associate { it.substringBefore('=') to it.substringAfter('=', "") }
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        val missing = requiredDartDefines.filter { dartDefines[it].isNullOrBlank() }
+        if (missing.isNotEmpty()) throw GradleException(
+            "Release builds need ${missing.joinToString()}. " +
+                "Build with --dart-define-from-file=.env (see .env.example).")
     }
 }
 

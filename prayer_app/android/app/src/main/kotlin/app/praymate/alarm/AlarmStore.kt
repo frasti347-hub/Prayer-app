@@ -52,7 +52,7 @@ object AlarmStore {
                         update(db, row)
                     }
                 }
-                val owner = context.getSharedPreferences("prayer_alarm_account", Context.MODE_PRIVATE).getString("user", null)
+                val owner = AlarmAccount.user(context)
                 val ownership = ContentValues().apply { if (owner == null) putNull("history_user_id") else put("history_user_id", owner) }
                 db.update("prayer_instances", ownership, "status='pending' AND fire_count=0", null)
                 // Look up the next prayer by its calendar sequence, including
