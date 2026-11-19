@@ -26,7 +26,18 @@ class AlarmOffAnswers {
     final write =
         writer ??
         (history is SupabasePrayerHistoryService
-            ? history.upsertOutcome
+            ? ({
+                required DateTime date,
+                required PrayerName prayer,
+                required ResponseBucket bucket,
+                required DateTime? confirmedAt,
+              }) => history.upsertOutcome(
+                date: date,
+                prayer: prayer,
+                bucket: bucket,
+                confirmedAt: confirmedAt,
+                userAnswer: true,
+              )
             : null);
     if (write == null) throw StateError('Sign in to answer this prayer.');
     await write(

@@ -163,6 +163,33 @@ void main() {
       contains('resolution=ignore-duplicates'),
     );
   });
+  test('an automatic missed upload never replaces a saved answer', () async {
+    // A reinstalled phone marks a passed prayer missed without knowing it was
+    // already recorded as prayed.
+    await history.upsertOutcome(
+      date: DateTime(2026, 10, 18),
+      prayer: PrayerName.dhuhr,
+      bucket: ResponseBucket.red,
+      confirmedAt: null,
+    );
+    expect(
+      requests.single.headers['Prefer'],
+      contains('resolution=ignore-duplicates'),
+    );
+  });
+  test('the user answering not prayed replaces the saved outcome', () async {
+    await history.upsertOutcome(
+      date: DateTime(2026, 10, 18),
+      prayer: PrayerName.dhuhr,
+      bucket: ResponseBucket.red,
+      confirmedAt: null,
+      userAnswer: true,
+    );
+    expect(
+      requests.single.headers['Prefer'],
+      contains('resolution=merge-duplicates'),
+    );
+  });
   test('a changed session discards the old account response', () async {
     switchAccount = true;
     await expectLater(

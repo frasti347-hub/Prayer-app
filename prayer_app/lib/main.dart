@@ -21,6 +21,7 @@ import 'services/app_route_observer.dart';
 import 'services/perf_trace.dart';
 import 'services/prayer_alarm_service.dart';
 import 'services/prayer_schedule_service.dart';
+import 'services/saved_outcomes.dart';
 import 'state/home_controller.dart';
 import 'state/page_artwork.dart';
 
@@ -96,6 +97,9 @@ Future<void> main() async {
       await alarms.flush();
     };
     PrayerScheduleService.instance.onSchedulesChanged = () async {
+      // New rows start unanswered. The account's saved outcomes go on them
+      // before the alarm engine can expire them as missed.
+      await SavedOutcomes.instance.restore(AppClock.instance.now());
       await alarms.reconcile();
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {

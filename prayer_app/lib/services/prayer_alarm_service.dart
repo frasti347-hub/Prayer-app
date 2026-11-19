@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import '../data/database_helper.dart';
 import '../data/prayer_values.dart';
 import '../data/prayer_alarm.dart';
+import 'app_clock.dart';
 import 'backend_services.dart';
 import 'prayer_history_service.dart';
+import 'saved_outcomes.dart';
 
 /// Access without which a prayer alarm cannot ring at all.
 enum AlarmAccess { notifications, exactAlarms }
@@ -60,6 +62,9 @@ class PrayerAlarmService {
   /// schedules or cancels them.
   Future<void> syncUser() async {
     if (!supported) return;
+    // Signing in hands this phone's rows to the account and expires passed
+    // prayers, so the account's saved outcomes must be on the rows first.
+    await SavedOutcomes.instance.restore(AppClock.instance.now());
     final ids =
         await channel.invokeListMethod<int>('syncUser', {
           'user': BackendServices.auth?.userId,

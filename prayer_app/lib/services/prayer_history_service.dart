@@ -81,13 +81,17 @@ class SupabasePrayerHistoryService implements PrayerHistoryService {
     };
   }
 
-  /// Called by future outcome handlers after they persist the local result.
-  /// No worker, automatic retry, or local/cloud history merge is performed.
+  /// Called by outcome handlers after they persist the local result.
+  /// No worker or automatic retry is performed.
+  ///
+  /// [userAnswer] marks the user's own answer in History, which replaces a
+  /// saved record whatever its bucket.
   Future<void> upsertOutcome({
     required DateTime date,
     required PrayerName prayer,
     required ResponseBucket bucket,
     required DateTime? confirmedAt,
+    bool userAnswer = false,
   }) async {
     if (bucket.hasConfirmationTime != (confirmedAt != null)) {
       throw ArgumentError(
@@ -101,19 +105,26 @@ class SupabasePrayerHistoryService implements PrayerHistoryService {
       throw ArgumentError('Prayer dates must be between years 1 and 9999.');
     }
     final user = _requireUser();
-    await client.from(table).upsert(
-      {
-        'user_id': user,
-        'date': historyDateKey(date),
-        'prayer_name': prayer.storedValue,
-        'response_bucket': bucket.storedValue,
-        'confirmed_at': confirmedAt?.toUtc().toIso8601String(),
-      },
-      onConflict: 'user_id,date,prayer_name',
-      // An unanswered prayer never replaces a record, including the user's
-      // own answer saved from History before this upload ran.
-      ignoreDuplicates: bucket == ResponseBucket.alarmOff,
-    );
+    await client
+        .from(table)
+        .upsert(
+          {
+            'user_id': user,
+            'date': historyDateKey(date),
+            'prayer_name': prayer.storedValue,
+            'response_bucket': bucket.storedValue,
+            'confirmed_at': confirmedAt?.toUtc().toIso8601String(),
+          },
+          onConflict: 'user_id,date,prayer_name',
+          // A phone marks a prayer missed or unanswered when its window passes
+          // without an answer on that phone, including after a reinstall. That
+          // never replaces a record, such as the prayer saved as prayed before the
+          // reinstall or the user's own answer saved from History.
+          ignoreDuplicates:
+              !userAnswer &&
+              (bucket == ResponseBucket.red ||
+                  bucket == ResponseBucket.alarmOff),
+        );
     _checkSession(user);
   }
 

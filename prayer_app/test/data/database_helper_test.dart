@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/data/database_helper.dart';
+import 'package:prayer_app/data/prayer_history.dart';
 import 'package:prayer_app/data/prayer_values.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -89,6 +90,92 @@ void main() {
     final row = (await helper.getPrayerInstances(day)).single;
     expect(row, containsPair('status', 'missed'));
     expect(row, containsPair('response_bucket', 'red'));
+  });
+
+  group('saved outcomes from the account', () {
+    Future<void> setRow(Map<String, Object?> values) async =>
+        (await helper.database).update('prayer_instances', values);
+    Future<Map<String, Object?>> row() async =>
+        (await helper.getPrayerInstances(day)).single;
+    Future<int> apply(ResponseBucket bucket) =>
+        helper.applySavedOutcomes('owner-a', [
+          PrayerHistoryRecord(
+            date: DateTime(2026, 9, 11),
+            prayer: PrayerName.fajr,
+            bucket: bucket,
+          ),
+        ]);
+
+    setUp(() async {
+      await seed();
+      await helper.createPrayerInstances(day);
+    });
+
+    test('a fresh row takes the saved answer and stops its alarm', () async {
+      expect(await apply(ResponseBucket.selfReported), 1);
+      final saved = await row();
+      expect(saved, containsPair('status', 'confirmed'));
+      expect(saved, containsPair('response_bucket', 'self_reported'));
+      expect(saved, containsPair('history_user_id', 'owner-a'));
+      expect(saved, containsPair('history_upload_failed', 0));
+      expect(saved['next_alarm_at'], isNull);
+    });
+
+    test('a saved miss is stored as missed', () async {
+      await apply(ResponseBucket.red);
+      expect(await row(), containsPair('status', 'missed'));
+    });
+
+    test(
+      'a saved answer replaces an automatic miss waiting to upload',
+      () async {
+        await setRow({
+          'status': 'missed',
+          'response_bucket': 'red',
+          'history_user_id': 'owner-a',
+          'history_upload_failed': 1,
+          'next_alarm_at': null,
+        });
+        expect(await apply(ResponseBucket.brightGreen), 1);
+        final saved = await row();
+        expect(saved, containsPair('status', 'confirmed'));
+        expect(saved, containsPair('response_bucket', 'bright_green'));
+        expect(saved, containsPair('history_upload_failed', 0));
+      },
+    );
+
+    test('this phone\'s own confirmation is kept', () async {
+      await setRow({
+        'status': 'confirmed',
+        'response_bucket': 'yellow',
+        'history_user_id': 'owner-a',
+        'history_upload_failed': 1,
+      });
+      expect(await apply(ResponseBucket.red), 0);
+      expect(await row(), containsPair('response_bucket', 'yellow'));
+    });
+
+    test('a ringing alarm is left to finish', () async {
+      await setRow({
+        'status': 'firing',
+        'fire_count': 1,
+        'history_user_id': 'owner-a',
+      });
+      expect(await apply(ResponseBucket.selfReported), 0);
+      expect(await row(), containsPair('status', 'firing'));
+    });
+
+    test('another account\'s answered row is left alone', () async {
+      await setRow({
+        'status': 'missed',
+        'response_bucket': 'red',
+        'history_user_id': 'owner-b',
+        'history_upload_failed': 1,
+        'fire_count': 1,
+      });
+      expect(await apply(ResponseBucket.selfReported), 0);
+      expect(await row(), containsPair('history_user_id', 'owner-b'));
+    });
   });
 
   test('the instance table still rejects unknown buckets', () async {

@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'prayer_history.dart';
 import 'prayer_values.dart';
 import 'prayer_calculation_settings.dart';
 
@@ -407,6 +408,58 @@ class DatabaseHelper {
       ],
     );
     return changed > 0;
+  }
+
+  /// Copies outcomes the account already saved online onto this phone's rows.
+  ///
+  /// After a reinstall the rows start empty, so a prayer recorded before it
+  /// would show as unanswered and later expire as missed. A saved outcome
+  /// replaces a row still waiting on its alarm and an automatic miss of this
+  /// account's that has not uploaded yet. It never touches this account's own
+  /// confirmation, a ringing alarm, or another account's answered row.
+  /// Returns how many rows changed.
+  Future<int> applySavedOutcomes(
+    String user,
+    List<PrayerHistoryRecord> records,
+  ) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      var changed = 0;
+      for (final record in records) {
+        final answered =
+            record.bucket.hasConfirmationTime ||
+            record.bucket == ResponseBucket.selfReported;
+        changed += await txn.update(
+          instancesTable,
+          {
+            'status':
+                (answered ? PrayerStatus.confirmed : PrayerStatus.missed).name,
+            'response_bucket': record.bucket.storedValue,
+            'confirmed_at': null,
+            'history_user_id': user,
+            'history_upload_failed': 0,
+            'next_alarm_at': null,
+            'follow_up_at': null,
+          },
+          where: '''
+            date = ? AND prayer_name = ? AND status != ?
+            AND NOT (status = ? AND history_user_id IS ?)
+            AND (history_user_id IS NULL OR history_user_id = ?
+              OR (status = ? AND fire_count = 0))
+          ''',
+          whereArgs: [
+            historyDateKey(record.date),
+            record.prayer.storedValue,
+            PrayerStatus.firing.name,
+            PrayerStatus.confirmed.name,
+            user,
+            user,
+            PrayerStatus.pending.name,
+          ],
+        );
+      }
+      return changed;
+    });
   }
 
   Future<List<Map<String, Object?>>> getPrayerSchedule(String date) =>
