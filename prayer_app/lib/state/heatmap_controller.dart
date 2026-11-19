@@ -94,6 +94,22 @@ class HeatmapController extends ChangeNotifier {
     return Map.unmodifiable(counts);
   }
 
+  /// Loaded prayers that passed with their alarm off and still wait for the
+  /// user's answer, oldest first. Empty when answers cannot be saved.
+  List<(DateTime, PrayerName)> get unanswered {
+    if (answerAlarmOff == null) return const [];
+    final waiting = [
+      for (final record in _records.values)
+        if (record.bucket == ResponseBucket.alarmOff)
+          (record.date, record.prayer),
+    ];
+    waiting.sort((a, b) {
+      final byDay = a.$1.compareTo(b.$1);
+      return byDay != 0 ? byDay : a.$2.index.compareTo(b.$2.index);
+    });
+    return waiting;
+  }
+
   bool canAnswer(DateTime date, PrayerName prayer) =>
       answerAlarmOff != null &&
       bucketFor(date, prayer) == ResponseBucket.alarmOff;

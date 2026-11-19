@@ -79,7 +79,10 @@ class _IntroScreenState extends State<IntroScreen> {
           )
         else ...[
           AuthFeedback(error: _auth.error, notice: _auth.notice),
-          const TermsNote(),
+          const SizedBox(
+            width: double.infinity,
+            child: TermsNote(textAlign: TextAlign.center),
+          ),
         ],
         const SizedBox(height: 8),
       ],

@@ -278,7 +278,10 @@ class AuthDivider extends StatelessWidget {
 }
 
 class TermsNote extends StatelessWidget {
-  const TermsNote({super.key});
+  const TermsNote({super.key, this.textAlign = TextAlign.left});
+
+  /// Centered under a full width sign in button, left beside a checkbox.
+  final TextAlign textAlign;
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +323,7 @@ class TermsNote extends StatelessWidget {
         ],
       ),
       style: small,
-      textAlign: TextAlign.left,
+      textAlign: textAlign,
     );
   }
 }

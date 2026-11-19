@@ -142,7 +142,7 @@ void main() {
   );
 
   testWidgets(
-    'a prayer with its alarm off asks the user and saves the answer',
+    'opening history asks about an alarm off prayer and saves the answer',
     (tester) async {
       phoneScreen(tester);
       var saved = ResponseBucket.alarmOff;
@@ -158,35 +158,61 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Asked without tapping anything.
+      expect(find.text('Did you pray Fajr?'), findsOneWidget);
+      final notNow = find.byKey(const Key('answer-not-now'));
+      final missed = find.byKey(const Key('answer-missed'));
+      final prayedPill = find.byKey(const Key('answer-prayed'));
+      // Missed and Prayed are pills of one size, centered, with Not now
+      // centered under Prayed.
+      expect(tester.getSize(missed), tester.getSize(prayedPill));
+      for (final button in [missed, notNow]) {
+        expect(
+          tester.getCenter(button).dx,
+          moreOrLessEquals(tester.getCenter(prayedPill).dx, epsilon: .5),
+        );
+      }
+      expect(
+        tester.getTopLeft(prayedPill).dy,
+        greaterThan(tester.getBottomLeft(missed).dy),
+      );
+      expect(
+        tester.getTopLeft(notNow).dy,
+        greaterThan(tester.getBottomLeft(prayedPill).dy),
+      );
+      final notNowText = tester.widget<Text>(
+        find.descendant(of: notNow, matching: find.byType(Text)),
+      );
+      expect(notNowText.style?.decoration, TextDecoration.underline);
+
+      await tester.tap(notNow);
+      await tester.pumpAndSettle();
+      expect(find.text('Did you pray Fajr?'), findsNothing);
+      expect(answers, isEmpty);
+
+      // The cell still opens the question.
       final cell = find.byKey(const Key('history-cell-2026-10-16-fajr'));
       expect(
         find.bySemanticsLabel(RegExp('Alarm not set, tap to answer')),
         findsOneWidget,
       );
-
       await tester.tap(cell);
       await tester.pumpAndSettle();
-      expect(find.text('Did you pray Fajr?'), findsOneWidget);
-      await tester.tap(find.text('Not now'));
+      await tester.tap(prayedPill);
+      await tester.pump();
+      // Logging while it saves, then Logged with the time, then it closes.
+      expect(find.text('Logging'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Logged'), findsOneWidget);
+      expect(find.textContaining('Fajr logged at'), findsOneWidget);
+      // The answer stays on screen briefly before the dialog closes.
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(answers, isEmpty);
-      expect(
-        controller.canAnswer(DateTime(2026, 10, 16), PrayerName.fajr),
-        isTrue,
-      );
-
-      await tester.tap(cell);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('answer-prayed')));
-      await tester.pumpAndSettle();
+      expect(find.text('Did you pray Fajr?'), findsNothing);
       expect(answers, [(DateTime(2026, 10, 16), PrayerName.fajr, true)]);
       expect(
         controller.bucketFor(DateTime(2026, 10, 16), PrayerName.fajr),
         ResponseBucket.selfReported,
-      );
-      expect(
-        controller.canAnswer(DateTime(2026, 10, 16), PrayerName.fajr),
-        isFalse,
       );
       final answered = tester.widget<Container>(cell);
       expect(
@@ -199,6 +225,60 @@ void main() {
       );
     },
   );
+
+  testWidgets('unanswered prayers are asked oldest first until Not now', (
+    tester,
+  ) async {
+    phoneScreen(tester);
+    final answers = <(DateTime, PrayerName, bool)>[];
+    final buckets = {
+      (16, PrayerName.dhuhr): ResponseBucket.alarmOff,
+      (15, PrayerName.isha): ResponseBucket.alarmOff,
+      (14, PrayerName.asr): ResponseBucket.alarmOff,
+    };
+    final controller = HeatmapController(
+      clock: () => DateTime(2026, 10, 16),
+      loadMissedCounts: () async => {},
+      answerAlarmOff: (date, prayer, prayed) async {
+        answers.add((date, prayer, prayed));
+        buckets[(date.day, prayer)] = prayed
+            ? ResponseBucket.selfReported
+            : ResponseBucket.red;
+      },
+      loadPage: (_, _) async => PrayerHistoryPage(
+        records: [
+          for (final entry in buckets.entries)
+            PrayerHistoryRecord(
+              date: DateTime(2026, 10, entry.key.$1),
+              prayer: entry.key.$2,
+              bucket: entry.value,
+            ),
+        ],
+        hasMore: false,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: HeatmapScreen(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Did you pray Asr?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('answer-missed')));
+    await tester.pump();
+    expect(find.text('Logging'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Asr logged as missed.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Did you pray Isha?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('answer-not-now')));
+    await tester.pumpAndSettle();
+    // Not now ends this visit's questions.
+    expect(find.text('Did you pray Dhuhr?'), findsNothing);
+    expect(answers, [(DateTime(2026, 10, 14), PrayerName.asr, false)]);
+  });
 
   testWidgets('a failed answer keeps the prayer open and says so', (
     tester,
@@ -215,10 +295,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('history-cell-2026-10-16-fajr')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('answer-missed')));
     await tester.pumpAndSettle();
+    // The question stays open with the buttons back and the reason shown.
+    expect(find.text('Did you pray Fajr?'), findsOneWidget);
+    expect(find.text('Missed'), findsOneWidget);
     expect(
       find.text(
         'Could not save your answer. Check your connection and try again.',

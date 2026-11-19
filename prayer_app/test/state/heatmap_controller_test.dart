@@ -248,4 +248,62 @@ void main() {
       controller.dispose();
     },
   );
+
+  test('unanswered alarm off prayers come oldest first', () async {
+    final controller = HeatmapController(
+      clock: () => today,
+      answerAlarmOff: (_, _, _) async {},
+      loadPage: (_, _) async => PrayerHistoryPage(
+        records: [
+          PrayerHistoryRecord(
+            date: today,
+            prayer: PrayerName.fajr,
+            bucket: ResponseBucket.alarmOff,
+          ),
+          PrayerHistoryRecord(
+            date: DateTime(2026, 10, 15),
+            prayer: PrayerName.isha,
+            bucket: ResponseBucket.alarmOff,
+          ),
+          PrayerHistoryRecord(
+            date: DateTime(2026, 10, 15),
+            prayer: PrayerName.dhuhr,
+            bucket: ResponseBucket.alarmOff,
+          ),
+          PrayerHistoryRecord(
+            date: DateTime(2026, 10, 15),
+            prayer: PrayerName.asr,
+            bucket: ResponseBucket.selfReported,
+          ),
+        ],
+        hasMore: false,
+      ),
+    );
+    await controller.refresh();
+    expect(controller.unanswered, [
+      (DateTime(2026, 10, 15), PrayerName.dhuhr),
+      (DateTime(2026, 10, 15), PrayerName.isha),
+      (today, PrayerName.fajr),
+    ]);
+    controller.dispose();
+  });
+
+  test('nothing is unanswered when answers cannot be saved', () async {
+    final controller = HeatmapController(
+      clock: () => today,
+      loadPage: (_, _) async => PrayerHistoryPage(
+        records: [
+          PrayerHistoryRecord(
+            date: today,
+            prayer: PrayerName.fajr,
+            bucket: ResponseBucket.alarmOff,
+          ),
+        ],
+        hasMore: false,
+      ),
+    );
+    await controller.refresh();
+    expect(controller.unanswered, isEmpty);
+    controller.dispose();
+  });
 }

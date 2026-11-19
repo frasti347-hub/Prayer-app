@@ -16,6 +16,7 @@ import '../widgets/artwork_page.dart';
 import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/prayer_components.dart';
 import '../widgets/history_upload_notice.dart';
+import '../widgets/prayer_answer_dialog.dart';
 import '../services/prayer_alarm_service.dart';
 import 'settings_screen.dart';
 
@@ -65,9 +66,10 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
       _controller.hasSnapshot ? 'history_ready' : 'history_first_frame',
     );
     unawaited(
-      _controller.refresh().whenComplete(
-        () => PerfTrace.markDrawn('history_loaded'),
-      ),
+      _controller
+          .refresh()
+          .whenComplete(() => PerfTrace.markDrawn('history_loaded'))
+          .then((_) => _askUnanswered(), onError: (_) {}),
     );
   }
 
@@ -79,46 +81,34 @@ class _HeatmapScreenState extends State<HeatmapScreen> {
   }
 
   /// A prayer that passed with its alarm off has no result until the user
-  /// says whether they prayed it.
-  Future<void> _askAnswer(DateTime day, PrayerName prayer) async {
-    final prayed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Did you pray ${prayer.storedValue}?'),
-        content: Text(
-          'Your ${prayer.storedValue} alarm was off on ${_shortDate(day)}, '
-          'so this prayer has no record yet.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Not now'),
-          ),
-          TextButton(
-            key: const Key('answer-missed'),
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Missed'),
-          ),
-          FilledButton(
-            key: const Key('answer-prayed'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Prayed'),
-          ),
-        ],
-      ),
-    );
-    if (prayed == null || !mounted) return;
-    try {
-      await _controller.answer(day, prayer, prayed);
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not save your answer. Check your connection and try again.',
-          ),
-        ),
+  /// says whether they prayed it. Returns null when they chose Not now.
+  Future<bool?> _askAnswer(DateTime day, PrayerName prayer) =>
+      showPrayerAnswerDialog(
+        context,
+        prayer: prayer,
+        dateLabel: _shortDate(day),
+        save: (prayed) => _controller.answer(day, prayer, prayed),
       );
+
+  bool _asking = false;
+
+  /// Opening History asks about each unanswered prayer, oldest first, once per
+  /// visit. Not now ends the questions until History opens again.
+  Future<void> _askUnanswered() async {
+    if (_asking || !mounted) return;
+    _asking = true;
+    try {
+      final asked = <(DateTime, PrayerName)>{};
+      while (mounted) {
+        final next = _controller.unanswered
+            .where((entry) => !asked.contains(entry))
+            .firstOrNull;
+        if (next == null) return;
+        asked.add(next);
+        if (await _askAnswer(next.$1, next.$2) == null) return;
+      }
+    } finally {
+      _asking = false;
     }
   }
 
