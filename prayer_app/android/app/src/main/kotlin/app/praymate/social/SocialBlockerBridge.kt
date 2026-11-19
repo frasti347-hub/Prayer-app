@@ -5,8 +5,12 @@ import android.content.Intent
 import android.provider.Settings
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 object SocialBlockerBridge {
+    /** Icon rendering is slow, so it never delays the blocker's own worker. */
+    private val apps = Executors.newSingleThreadExecutor()
+
     fun install(activity: Activity, engine: FlutterEngine) {
         MethodChannel(engine.dartExecutor.binaryMessenger, "prayer_app/social_blocker")
             .setMethodCallHandler { call, result ->
@@ -17,7 +21,27 @@ object SocialBlockerBridge {
                                 Settings.ACTION_ACCESSIBILITY_SETTINGS else Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                             result.success(null)
                         }
-                        "getStatus", "setEnabled", "setApp" -> {
+                        "listApps", "getIcons" -> {
+                            apps.execute {
+                                try {
+                                    val value: Any = if (call.method == "listApps") {
+                                        SocialBlockerConfig.blockable(activity).map { id ->
+                                            mapOf("package" to id, "name" to (SocialBlockerConfig.label(activity, id) ?: id),
+                                                "icon" to SocialBlockerConfig.icon(activity, id))
+                                        }.sortedBy { (it["name"] as String).lowercase() }
+                                    } else {
+                                        requireNotNull(call.argument<List<String>>("packages"))
+                                            .mapNotNull { id -> SocialBlockerConfig.icon(activity, id)?.let { id to it } }.toMap()
+                                    }
+                                    SocialBlockerRuntime.main.post { result.success(value) }
+                                } catch (_: Throwable) {
+                                    SocialBlockerRuntime.main.post {
+                                        result.error("social_blocker_unavailable", "Could not list your apps. Please retry.", null)
+                                    }
+                                }
+                            }
+                        }
+                        "getStatus", "setEnabled", "setApp", "addApp", "removeApp" -> {
                             SocialBlockerRuntime.worker.execute {
                                 try {
                                     when (call.method) {
@@ -26,6 +50,10 @@ object SocialBlockerBridge {
                                         "setApp" -> SocialBlockerConfig.setApp(activity,
                                             requireNotNull(call.argument<String>("package")),
                                             requireNotNull(call.argument<Boolean>("enabled")))
+                                        "addApp" -> SocialBlockerConfig.addApp(activity,
+                                            requireNotNull(call.argument<String>("package")))
+                                        "removeApp" -> SocialBlockerConfig.removeApp(activity,
+                                            requireNotNull(call.argument<String>("package")))
                                     }
                                     val config = SocialBlockerConfig.read(activity)
                                     val accessibility = SocialBlockerConfig.accessibility(activity)
@@ -52,7 +80,11 @@ object SocialBlockerBridge {
                                         "apps" to SocialBlockerConfig.apps.map { (id, name) -> mapOf(
                                             "package" to id, "name" to name, "enabled" to (id in config.selected),
                                             "installed" to SocialBlockerConfig.packagesFor(id).any { variant ->
-                                                runCatching { activity.packageManager.getPackageInfo(variant, 0); true }.getOrDefault(false) }) }
+                                                SocialBlockerConfig.installed(activity, variant) }) } +
+                                            SocialBlockerConfig.customApps(activity).map { id -> mapOf(
+                                                "package" to id, "name" to SocialBlockerConfig.customName(activity, id),
+                                                "enabled" to (id in config.selected), "custom" to true,
+                                                "installed" to SocialBlockerConfig.installed(activity, id)) }
                                     )
                                     SocialBlockerRuntime.reconcile(activity)
                                     SocialBlockerRuntime.main.post { result.success(status) }

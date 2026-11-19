@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
+import 'package:prayer_app/screens/social_blocker_screen.dart';
 import 'package:prayer_app/services/social_blocker_repository.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 import 'package:prayer_app/widgets/social_blocker_settings.dart';
@@ -76,6 +77,29 @@ void main() {
           if (call.method == 'setEnabled') {
             status['enabled'] = (call.arguments as Map)['enabled'];
           }
+          if (call.method == 'listApps') {
+            return [
+              {'package': 'com.whatsapp', 'name': 'WhatsApp', 'icon': null},
+              {'package': 'com.snapchat.android', 'name': 'Snapchat'},
+            ];
+          }
+          if (call.method == 'getIcons') return <String, Object?>{};
+          if (call.method == 'addApp') {
+            final package = (call.arguments as Map)['package'] as String;
+            (status['apps'] as List).add(<String, Object>{
+              'package': package,
+              'name': package == 'com.whatsapp' ? 'WhatsApp' : 'Snapchat',
+              'enabled': true,
+              'installed': true,
+              'custom': true,
+            });
+          }
+          if (call.method == 'removeApp') {
+            final package = (call.arguments as Map)['package'];
+            (status['apps'] as List).removeWhere(
+              (app) => app['package'] == package,
+            );
+          }
           if (call.method == 'setApp') {
             final args = call.arguments as Map;
             for (final app in status['apps'] as List) {
@@ -139,11 +163,11 @@ void main() {
         await tester.ensureVisible(tile);
         await tester.tap(tile);
         await tester.pumpAndSettle();
-        expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+        expect(tester.widget<BlockerAppRow>(tile).value, isTrue);
       }
       expect(
         tester
-            .widget<SwitchListTile>(
+            .widget<BlockerAppRow>(
               find.byKey(const Key('social-app-com.instagram.android')),
             )
             .value,
@@ -151,7 +175,7 @@ void main() {
       );
       expect(
         tester
-            .widget<SwitchListTile>(
+            .widget<BlockerAppRow>(
               find.byKey(const Key('social-app-com.twitter.android')),
             )
             .value,
@@ -169,7 +193,7 @@ void main() {
     expect(find.text('Not installed'), findsOneWidget);
     expect(
       tester
-          .widget<SwitchListTile>(
+          .widget<BlockerAppRow>(
             find.byKey(const Key('social-app-com.instagram.android')),
           )
           .value,
@@ -179,12 +203,12 @@ void main() {
     await tester.ensureVisible(x);
     await tester.tap(x);
     await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(x).value, isTrue);
+    expect(tester.widget<BlockerAppRow>(x).value, isTrue);
     expect(calls.where((c) => c.method == 'setApp').single.arguments, {
       'package': 'com.twitter.android',
       'enabled': true,
     });
-    expect(find.byType(SwitchListTile), findsNWidgets(3));
+    expect(find.byType(BlockerAppRow), findsNWidgets(3));
     expect(find.text('Make space for prayer'), findsNothing);
     expect(find.byKey(const Key('social-blocker-accessibility')), findsNothing);
     await tester.pageBack();
@@ -271,6 +295,79 @@ void main() {
     );
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  testWidgets('an installed app can be added, blocked and removed', (
+    tester,
+  ) async {
+    await open(tester);
+    final add = find.byKey(const Key('social-add-apps'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsOneWidget);
+    expect(find.text('Snapchat'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('social-app-search')), 'snap');
+    await tester.pump();
+    expect(find.text('WhatsApp'), findsNothing);
+    await tester.tap(find.byKey(const Key('social-pick-com.snapchat.android')));
+    await tester.pumpAndSettle();
+    expect(calls.where((c) => c.method == 'addApp').single.arguments, {
+      'package': 'com.snapchat.android',
+    });
+    final row = find.byKey(const Key('social-app-com.snapchat.android'));
+    await tester.ensureVisible(row);
+    expect(tester.widget<BlockerAppRow>(row).value, isTrue);
+    // The five built in apps can't be removed, only added ones.
+    expect(
+      find.byKey(const Key('social-remove-com.instagram.android')),
+      findsNothing,
+    );
+    await tester.tap(
+      find.byKey(const Key('social-remove-com.snapchat.android')),
+    );
+    await tester.pumpAndSettle();
+    expect(calls.where((c) => c.method == 'removeApp').single.arguments, {
+      'package': 'com.snapchat.android',
+    });
+    expect(row, findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the switch slides its knob and greys the row over 400 ms', (
+    tester,
+  ) async {
+    await open(tester);
+    final x = find.byKey(const Key('social-switch-com.twitter.android'));
+    await tester.ensureVisible(x);
+    await tester.pumpAndSettle();
+    final knob = find.descendant(of: x, matching: find.byType(AnimatedAlign));
+    double knobX() => tester
+        .getCenter(
+          find.descendant(of: knob, matching: find.byType(AnimatedContainer)),
+        )
+        .dx;
+    double fade() => tester
+        .widget<Opacity>(
+          find
+              .descendant(
+                of: find.byKey(const Key('social-app-com.twitter.android')),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    final off = knobX();
+    expect(fade(), closeTo(.38, .001));
+    await tester.tap(x);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final middle = knobX();
+    expect(middle, greaterThan(off));
+    expect(middle, lessThan(off + 20));
+    expect(fade(), inExclusiveRange(.38, 1));
+    await tester.pumpAndSettle();
+    expect(knobX(), closeTo(off + 20, .01));
+    expect(fade(), 1);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('failed writes preserve displayed value and allow retry', (
     tester,
   ) async {
@@ -280,7 +377,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<SwitchListTile>(
+          .widget<BlockerAppRow>(
             find.byKey(const Key('social-app-com.instagram.android')),
           )
           .value,
@@ -295,7 +392,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<SwitchListTile>(
+          .widget<BlockerAppRow>(
             find.byKey(const Key('social-app-com.instagram.android')),
           )
           .value,
@@ -308,7 +405,7 @@ void main() {
     (tester) async {
       failingMethod = 'getStatus';
       await open(tester);
-      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byType(BlockerAppRow), findsNothing);
       expect(
         find.text('Could not check the blocker. Please retry.'),
         findsOneWidget,

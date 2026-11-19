@@ -7,11 +7,15 @@ class SocialBlockerApp {
     required this.name,
     required this.enabled,
     required this.installed,
+    this.custom = false,
   });
   final String package;
   final String name;
   final bool enabled;
   final bool installed;
+
+  /// Added by the user from their installed apps, so it can be removed.
+  final bool custom;
 
   factory SocialBlockerApp.fromMap(Map<dynamic, dynamic> value) =>
       SocialBlockerApp(
@@ -19,7 +23,24 @@ class SocialBlockerApp {
         name: value['name'] as String,
         enabled: value['enabled'] == true,
         installed: value['installed'] == true,
+        custom: value['custom'] == true,
       );
+}
+
+/// An installed app the user can add to the blocker.
+class InstalledApp {
+  const InstalledApp({required this.package, required this.name, this.icon});
+  final String package;
+  final String name;
+
+  /// The launcher icon as PNG bytes.
+  final Uint8List? icon;
+
+  factory InstalledApp.fromMap(Map<dynamic, dynamic> value) => InstalledApp(
+    package: value['package'] as String,
+    name: value['name'] as String,
+    icon: value['icon'] as Uint8List?,
+  );
 }
 
 class SocialBlockerStatus {
@@ -93,6 +114,31 @@ class SocialBlockerRepository {
       'package': package,
       'enabled': enabled,
     });
+  }
+
+  Future<void> addApp(String package) =>
+      _channel.invokeMethod<Object?>('addApp', {'package': package});
+
+  Future<void> removeApp(String package) =>
+      _channel.invokeMethod<Object?>('removeApp', {'package': package});
+
+  /// Installed apps that can be added, sorted by name. Praymate, the home
+  /// screen, the phone app, Settings and the built in apps are left out.
+  Future<List<InstalledApp>> installedApps() async {
+    final apps = await _channel.invokeListMethod<Object?>('listApps') ?? [];
+    return [for (final app in apps) InstalledApp.fromMap(app! as Map)];
+  }
+
+  /// Launcher icons as PNG bytes, for the apps that are installed.
+  Future<Map<String, Uint8List>> icons(List<String> packages) async {
+    final icons = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'getIcons',
+      {'packages': packages},
+    );
+    return {
+      for (final MapEntry(:key, :value) in (icons ?? const {}).entries)
+        if (key is String && value is Uint8List) key: value,
+    };
   }
 
   Future<void> openAccessibility() =>
