@@ -25,6 +25,16 @@ abstract interface class AuthService {
   Future<void> deleteAccount();
 }
 
+/// The server received an account request and refused or failed it, so the
+/// connection is not the cause. [code] is the PostgREST or PostgreSQL code.
+class AccountServerException implements Exception {
+  const AccountServerException(this.code);
+  final String? code;
+
+  @override
+  String toString() => 'AccountServerException($code)';
+}
+
 bool isValidEmail(String value) =>
     RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.trim());
 
@@ -179,7 +189,11 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> deleteAccount() async {
     if (userId == null) throw StateError('A signed-in account is required.');
-    await client.rpc<void>('delete_own_account');
+    try {
+      await client.rpc<void>('delete_own_account');
+    } on PostgrestException catch (error) {
+      throw AccountServerException(error.code);
+    }
     try {
       await client.auth.signOut();
     } catch (_) {

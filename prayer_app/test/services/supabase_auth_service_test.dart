@@ -26,6 +26,16 @@ void main() {
       ),
       httpClient: MockClient((request) async {
         requests.add(request);
+        if (request.url.path.endsWith('/rpc/delete_own_account')) {
+          return http.Response(
+            jsonEncode({
+              'code': 'PGRST202',
+              'message': 'Could not find the function',
+            }),
+            404,
+            request: request,
+          );
+        }
         if (request.url.path.endsWith('/logout') ||
             request.url.path.endsWith('/recover')) {
           return http.Response('{}', 200);
@@ -120,16 +130,19 @@ void main() {
       expect(body['id_token'], 'google-id-token');
     },
   );
-  test('closing the Google picker sends nothing and stays signed out', () async {
-    final google = SupabaseAuthService(
-      client,
-      googleWebClientId: 'web-client',
-      googleIdToken: (_) async => null,
-    );
-    expect(await google.signInWithGoogle(), isFalse);
-    expect(google.userId, isNull);
-    expect(requests, isEmpty);
-  });
+  test(
+    'closing the Google picker sends nothing and stays signed out',
+    () async {
+      final google = SupabaseAuthService(
+        client,
+        googleWebClientId: 'web-client',
+        googleIdToken: (_) async => null,
+      );
+      expect(await google.signInWithGoogle(), isFalse);
+      expect(google.userId, isNull);
+      expect(requests, isEmpty);
+    },
+  );
   test('Google sign-in without a client ID never opens the picker', () async {
     var opened = false;
     final google = SupabaseAuthService(
@@ -152,6 +165,23 @@ void main() {
       await auth.signOut();
       expect(await event, SessionEvent.signedOut);
       expect(auth.userId, isNull);
+    },
+  );
+  test(
+    'a server refusal to delete reports its code and keeps the session',
+    () async {
+      await restoreTestSession(client);
+      await expectLater(
+        auth.deleteAccount(),
+        throwsA(
+          isA<AccountServerException>().having(
+            (error) => error.code,
+            'code',
+            'PGRST202',
+          ),
+        ),
+      );
+      expect(auth.userId, accountA);
     },
   );
 }
