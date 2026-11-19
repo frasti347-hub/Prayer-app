@@ -19,13 +19,15 @@ import '../widgets/prayer_navigation_bar.dart';
 import '../widgets/alarm_time_picker.dart';
 import '../widgets/alarm_components.dart';
 import '../widgets/debug_alarm_card.dart';
+import '../widgets/pray_now_button.dart';
 import 'heatmap_screen.dart';
 import 'settings_screen.dart';
 
 class AlarmsScreen extends StatefulWidget {
-  const AlarmsScreen({this.load, this.save, super.key});
+  const AlarmsScreen({this.load, this.save, this.prayNow, super.key});
   final Future<AlarmOverview> Function()? load;
   final Future<void> Function(PrayerAlarmConfig)? save;
+  final Future<void> Function(UpcomingPrayerAlarm)? prayNow;
   @override
   State<AlarmsScreen> createState() => _AlarmsScreenState();
 }
@@ -43,6 +45,10 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
   Future<void>? _loading;
   bool _reloadRequested = false;
   Timer? _timer;
+
+  /// The alarm being logged with Pray now. The panel keeps showing it until
+  /// its logged state has played, even after a refresh drops it.
+  UpcomingPrayerAlarm? _praying;
 
   @override
   void initState() {
@@ -233,8 +239,21 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
     );
   }
 
+  /// A queued prayer can be logged early once its time has started, for
+  /// example after a delay, instead of waiting for the alarm to ring again.
+  bool _canPrayNow(UpcomingPrayerAlarm alarm) =>
+      alarm.id != null &&
+      !alarm.followup &&
+      !DateTime.now().isBefore(alarm.prayerTime);
+
+  Future<void> _prayNow(UpcomingPrayerAlarm alarm) async {
+    final pray = widget.prayNow;
+    if (pray != null) return pray(alarm);
+    await PrayerAlarmService.instance.prayNow(alarm.id!);
+  }
+
   Widget _nextPagePanel(List<UpcomingPrayerAlarm> queued) {
-    final next = queued.isEmpty ? null : queued.first;
+    final next = _praying ?? (queued.isEmpty ? null : queued.first);
     return PagePanel(
       highlighted: next != null,
       padding: const EdgeInsets.all(22),
@@ -299,6 +318,20 @@ class _AlarmsScreenState extends State<AlarmsScreen> {
                   AlarmTag('Prayer at ${_time(next.prayerTime)}'),
                 ],
               ),
+              if (_canPrayNow(next)) ...[
+                const SizedBox(height: 20),
+                PrayNowButton(
+                  key: ValueKey(('pray-now', next.id)),
+                  prayer: next.prayer,
+                  save: () => _prayNow(next),
+                  onStarted: () => setState(() => _praying = next),
+                  onDone: () {
+                    if (!mounted) return;
+                    setState(() => _praying = null);
+                    unawaited(_refresh());
+                  },
+                ),
+              ],
             ],
           ],
         ),

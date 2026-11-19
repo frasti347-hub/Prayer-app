@@ -132,6 +132,15 @@ class PrayerAlarmService {
     }
   }
 
+  /// Logs a queued prayer as prayed before its alarm rings, with the result
+  /// "I'm praying" would save, and cancels that alarm.
+  Future<void> prayNow(int id) async {
+    if (!supported) return;
+    final ids =
+        await channel.invokeListMethod<int>('prayNow', {'id': id}) ?? [];
+    await OutcomeUploader.instance.upload(ids);
+  }
+
   Future<List<AlarmRingtone>> ringtones() async {
     if (!supported) return [const AlarmRingtone('', 'Default alarm sound')];
     final rows = await channel.invokeListMethod<Object?>('ringtones') ?? [];
