@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../services/device_settings_service.dart';
 import '../data/prayer_calculation_settings.dart';
 import '../services/app_clock.dart';
+import '../services/auth_service.dart';
 import '../services/prayer_location_service.dart';
 import '../services/prayer_schedule_service.dart';
 
@@ -174,6 +175,11 @@ class SettingsController extends ChangeNotifier {
       await remove();
       errorMessage = null;
       return true;
+    } on AccountServerException catch (error) {
+      final code = error.code == null ? '' : ' (error ${error.code})';
+      errorMessage =
+          'The server couldn’t delete your account$code. Please try again later.';
+      return false;
     } catch (_) {
       errorMessage =
           'Couldn’t delete your account. Check your connection and try again.';

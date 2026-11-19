@@ -7,6 +7,7 @@ import 'package:prayer_app/screens/intro_screen.dart';
 import 'package:prayer_app/screens/legal_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
 import 'package:prayer_app/screens/settings_screen.dart';
+import 'package:prayer_app/services/auth_service.dart';
 import 'package:prayer_app/state/settings_controller.dart';
 import 'package:prayer_app/theme/prayer_theme.dart';
 
@@ -250,6 +251,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Couldn’t delete your account'), findsOneWidget);
     expect(find.text('Your account was deleted.'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('a server refusal names the server and its error code', (
+    tester,
+  ) async {
+    final controller = SettingsController(
+      removeAccount: () async => throw const AccountServerException('PGRST202'),
+    );
+    await openSettings(tester, controller);
+    await tapRow(tester, 'settings-delete-account');
+    await tester.tap(find.byKey(const Key('confirm-delete-account')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The server couldn’t delete your account (error PGRST202). '
+        'Please try again later.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Check your connection'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });

@@ -28,6 +28,15 @@ Verified on 2026-10-18 against project `qbxgltsvidqwywofsshz`.
   retains access and the `ensure_rls` event trigger remains enabled. A table
   created in a rolled-back verification transaction received RLS automatically.
 - Reran Security Advisor after the permission fix. It reports no findings.
+- On 2026-11-19, found that `20261114120000_add_delete_own_account.sql` and
+  `20261115160000_add_alarm_off_outcomes.sql` had never been applied, so
+  Delete account failed in the app because `public.delete_own_account()` did
+  not exist. Applied both through the Management API, each recording its
+  version in `supabase_migrations.schema_migrations` in the same transaction.
+  Verified that `authenticated` can execute the function and `anon` cannot, that
+  an anonymous REST call to the RPC returns `42501`, and that
+  `prayer_records_response_bucket_check` now allows `alarm_off` and
+  `self_reported`.
 - All 14 local PostgreSQL policy and constraint checks pass against the exact
   migration file. The Flutter integration has 28 passing targeted tests.
 
