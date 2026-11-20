@@ -265,6 +265,36 @@ void main() {
     }
   });
 
+  test('a day is well formed only when each time strictly follows the last', () {
+    final start = DateTime.utc(2026, 6, 21, 2);
+    List<DateTime> day(List<int> minutesAfterStart) => [
+      for (final minutes in minutesAfterStart)
+        start.add(Duration(minutes: minutes)),
+    ];
+    expect(
+      PrayerScheduleService.wellFormedDay(day([0, 90, 480, 720, 1080, 1170])),
+      isTrue,
+    );
+    // Two equal times mean the sun never crossed that angle.
+    expect(
+      PrayerScheduleService.wellFormedDay(day([0, 90, 480, 720, 720, 810])),
+      isFalse,
+    );
+    expect(
+      PrayerScheduleService.wellFormedDay(day([0, 90, 480, 470, 1080, 1170])),
+      isFalse,
+    );
+    // A gap of a full day means the sunset belongs to another day.
+    expect(
+      PrayerScheduleService.wellFormedDay(day([0, 90, 480, 720, 2160, 2250])),
+      isFalse,
+    );
+    expect(
+      PrayerScheduleService.wellFormedDay(day([0, 90, 480, 720, 2159, 2250])),
+      isTrue,
+    );
+  });
+
   test('the poles themselves produce five ordered prayer times', () {
     for (final latitude in [90.0, -90.0]) {
       final settings = PrayerCalculationSettings(

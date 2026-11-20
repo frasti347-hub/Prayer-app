@@ -1,4 +1,5 @@
 import 'package:adhan_dart/adhan_dart.dart' as adhan;
+import 'package:flutter/foundation.dart';
 
 import '../data/database_helper.dart';
 import '../data/prayer_calculation_settings.dart';
@@ -193,7 +194,7 @@ class PrayerScheduleService {
           calculationParameters: parameters,
         );
       } on ArgumentError {
-        // At exactly ±90° the hour angle overflows and DateTime.utc rejects it.
+        // At exactly Â±90Â° the hour angle overflows and DateTime.utc rejects it.
         if (latitude.abs() <= _polarFallbackLimit) rethrow;
         return null;
       }
@@ -215,15 +216,19 @@ class PrayerScheduleService {
 
   static const _polarFallbackLimit = 48.0;
 
-  static bool _inOrder(adhan.PrayerTimes times) {
-    final sequence = [
-      times.fajr,
-      times.sunrise,
-      times.dhuhr,
-      times.asr,
-      times.maghrib,
-      times.isha,
-    ];
+  static bool _inOrder(adhan.PrayerTimes times) => wellFormedDay([
+    times.fajr,
+    times.sunrise,
+    times.dhuhr,
+    times.asr,
+    times.maghrib,
+    times.isha,
+  ]);
+
+  /// Whether Fajr, sunrise, Dhuhr, Asr, Maghrib and Isha strictly follow
+  /// each other, each within a day of the one before.
+  @visibleForTesting
+  static bool wellFormedDay(List<DateTime> sequence) {
     // A sunset weeks away still sorts after Asr, so bound each gap too. Short
     // summer nights put Isha a full day after Fajr, which is still valid.
     for (var i = 1; i < sequence.length; i++) {
