@@ -8,12 +8,14 @@ plugins {
 }
 
 // Release signing reads the upload key from android/key.properties, which Git
-// ignores. Without that file, release builds fall back to the debug key, which
-// Play Console rejects.
+// ignores. A release build without it stops instead of signing with the debug
+// key, so no debug-signed release APK can be handed out by mistake.
 val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+val requiredKeyProperties = listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+val missingKeyProperties = requiredKeyProperties.filter { keyProperties.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "app.praymate"
@@ -46,7 +48,7 @@ android {
     }
 
     signingConfigs {
-        if (!keyProperties.isEmpty) {
+        if (missingKeyProperties.isEmpty()) {
             create("upload") {
                 keyAlias = keyProperties.getProperty("keyAlias")
                 keyPassword = keyProperties.getProperty("keyPassword")
@@ -59,7 +61,6 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("upload")
-                ?: signingConfigs.getByName("debug")
         }
     }
 }
@@ -78,6 +79,12 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
         if (missing.isNotEmpty()) throw GradleException(
             "Release builds need ${missing.joinToString()}. " +
                 "Build with --dart-define-from-file=.env (see .env.example).")
+        if (missingKeyProperties.isNotEmpty()) throw GradleException(
+            "Release builds need the upload key. Add ${missingKeyProperties.joinToString()} " +
+                "to android/key.properties.")
+        val storeFile = file(keyProperties.getProperty("storeFile"))
+        if (!storeFile.isFile) throw GradleException(
+            "The upload keystore in android/key.properties does not exist: ${storeFile.path}")
     }
 }
 
