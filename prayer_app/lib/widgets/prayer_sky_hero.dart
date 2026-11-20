@@ -167,7 +167,7 @@ class PrayerSkyHero extends StatelessWidget {
                     child: _SkyOrbit(
                       cycle: cycle,
                       layout: layout,
-                      moon: MoonPhase.forHijriDay(hijri.day),
+                      moon: MoonPhase.at(now),
                     ),
                   ),
                 ),

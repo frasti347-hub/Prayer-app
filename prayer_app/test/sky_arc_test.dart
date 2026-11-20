@@ -37,7 +37,7 @@ void main() {
               final painter = SkyPathPainter(
                 progress: step / 100,
                 isNight: isNight,
-                moon: MoonPhase.forHijriDay(14),
+                moon: MoonPhase.at(DateTime.utc(2026, 11, 24, 15)),
                 layout: layout,
               );
               final metric = painter.trajectory(size).computeMetrics().first;
@@ -72,19 +72,71 @@ void main() {
   });
 
   group('moon phase', () {
+    // Published UTC times of 2026's new and full moons.
+    final newMoons = [
+      DateTime.utc(2026, 1, 18, 19, 52),
+      DateTime.utc(2026, 2, 17, 12, 1),
+      DateTime.utc(2026, 3, 19, 1, 23),
+      DateTime.utc(2026, 4, 17, 11, 52),
+      DateTime.utc(2026, 5, 16, 20, 1),
+      DateTime.utc(2026, 6, 15, 2, 54),
+      DateTime.utc(2026, 7, 14, 9, 44),
+      DateTime.utc(2026, 8, 12, 17, 37),
+      DateTime.utc(2026, 9, 11, 3, 27),
+      DateTime.utc(2026, 10, 10, 15, 50),
+      DateTime.utc(2026, 11, 9, 7, 2),
+      DateTime.utc(2026, 12, 9, 0, 52),
+    ];
+    final fullMoons = [
+      DateTime.utc(2026, 1, 3, 10, 3),
+      DateTime.utc(2026, 2, 1, 22, 9),
+      DateTime.utc(2026, 3, 3, 11, 38),
+      DateTime.utc(2026, 4, 2, 2, 12),
+      DateTime.utc(2026, 5, 1, 17, 23),
+      DateTime.utc(2026, 5, 31, 8, 45),
+      DateTime.utc(2026, 6, 29, 23, 57),
+      DateTime.utc(2026, 7, 29, 14, 36),
+      DateTime.utc(2026, 8, 28, 4, 18),
+      DateTime.utc(2026, 9, 26, 16, 49),
+      DateTime.utc(2026, 10, 26, 4, 12),
+      DateTime.utc(2026, 11, 24, 14, 53),
+      DateTime.utc(2026, 12, 24, 1, 28),
+    ];
+
+    test('names every hour of each new and full moon day correctly', () {
+      for (final (moons, name) in [
+        (newMoons, 'New moon'),
+        (fullMoons, 'Full moon'),
+      ]) {
+        for (final moon in moons) {
+          for (var hour = 0; hour < 24; hour++) {
+            final instant = DateTime.utc(moon.year, moon.month, moon.day, hour);
+            expect(MoonPhase.at(instant).name, name, reason: '$instant');
+          }
+        }
+      }
+    });
+
     test('grows from a thin crescent to full and back', () {
-      expect(MoonPhase.forHijriDay(1).illumination, lessThan(.05));
-      expect(MoonPhase.forHijriDay(1).waxing, isTrue);
-      expect(MoonPhase.forHijriDay(7).illumination, closeTo(.4, .1));
-      expect(MoonPhase.forHijriDay(15).illumination, greaterThan(.97));
-      expect(MoonPhase.forHijriDay(19).illumination, closeTo(.81, .02));
-      expect(MoonPhase.forHijriDay(19).waxing, isFalse);
-      expect(MoonPhase.forHijriDay(28).illumination, lessThan(.1));
+      final start = newMoons[10];
+      MoonPhase after(double days) =>
+          MoonPhase.at(start.add(Duration(minutes: (days * 1440).round())));
+      expect(after(1).illumination, lessThan(.05));
+      expect(after(1).waxing, isTrue);
+      expect(after(7.4).illumination, closeTo(.5, .1));
+      expect(after(7.4).waxing, isTrue);
+      expect(after(10).name, 'Waxing gibbous');
+      expect(after(19).illumination, closeTo(.81, .05));
+      expect(after(19).waxing, isFalse);
+      expect(after(22.1).illumination, closeTo(.5, .1));
+      expect(after(22.1).waxing, isFalse);
+      expect(after(26).name, 'Waning crescent');
+      expect(after(28.5).illumination, lessThan(.05));
     });
 
     test('lit shape stays inside the disc and is lit on the correct side', () {
       for (final day in [3, 7, 11, 15, 19, 23, 27]) {
-        final phase = MoonPhase.forHijriDay(day);
+        final phase = MoonPhase.at(newMoons.first.add(Duration(days: day)));
         final path = SkyPathPainter(
           progress: .5,
           isNight: true,
