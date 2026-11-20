@@ -106,6 +106,16 @@ try {
   await rows(`select * from public.prayer_records where user_id = '${accountA}'`, 0);
   await rows(`select * from auth.users where id = '${accountB}'`, 1);
   await rows(`select * from public.prayer_records where user_id = '${accountB}'`, 1);
+
+  // New public functions stay private until a migration grants them.
+  await db.exec(await readFile(new URL('../migrations/20261120160000_revoke_default_function_execute.sql', import.meta.url), 'utf8'));
+  await db.exec(`create function public.default_privilege_probe() returns int
+    language sql as $$select 1$$;`);
+  await db.exec('set role anon;');
+  await reject('select public.default_privilege_probe()', '42501');
+  await become(accountB);
+  await reject('select public.default_privilege_probe()', '42501');
+  await db.exec('reset role;');
   console.log(`${checks} PostgreSQL policy and constraint checks passed.`);
 } finally {
   await db.close();
