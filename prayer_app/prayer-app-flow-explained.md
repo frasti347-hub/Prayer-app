@@ -12,7 +12,7 @@ This document has two versions of the same explanation — a technical one and a
 
 The app reads the phone's operating-system clock using `DateTime.now()`, through the shared `AppClock`. Each call reads fresh time, including offline and after app/phone restarts. There is no separate current-time API or cached server timestamp. Android manages automatic clock correction when automatic date and time is enabled. The home screen refreshes every minute and on resume; alarm handlers read current time when they execute. Prayer schedules are calculated for the prayer location's calendar day. The home screen shows the current time, the day's prayers and their clock times in the phone's own timezone, because that is the clock the user sees on the phone. Section 3.1 of [the technical spec](prayer-app-spec.md#31-current-time-source-and-continuous-timekeeping) defines OS clock handling and alarm consistency.
 
-The phone-clock reader and debug home-time override already exist. Prayer-location timezone conversion and Android alarm/time-change handling are still to be built. Debug preview time is ignored in release builds. References: [Dart DateTime.now](https://api.dart.dev/dart-core/DateTime/DateTime.now.html), [Android time detection](https://source.android.com/docs/core/connect/time).
+The phone-clock reader and debug home-time override already exist. Coordinates map to the prayer location's IANA timezone offline, and the native alarm receivers re-register alarms after a reboot, a clock change or a timezone change (`TIME_SET` and `TIMEZONE_CHANGED`). Debug preview time is ignored in release builds. References: [Dart DateTime.now](https://api.dart.dev/dart-core/DateTime/DateTime.now.html), [Android time detection](https://source.android.com/docs/core/connect/time).
 
 ### Phase 1 — Building the day's schedule
 
@@ -84,9 +84,9 @@ One open item: every Supabase write above needs a signed-in `user_id`, and how t
 
 ### How the app knows what time it is
 
-The app reads **the phone's clock** whenever it needs the current time. This works without internet and does not require a separate time service. Android keeps the phone clock up to date when automatic date and time is enabled. Aladhan separately supplies when each prayer is due.
+The app reads **the phone's clock** whenever it needs the current time. This works without internet and does not require a separate time service. Android keeps the phone clock up to date when automatic date and time is enabled. The app calculates when each prayer is due on the phone itself, with `adhan_dart`.
 
-The home screen checks the clock every minute and when you return to the app, then chooses the matching sky image. The current-time reader already works. The planned prayer scheduling will use the timezone of your prayer location and the same phone clock as Android's alarms. If you manually set the phone clock incorrectly, the app will use that incorrect time too. The manual image-preview setting remains available during development and is ignored in the released app.
+The home screen checks the clock every minute and when you return to the app, then chooses the matching sky image. Prayer scheduling uses the timezone of your prayer location and the same phone clock as Android's alarms. If you manually set the phone clock incorrectly, the app will use that incorrect time too. The manual image-preview setting remains available during development and is ignored in the released app.
 
 ### Phase 1 — Getting today's times
 

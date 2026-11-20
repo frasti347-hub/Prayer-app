@@ -33,7 +33,7 @@
 | fire_count | INTEGER, default 0 | incremented on every ring, including delays |
 | first_fired_at | DATETIME, nullable | set once, never overwritten |
 | confirmed_at | DATETIME, nullable | |
-| response_bucket | TEXT, nullable | `bright_green` \| `green_yellow` \| `yellow_green` \| `yellow` \| `red` \| null while pending |
+| response_bucket | TEXT, nullable | `bright_green` \| `green_yellow` \| `yellow_green` \| `yellow` \| `red` \| `alarm_off` (the prayer passed with its alarm off, until answered in History) \| `self_reported` (answered "prayed" for an `alarm_off` prayer) \| null while pending |
 
 ### Cloud (Supabase / Postgres)
 
