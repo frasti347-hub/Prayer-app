@@ -2,6 +2,7 @@ package app.praymate.social
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import app.praymate.alarm.AlarmAccount
 import app.praymate.alarm.AlarmStore
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -15,6 +16,9 @@ object PrayerLockRepository {
     private val prayers = listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
     private fun unknown() = PrayerLockState(problem = "Refresh your prayer schedule in Praymate.")
     fun read(context: Context, now: Long = System.currentTimeMillis()): PrayerLockState {
+        // Signed out, no alarm rings and no prayer can be answered, so nothing may stay locked.
+        // Signing in or out commits through AlarmStore.change, which reads this again.
+        if (!AlarmAccount.signedIn(context)) return PrayerLockState()
         if (!AlarmStore.unlocked(context)) return PrayerLockState(problem = "Unlock your device to read the prayer schedule.")
         val file = context.getDatabasePath("prayer_app.db")
         if (!file.exists()) return unknown()
