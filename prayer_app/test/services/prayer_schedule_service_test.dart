@@ -265,6 +265,37 @@ void main() {
     }
   });
 
+  test('the poles themselves produce five ordered prayer times', () {
+    for (final latitude in [90.0, -90.0]) {
+      final settings = PrayerCalculationSettings(
+        latitude: latitude,
+        longitude: 0,
+        timeZone: 'UTC',
+      );
+      for (final date in [
+        DateTime.utc(2026, 3, 20),
+        DateTime.utc(2026, 6, 21),
+        DateTime.utc(2026, 12, 21),
+      ]) {
+        final times = PrayerScheduleService.calculate(
+          date,
+          settings,
+        ).values.toList();
+        for (var i = 1; i < times.length; i++) {
+          expect(
+            times[i].isAfter(times[i - 1]),
+            isTrue,
+            reason: '$latitude $date $i',
+          );
+        }
+        expect(
+          () => PrayerScheduleService.daylightFor(date, settings),
+          returnsNormally,
+        );
+      }
+    }
+  });
+
   test('short summer nights keep the location latitude', () {
     // Oslo's midsummer Isha falls a full day after Fajr; that is valid.
     final settings = PrayerCalculationSettings(

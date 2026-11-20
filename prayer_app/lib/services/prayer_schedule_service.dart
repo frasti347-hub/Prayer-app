@@ -185,22 +185,32 @@ class PrayerScheduleService {
         ? adhan.Madhab.hanafi
         : adhan.Madhab.shafi;
     final day = DateTime.utc(date.year, date.month, date.day);
-    adhan.PrayerTimes at(double latitude) => adhan.PrayerTimes(
-      coordinates: adhan.Coordinates(latitude, settings.longitude),
-      date: day,
-      calculationParameters: parameters,
-    );
+    adhan.PrayerTimes? at(double latitude) {
+      try {
+        return adhan.PrayerTimes(
+          coordinates: adhan.Coordinates(latitude, settings.longitude),
+          date: day,
+          calculationParameters: parameters,
+        );
+      } on ArgumentError {
+        // At exactly ±90° the hour angle overflows and DateTime.utc rejects it.
+        if (latitude.abs() <= _polarFallbackLimit) rethrow;
+        return null;
+      }
+    }
+
     // Near and inside the polar circles the sun can stay up or down all day.
     // adhan_dart 2.0.1 then returns finite but out-of-order times instead of
     // NaN, so its own polar resolution never runs. Move toward the equator in
     // half-degree steps, keeping the longitude, until the day is well formed.
     var latitude = settings.latitude;
     var times = at(latitude);
-    while (!_inOrder(times) && latitude.abs() > _polarFallbackLimit) {
+    while ((times == null || !_inOrder(times)) &&
+        latitude.abs() > _polarFallbackLimit) {
       latitude -= latitude.sign * 0.5;
       times = at(latitude);
     }
-    return times;
+    return times!;
   }
 
   static const _polarFallbackLimit = 48.0;
