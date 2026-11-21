@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
+import app.praymate.alarm.AlarmAccount
 import java.io.File
 
 object SocialBlockerChecks {
@@ -13,6 +14,8 @@ object SocialBlockerChecks {
             override fun getDatabasePath(name: String) = file
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
                 base.getSharedPreferences("social-checks-$name", mode)
+            // Keep the signed-in flag, which lives in device-protected storage, inside these checks.
+            override fun createDeviceProtectedStorageContext(): Context = this
         }
         file.delete()
         val isha = 1793224800000L // 2026-10-28 22:00 UTC = Oct 29 03:00 Karachi.
@@ -61,8 +64,8 @@ object SocialBlockerChecks {
             }
             check(FocusedAppWindow.otherPane(listOf(AppWindow(9, "org.example.notes", false, top),
                 AppWindow(7, "org.example.mail", true, bottom)), setOf("com.instagram.android")) == null)
-            check(SocialBlockerConfig.nameFor("com.instagram.lite") == "Instagram")
-            check(SocialBlockerConfig.nameFor("com.ss.android.ugc.trill") == "TikTok")
+            check(SocialBlockerConfig.nameFor(base, "com.instagram.lite") == "Instagram")
+            check(SocialBlockerConfig.nameFor(base, "com.ss.android.ugc.trill") == "TikTok")
             check(!ForegroundActivity.isTransient(base, base.packageName,
                 "app.praymate.MainActivity")) { "Praymate must not be mistaken for a temporary dialog" }
             val chooser = "com.google.android.gms.identitycredentials.ui.CredentialChooserActivity"
@@ -105,7 +108,10 @@ object SocialBlockerChecks {
                     }
                 }
             }
-            check(!PrayerLockRepository.read(context, isha).blocked) { "Missing database must fail open" }
+            AlarmAccount.sync(context, "social-check-user")
+            check(PrayerLockRepository.read(context, isha).let { !it.blocked && it.problem != null }) {
+                "Missing database must fail open"
+            }
             db().use {
                 it.execSQL("CREATE TABLE prayer_calculation_settings(time_zone TEXT)")
                 it.execSQL("INSERT INTO prayer_calculation_settings VALUES('Asia/Karachi')")
@@ -121,6 +127,12 @@ object SocialBlockerChecks {
             check(overnight.blocked && overnight.prayer == "Isha" && overnight.boundary == fajr) {
                 "Previous location-date Isha must cover overnight: $overnight"
             }
+            AlarmAccount.sync(context, null)
+            check(PrayerLockRepository.read(context, isha + 1000).let {
+                !it.blocked && it.boundary == null && it.problem == null
+            }) { "Signed out, nothing can be answered, so no app may be blocked" }
+            AlarmAccount.sync(context, "social-check-user")
+            check(PrayerLockRepository.read(context, isha + 1000).blocked) { "Signing back in must resume blocking" }
             check(PrayerLockRepository.read(context, fajr - 1).let {
                 it.blocked && it.prayer == "Isha" && it.boundary == fajr
             }) { "Isha must remain active until the instant Fajr begins" }
@@ -204,10 +216,11 @@ object SocialBlockerChecks {
                 SocialBlockerConfig.setApp(context, pkg, false)
                 check(!SocialBlockerConfig.read(context).blocks(pkg, pending)) { "$pkg must respect deselection" }
             }
-            return 39
+            return 41
         } finally {
             file.delete()
-            context.getSharedPreferences("prayer_social_blocker", Context.MODE_PRIVATE).edit().clear().commit()
+            for (name in listOf("prayer_social_blocker", "prayer_alarm_account", "prayer_alarm_session"))
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
         }
     }
 }

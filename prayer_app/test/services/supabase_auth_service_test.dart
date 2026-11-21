@@ -14,9 +14,13 @@ void main() {
   late SupabaseAuthService auth;
   final requests = <http.Request>[];
   var confirmationRequired = false;
+  var deleteAllowed = false;
+  var logoutFails = false;
   setUp(() {
     requests.clear();
     confirmationRequired = false;
+    deleteAllowed = false;
+    logoutFails = false;
     client = SupabaseClient(
       'https://example.supabase.co',
       'sb_publishable_test',
@@ -27,6 +31,7 @@ void main() {
       httpClient: MockClient((request) async {
         requests.add(request);
         if (request.url.path.endsWith('/rpc/delete_own_account')) {
+          if (deleteAllowed) return http.Response('', 204, request: request);
           return http.Response(
             jsonEncode({
               'code': 'PGRST202',
@@ -35,6 +40,9 @@ void main() {
             404,
             request: request,
           );
+        }
+        if (request.url.path.endsWith('/logout') && logoutFails) {
+          return http.Response('{}', 500, request: request);
         }
         if (request.url.path.endsWith('/logout') ||
             request.url.path.endsWith('/recover')) {
@@ -184,4 +192,23 @@ void main() {
       expect(auth.userId, accountA);
     },
   );
+  for (final failingLogout in [false, true]) {
+    test(
+      'a deleted account is signed out on this phone'
+      '${failingLogout ? ' even when the logout call fails' : ''}',
+      () async {
+        deleteAllowed = true;
+        logoutFails = failingLogout;
+        await restoreTestSession(client);
+        final event = auth.sessionEvents.first;
+        await auth.deleteAccount();
+        expect(await event, SessionEvent.signedOut);
+        expect(auth.userId, isNull);
+        expect(
+          requests.map((request) => request.url.path),
+          contains(endsWith('/logout')),
+        );
+      },
+    );
+  }
 }

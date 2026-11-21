@@ -18,7 +18,9 @@ class AlarmTestService implements PrayerHistoryService {
   bool _unlocked = false;
   Future<bool> unlock(String entered) async {
     if (!kDebugMode || entered != password) return false;
-    await PrayerAlarmService.channel.invokeMethod<void>('unlockTests');
+    if (PrayerAlarmService.supported) {
+      await PrayerAlarmService.channel.invokeMethod<void>('unlockTests');
+    }
     _unlocked = true;
     return true;
   }

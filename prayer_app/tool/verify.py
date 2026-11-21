@@ -188,7 +188,19 @@ def device_journey(serial, directory, record, checkpoint):
                 'Native instrumentation failed. See native.log.')
         record['checks'].append({'name': 'native alarm integration', 'status': 'PASS'})
         checkpoint()
+        output = device.adb('shell', 'am', 'instrument', '--user', created, '-w', '-e', 'socialOnly', 'true',
+                            PACKAGE + '.test/' + PACKAGE + '.alarm.AlarmInstrumentation', timeout=180)
+        (directory / 'social.log').write_text(output, encoding='utf-8')
+        require('Social blocker checks passed' in output and
+                not re.search(r'Exception|crashed|INSTRUMENTATION_CODE: 0', output, re.I),
+                'Social blocker checks failed. See social.log.')
+        record['checks'].append({'name': 'social blocker checks', 'status': 'PASS'})
+        checkpoint()
         device.shell('pm', 'revoke', '--user', created, PACKAGE, 'android.permission.POST_NOTIFICATIONS')
+        # The native checks take minutes, long enough for the screen to lock again.
+        device.shell('input', 'keyevent', 224)
+        device.shell('wm', 'dismiss-keyguard')
+        device.shell('input', 'swipe', 540, 1800, 540, 400, 300)
         device.shell('am', 'start', '--user', created, '-n', PACKAGE + '/.MainActivity')
         # Every page has the same Next label, so a tap sent mid-slide is lost.
         # Wait for each page's counter and let the slide finish first.

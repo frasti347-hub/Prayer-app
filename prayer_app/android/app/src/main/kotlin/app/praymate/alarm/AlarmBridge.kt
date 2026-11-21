@@ -90,9 +90,12 @@ object AlarmBridge {
                     val value: Any? = when (call.method) {
                         "flush" -> { AlarmStore.change(context) { }; null }
                         "syncUser" -> {
-                            // Signing in or out schedules or cancels every prayer alarm.
-                            if (AlarmAccount.sync(context, call.argument<String>("user"))) AlarmRuntime.reconcile(context)
-                            else emptyList<Long>()
+                            // Signing in or out schedules or cancels every prayer alarm and
+                            // starts or ends app blocking, even if the alarm store cannot open.
+                            if (AlarmAccount.sync(context, call.argument<String>("user"))) {
+                                app.praymate.social.SocialBlockerRuntime.reconcile(context)
+                                AlarmRuntime.reconcile(context)
+                            } else emptyList<Long>()
                         }
                         "currentUser" -> AlarmAccount.user(context)
                         "reconcile" -> AlarmRuntime.reconcile(context)

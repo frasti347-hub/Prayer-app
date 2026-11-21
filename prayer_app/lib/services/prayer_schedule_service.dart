@@ -1,4 +1,5 @@
 import 'package:adhan_dart/adhan_dart.dart' as adhan;
+import 'package:flutter/foundation.dart';
 
 import '../data/database_helper.dart';
 import '../data/prayer_calculation_settings.dart';
@@ -185,35 +186,49 @@ class PrayerScheduleService {
         ? adhan.Madhab.hanafi
         : adhan.Madhab.shafi;
     final day = DateTime.utc(date.year, date.month, date.day);
-    adhan.PrayerTimes at(double latitude) => adhan.PrayerTimes(
-      coordinates: adhan.Coordinates(latitude, settings.longitude),
-      date: day,
-      calculationParameters: parameters,
-    );
+    adhan.PrayerTimes? at(double latitude) {
+      try {
+        return adhan.PrayerTimes(
+          coordinates: adhan.Coordinates(latitude, settings.longitude),
+          date: day,
+          calculationParameters: parameters,
+        );
+      } on ArgumentError {
+        // At exactly Â±90Â° the hour angle overflows and DateTime.utc rejects it.
+        if (latitude.abs() <= _polarFallbackLimit) rethrow;
+        return null;
+      }
+    }
+
     // Near and inside the polar circles the sun can stay up or down all day.
     // adhan_dart 2.0.1 then returns finite but out-of-order times instead of
     // NaN, so its own polar resolution never runs. Move toward the equator in
     // half-degree steps, keeping the longitude, until the day is well formed.
     var latitude = settings.latitude;
     var times = at(latitude);
-    while (!_inOrder(times) && latitude.abs() > _polarFallbackLimit) {
+    while ((times == null || !_inOrder(times)) &&
+        latitude.abs() > _polarFallbackLimit) {
       latitude -= latitude.sign * 0.5;
       times = at(latitude);
     }
-    return times;
+    return times!;
   }
 
   static const _polarFallbackLimit = 48.0;
 
-  static bool _inOrder(adhan.PrayerTimes times) {
-    final sequence = [
-      times.fajr,
-      times.sunrise,
-      times.dhuhr,
-      times.asr,
-      times.maghrib,
-      times.isha,
-    ];
+  static bool _inOrder(adhan.PrayerTimes times) => wellFormedDay([
+    times.fajr,
+    times.sunrise,
+    times.dhuhr,
+    times.asr,
+    times.maghrib,
+    times.isha,
+  ]);
+
+  /// Whether Fajr, sunrise, Dhuhr, Asr, Maghrib and Isha strictly follow
+  /// each other, each within a day of the one before.
+  @visibleForTesting
+  static bool wellFormedDay(List<DateTime> sequence) {
     // A sunset weeks away still sorts after Asr, so bound each gap too. Short
     // summer nights put Isha a full day after Fajr, which is still valid.
     for (var i = 1; i < sequence.length; i++) {

@@ -23,6 +23,11 @@ if arguments.user <= 0:
 
 
 def adb(*args):
+    emulator = subprocess.check_output(
+        ["adb", "-s", SERIAL, "shell", "getprop", "ro.kernel.qemu"], text=True,
+    ).strip()
+    if emulator != '1':
+        raise RuntimeError(f'{SERIAL} is not an emulator. Refusing to drive it.')
     current = subprocess.check_output(
         ["adb", "-s", SERIAL, "shell", "am", "get-current-user"], text=True,
     ).strip()

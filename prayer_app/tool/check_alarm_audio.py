@@ -14,6 +14,11 @@ parser.add_argument('--seconds', type=int, default=0)
 args = parser.parse_args()
 if args.user <= 0 or not 0 <= args.seconds <= 600:
     parser.error('Use a disposable user and a duration from 0 to 600 seconds.')
+emulator = subprocess.check_output(
+    ['adb', '-s', 'emulator-5554', 'shell', 'getprop', 'ro.kernel.qemu'], text=True,
+).strip()
+if emulator != '1':
+    raise SystemExit('emulator-5554 is not an emulator. Refusing to read it.')
 started = time.monotonic()
 while True:
     dump = subprocess.check_output(
