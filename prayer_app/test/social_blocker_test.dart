@@ -14,6 +14,8 @@ void main() {
   final calls = <MethodCall>[];
   late Map<String, Object?> status;
   String? failingMethod;
+  // Whether the running Accessibility service can switch itself off.
+  var releaseWorks = true;
   test('the gap after sunrise is not reported as a missing schedule', () {
     SocialBlockerStatus status({required bool between}) =>
         SocialBlockerStatus.fromMap({
@@ -38,6 +40,7 @@ void main() {
 
   setUp(() {
     failingMethod = null;
+    releaseWorks = true;
     calls.clear();
     status = {
       'enabled': true,
@@ -84,6 +87,10 @@ void main() {
             ];
           }
           if (call.method == 'getIcons') return <String, Object?>{};
+          if (call.method == 'releaseAccessibility') {
+            if (releaseWorks) status['accessibility'] = false;
+            return releaseWorks;
+          }
           if (call.method == 'addApp') {
             final package = (call.arguments as Map)['package'] as String;
             (status['apps'] as List).add(<String, Object>{
@@ -524,21 +531,122 @@ void main() {
     expect(status['enabled'], isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('already granted manual access never shows a disclosure', (
-    tester,
-  ) async {
-    status['accessibility'] = true;
+  Future<void> openGrantedRow(WidgetTester tester, String key) async {
     await open(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await openPermissions(tester);
-    final access = find.byKey(const Key('social-blocker-accessibility'));
-    await tester.ensureVisible(access);
-    await tester.tap(access);
+    final row = find.byKey(Key(key));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(calls.where((c) => c.method.startsWith('open')), isEmpty);
+  }
+
+  testWidgets(
+    'a granted Accessibility row opens Android settings without a disclosure',
+    (tester) async {
+      status['accessibility'] = true;
+      await openGrantedRow(tester, 'social-blocker-accessibility');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        calls.where((c) => c.method.startsWith('open')).map((c) => c.method),
+        ['openAccessibility'],
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'a granted audio row opens Notification access without a disclosure',
+    (tester) async {
+      status['audioAccess'] = true;
+      await openGrantedRow(tester, 'social-blocker-audio-access');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        calls.where((c) => c.method.startsWith('open')).map((c) => c.method),
+        ['openNotificationAccess'],
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  Future<void> turnOff(WidgetTester tester) async {
+    status['enabled'] = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: PrayerTheme.dark,
+        home: const Scaffold(body: SocialBlockerSettings()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'turning off with both grants offers to remove them and removes both',
+    (tester) async {
+      status['accessibility'] = true;
+      status['audioAccess'] = true;
+      await turnOff(tester);
+      expect(status['enabled'], isFalse);
+      expect(find.text('Remove blocker access?'), findsOneWidget);
+      expect(
+        find.textContaining('Accessibility and Notification Access'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Remove access'));
+      await tester.pumpAndSettle();
+      expect(status['accessibility'], isFalse);
+      final methods = calls.map((c) => c.method).toList();
+      expect(
+        methods.indexOf('releaseAccessibility'),
+        lessThan(methods.indexOf('openNotificationAccess')),
+      );
+      expect(methods, isNot(contains('openAccessibility')));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets('keeping access after turning off leaves both grants alone', (
+    tester,
+  ) async {
+    status['accessibility'] = true;
+    status['audioAccess'] = true;
+    await turnOff(tester);
+    await tester.tap(find.text('Keep access'));
+    await tester.pumpAndSettle();
+    expect(status['enabled'], isFalse);
+    expect(status['accessibility'], isTrue);
+    expect(
+      calls.where(
+        (c) => c.method.startsWith('open') || c.method.startsWith('release'),
+      ),
+      isEmpty,
+    );
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('turning off with no grants left asks nothing', (tester) async {
+    await turnOff(tester);
+    expect(status['enabled'], isFalse);
+    expect(find.byType(AlertDialog), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets(
+    'a disconnected Accessibility service falls back to its Android settings',
+    (tester) async {
+      status['accessibility'] = true;
+      releaseWorks = false;
+      await turnOff(tester);
+      await tester.tap(find.text('Remove access'));
+      await tester.pumpAndSettle();
+      final methods = calls.map((c) => c.method).toList();
+      expect(methods, contains('releaseAccessibility'));
+      expect(methods, contains('openAccessibility'));
+      expect(methods, isNot(contains('openNotificationAccess')));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets(
     'incomplete status is a failed check rather than missing access',

@@ -40,3 +40,32 @@ Future<bool> showSocialBlockerDisclosure(
       ),
     ) ??
     false;
+
+/// Asked after the blocker is turned off while it still holds its access.
+/// [held] names the grants Praymate still has, such as 'Accessibility'.
+Future<bool> showSocialBlockerRelease(
+  BuildContext context, {
+  required List<String> held,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove blocker access?'),
+        content: Text(
+          'The blocker is off, but Praymate still has ${held.join(' and ')}. '
+          'Remove ${held.length == 1 ? 'it' : 'them'} now? Praymate asks again '
+          'when you turn the blocker back on.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep access'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove access'),
+          ),
+        ],
+      ),
+    ) ??
+    false;

@@ -25,7 +25,9 @@ class AlarmInstrumentation : Instrumentation() {
         if (socialOnly) {
             val result = Bundle()
             try {
-                result.putString("stream", "Social blocker checks passed: ${app.praymate.social.SocialBlockerChecks.run(targetContext)}")
+                val checks = app.praymate.social.SocialBlockerChecks.run(targetContext) +
+                    app.praymate.social.SocialBlockerReleaseCheck.run(this)
+                result.putString("stream", "Social blocker checks passed: $checks")
                 finish(Activity.RESULT_OK, result)
             } catch (error: Throwable) {
                 result.putString("stream", android.util.Log.getStackTraceString(error))

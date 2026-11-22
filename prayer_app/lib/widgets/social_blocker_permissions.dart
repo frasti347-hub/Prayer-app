@@ -32,14 +32,17 @@ class _SocialBlockerPermissionsState extends State<SocialBlockerPermissions> {
     super.dispose();
   }
 
+  /// A missing grant needs the disclosure first. A granted one opens its
+  /// Android page directly, where the user can turn it off.
   Future<void> open(bool audio) => controller.update(() async {
-    var status = await controller.repository.read();
-    if (!mounted || (audio ? status.audioAccess : status.accessibility)) return;
-    if (!await showSocialBlockerDisclosure(context, audio: audio) || !mounted) {
+    final status = await controller.repository.read();
+    if (!mounted) return;
+    final granted = audio ? status.audioAccess : status.accessibility;
+    if (!granted &&
+        (!await showSocialBlockerDisclosure(context, audio: audio) ||
+            !mounted)) {
       return;
     }
-    status = await controller.repository.read();
-    if (!mounted || (audio ? status.audioAccess : status.accessibility)) return;
     await (audio
         ? controller.repository.openNotificationAccess()
         : controller.repository.openAccessibility());
