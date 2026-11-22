@@ -95,11 +95,10 @@ void main() {
       for (final (family, files) in [
         ('Outfit', ['Regular', 'Medium', 'SemiBold', 'Bold']),
         ('Fraunces', ['SemiBold']),
-        ('SFRounded', ['SF-Pro-Rounded-Heavy']),
       ]) {
         final app = FontLoader(family);
         for (final file in files) {
-          final name = file.startsWith('SF') ? file : '$family-$file';
+          final name = '$family-$file';
           app.addFont(
             File('assets/fonts/$name.ttf')
                 .readAsBytes()

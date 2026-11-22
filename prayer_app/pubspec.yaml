@@ -100,10 +100,6 @@ flutter:
       fonts:
         - asset: assets/fonts/Fraunces-SemiBold.ttf
           weight: 600
-    - family: SFRounded
-      fonts:
-        - asset: assets/fonts/SF-Pro-Rounded-Heavy.ttf
-          weight: 900
 
   # To add assets to your application, add an assets section, like this:
   # assets:
