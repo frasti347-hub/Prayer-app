@@ -21,6 +21,7 @@ object SocialBlockerBridge {
                                 Settings.ACTION_ACCESSIBILITY_SETTINGS else Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                             result.success(null)
                         }
+                        "releaseAccessibility" -> result.success(PrayerAccessibilityService.release())
                         "listApps", "getIcons" -> {
                             apps.execute {
                                 try {

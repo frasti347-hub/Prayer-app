@@ -145,4 +145,9 @@ class SocialBlockerRepository {
       _channel.invokeMethod<void>('openAccessibility');
   Future<void> openNotificationAccess() =>
       _channel.invokeMethod<void>('openNotificationAccess');
+
+  /// Switches Praymate's Accessibility service off. Returns false when the
+  /// service is not running, and the user must turn it off in Settings.
+  Future<bool> releaseAccessibility() async =>
+      await _channel.invokeMethod<bool>('releaseAccessibility') ?? false;
 }

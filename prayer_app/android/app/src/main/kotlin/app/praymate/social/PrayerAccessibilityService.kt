@@ -17,7 +17,17 @@ import android.widget.Button
 import app.praymate.R
 
 class PrayerAccessibilityService : AccessibilityService() {
-    companion object { @Volatile var connected = false; private set }
+    companion object {
+        @Volatile var connected = false; private set
+        @Volatile private var running: PrayerAccessibilityService? = null
+
+        /** Turns the service off in Android's Accessibility settings. False when it is not running to do so. */
+        fun release(): Boolean {
+            val service = running ?: return false
+            service.disableSelf()
+            return true
+        }
+    }
     private var foreground: String? = null
     private var overlay: View? = null
     private val packages = mutableMapOf<Int, String>()
@@ -34,11 +44,14 @@ class PrayerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         connected = true
+        running = this
         SocialBlockerRuntime.observe(this, this) { state ->
-            val info = serviceInfo
             val events = if (state.config.active) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_WINDOWS_CHANGED else 0
-            if (info.eventTypes != events) { info.eventTypes = events; serviceInfo = info }
+            // Null once disableSelf() or Settings has cut the connection.
+            serviceInfo?.let { info ->
+                if (info.eventTypes != events) { info.eventTypes = events; serviceInfo = info }
+            }
             render(state)
             if (state.config.active) scheduleWindowRefresh()
         }
@@ -194,7 +207,9 @@ class PrayerAccessibilityService : AccessibilityService() {
         packages.clear(); activities.evictAll(); dialogOwners.evictAll()
         recentSelected = null
         activityFallback = null
-        connected = false; foreground = null; hide()
+        // A replaced instance can tear down after its successor connected.
+        if (running === this || running == null) { connected = false; running = null }
+        foreground = null; hide()
         SocialBlockerRuntime.remove(this)
         SocialBlockerRuntime.reconcile(this)
     }

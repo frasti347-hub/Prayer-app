@@ -8,6 +8,7 @@ import '../services/permission_setup_service.dart';
 import '../state/social_blocker_controller.dart';
 import '../navigation/prayer_tab_route.dart';
 import 'artwork_page.dart';
+import 'social_blocker_disclosure.dart';
 
 class SocialBlockerSettings extends StatefulWidget {
   const SocialBlockerSettings({super.key});
@@ -59,7 +60,26 @@ class _SocialBlockerSettingsState extends State<SocialBlockerSettings> {
       if (!status.accessibility || !status.audioAccess) return;
     }
     await _controller.repository.setEnabled(enabled);
+    if (!enabled) await _offerRelease();
   });
+
+  /// Android lets the Accessibility service switch itself off, but only the
+  /// user can remove Notification Access, so that page opens for them.
+  Future<void> _offerRelease() async {
+    final repository = _controller.repository;
+    final status = await repository.read();
+    if (!mounted || !(status.accessibility || status.audioAccess)) return;
+    final held = [
+      if (status.accessibility) 'Accessibility',
+      if (status.audioAccess) 'Notification Access',
+    ];
+    if (!await showSocialBlockerRelease(context, held: held)) return;
+    if (status.accessibility && !await repository.releaseAccessibility()) {
+      await repository.openAccessibility();
+      return;
+    }
+    if (status.audioAccess) await repository.openNotificationAccess();
+  }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
