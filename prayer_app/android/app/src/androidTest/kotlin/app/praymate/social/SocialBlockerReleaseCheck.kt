@@ -1,6 +1,7 @@
 package app.praymate.social
 
 import android.app.Instrumentation
+import android.app.UiAutomation
 import android.os.SystemClock
 import java.io.FileInputStream
 
@@ -11,8 +12,10 @@ import java.io.FileInputStream
 object SocialBlockerReleaseCheck {
     fun run(instrumentation: Instrumentation): Int {
         val context = instrumentation.targetContext
+        // The default UiAutomation connection unbinds every other Accessibility service.
+        val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         fun shell(command: String): String {
-            val output = instrumentation.uiAutomation.executeShellCommand(command)
+            val output = automation.executeShellCommand(command)
             return FileInputStream(output.fileDescriptor).use { it.readBytes().decodeToString().trim() }
                 .also { output.close() }
         }
