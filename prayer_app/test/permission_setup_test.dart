@@ -55,36 +55,50 @@ void main() {
   }
 
   testWidgets(
-    'denial stays on step; return with grant advances; skip reaches completion',
+    'startup waits for Android to confirm every required permission',
     (tester) async {
       final service = PermissionFixture();
-      var finished = false;
-      await show(tester, service, () async {
-        finished = true;
-      });
+      service.grants[DeviceSetting.locationServices] = 'Off';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PermissionGate(
+            service: service,
+            child: const Scaffold(body: Text('Destination')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Location access'), findsOneWidget);
       await tester.ensureVisible(find.text('Enable'));
       await tester.tap(find.text('Enable'));
       await tester.pumpAndSettle();
-      expect(find.text('Location access'), findsOneWidget);
       expect(service.requested, [DeviceSetting.locationPermission]);
-      expect(finished, isFalse);
-      service.grants[DeviceSetting.locationPermission] = 'Allowed';
-      leaveAndReturn(tester);
-      await tester.pumpAndSettle();
-      expect(find.text('Notifications'), findsOneWidget);
-      expect(service.requested.length, 1);
-      for (var i = 0; i < 5; i++) {
-        await tester.ensureVisible(find.text('Not now'));
-        await tester.tap(find.text('Not now'));
+      expect(
+        find.text('Access is still off. Enable it to continue.'),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      for (final (setting, title) in const [
+        (DeviceSetting.locationPermission, 'Location access'),
+        (DeviceSetting.locationServices, 'Location services'),
+        (DeviceSetting.notifications, 'Notifications'),
+        (DeviceSetting.exactAlarms, 'Exact alarms'),
+        (DeviceSetting.fullScreenAlarms, 'Full-screen alarms'),
+        (DeviceSetting.displayOverApps, 'Display over other apps'),
+        (DeviceSetting.batteryOptimisation, 'Background battery access'),
+      ]) {
+        expect(find.text(title), findsOneWidget);
+        expect(find.text('Not now'), findsNothing);
+        expect(find.text('Set up later'), findsNothing);
+        expect(find.text('Continue'), findsNothing);
+        expect(find.text('Destination'), findsNothing);
+        service.grants[setting] = setting == DeviceSetting.locationServices
+            ? 'On'
+            : 'Allowed';
+        leaveAndReturn(tester);
         await tester.pumpAndSettle();
       }
-      expect(find.text('Setup complete'), findsOneWidget);
-      expect(finished, isFalse);
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(finished, isTrue);
+      expect(find.text('Destination'), findsOneWidget);
     },
   );
 
@@ -130,6 +144,8 @@ void main() {
         finished = true;
       });
       expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Set up later'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
       expect(finished, isFalse);
       service.failRead = false;
       service.grants.addAll({
@@ -158,18 +174,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('skipped steps are checked again on the next visit', (
+  testWidgets('skipped blocker steps are checked again on the next visit', (
     tester,
   ) async {
     final service = PermissionFixture();
-    await show(tester, service, () async {});
+    await show(tester, service, () async {}, scope: PermissionScope.blocker);
     await tester.ensureVisible(find.text('Not now'));
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
-    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Social app audio pausing'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
-    await show(tester, service, () async {});
-    expect(find.text('Location access'), findsOneWidget);
+    await show(tester, service, () async {}, scope: PermissionScope.blocker);
+    expect(find.text('Social app blocking'), findsOneWidget);
     expect(service.requested, isEmpty);
   });
   testWidgets('gate silently continues when prayer grants already exist', (
@@ -296,7 +312,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Background battery access'), findsOneWidget);
-      expect(find.text('Not now'), findsOneWidget);
+      expect(find.text('Not now'), findsNothing);
       await tester.ensureVisible(find.text('Enable'));
       await tester.tap(find.text('Enable'));
       await tester.pumpAndSettle();

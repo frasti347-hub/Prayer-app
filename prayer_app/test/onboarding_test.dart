@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:prayer_app/main.dart';
 
+import 'support/app_lifecycle.dart';
 import 'support/fake_auth_service.dart';
 import 'support/social_blocker_platform.dart';
 
@@ -12,7 +13,9 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 void main() {
   const device = MethodChannel('prayer_app/device_settings');
+  var allGranted = false;
   setUp(() {
+    allGranted = false;
     mockSocialBlockerPlatform();
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -20,13 +23,13 @@ void main() {
         .setMockMethodCallHandler(
           device,
           (_) async => {
-            'locationPermission': false,
+            'locationPermission': allGranted,
             'locationServices': true,
-            'notifications': false,
-            'exactAlarms': false,
-            'fullScreenAlarms': false,
-            'displayOverApps': false,
-            'batteryOptimisation': false,
+            'notifications': allGranted,
+            'exactAlarms': allGranted,
+            'fullScreenAlarms': allGranted,
+            'displayOverApps': allGranted,
+            'batteryOptimisation': allGranted,
           },
         );
   });
@@ -82,13 +85,16 @@ void main() {
         await SharedPreferencesAsync().getBool('permission_setup_completed'),
         isNot(true),
       );
-      await tester.ensureVisible(find.text('Set up later'));
-      await tester.tap(find.text('Set up later'));
+      expect(find.text('Set up later'), findsNothing);
+      expect(find.text('Not now'), findsNothing);
+      allGranted = true;
+      leaveAndReturn(tester);
       await tester.pumpAndSettle();
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Log in'), findsNothing);
       expect(
-        Navigator.of(tester.element(find.text('Continue with Google'))).canPop(),
+        Navigator.of(tester.element(find.text('Continue with Google')))
+            .canPop(),
         isFalse,
       );
       expect(
@@ -96,8 +102,10 @@ void main() {
         isTrue,
       );
       await tester.pumpWidget(const SizedBox.shrink());
+      allGranted = false;
       await launch(tester);
       expect(find.text('Set up Praymate'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsNothing);
       expect(find.text('Next'), findsNothing);
     },
   );
@@ -114,18 +122,29 @@ void main() {
     expectImage('Images/1.png');
   });
 
-  testWidgets('restored account still receives unfinished permission setup', (
-    tester,
-  ) async {
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.withData({'onboarding_completed': true});
-    final auth = FakeAuthService()..userId = 'restored-account';
-    await tester.pumpWidget(MyApp(auth: auth));
-    await tester.pumpAndSettle();
-    expect(find.text('Set up Praymate'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await auth.events.close();
-  });
+  testWidgets(
+    'restored account remains gated if its session ends during setup',
+    (tester) async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            'onboarding_completed': true,
+          });
+      final auth = FakeAuthService()..userId = 'restored-account';
+      await tester.pumpWidget(MyApp(auth: auth));
+      await tester.pumpAndSettle();
+      expect(find.text('Set up Praymate'), findsOneWidget);
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      expect(find.text('Set up Praymate'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsNothing);
+      allGranted = true;
+      leaveAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await auth.events.close();
+    },
+  );
 
   testWidgets(
     'introductory pages use route transitions and support going back',

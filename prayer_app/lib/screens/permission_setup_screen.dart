@@ -163,6 +163,8 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
   String? _error;
   int _generation = 0;
 
+  bool get _canDefer => widget.scope == PermissionScope.blocker;
+
   List<_PermissionStep> get _activeSteps => _steps
       .where(
         (step) =>
@@ -258,14 +260,17 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
       await _refresh();
       if (mounted && !_granted(step) && _error == null) {
         setState(
-          () => _error =
-              'Access is still off. You can enable it or choose Not now.',
+          () => _error = _canDefer
+              ? 'Access is still off. You can enable it or choose Not now.'
+              : 'Access is still off. Enable it to continue.',
         );
       }
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error = 'Could not open this permission. Please try again or choose Not now.',
+          () => _error = _canDefer
+              ? 'Could not open this permission. Please try again or choose Not now.'
+              : 'Could not open this permission. Please try again.',
         );
       }
     } finally {
@@ -277,7 +282,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
   }
 
   Future<void> _skip() async {
-    if (_busy || _index < 0) return;
+    if (!_canDefer || _busy || _index < 0) return;
     final step = _activeSteps[_index];
     setState(() {
       _skipped.add(step.setting.name);
@@ -288,6 +293,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
 
   Future<void> _finish({bool deferred = false}) async {
     if (_busy || _finished) return;
+    if (deferred ? !_canDefer : _snapshot == null || _index >= 0) return;
     _finished = true;
     setState(() => _busy = true);
     try {
@@ -385,10 +391,11 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
                   label: 'Enable',
                   onPressed: _busy ? null : _enable,
                 ),
-                TextButton(
-                  onPressed: _busy ? null : _skip,
-                  child: const Text('Not now'),
-                ),
+                if (_canDefer)
+                  TextButton(
+                    onPressed: _busy ? null : _skip,
+                    child: const Text('Not now'),
+                  ),
               ] else ...[
                 PagePanel(
                   child: Column(
@@ -399,7 +406,9 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
                       Text('Setup complete', style: text.headlineSmall),
                       const SizedBox(height: 10),
                       Text(
-                        'You can change these choices in Settings → Permissions or Social app blocker. Skipped access may limit reminders or blocking.',
+                        _canDefer
+                            ? 'You can change these choices in Settings → Permissions or Social app blocker. Skipped access may limit reminders or blocking.'
+                            : 'You can review these permissions in Settings → App permissions.',
                         style: text.bodyMedium,
                       ),
                       for (final item in _activeSteps)
@@ -453,7 +462,7 @@ class _PermissionSetupScreenState extends State<PermissionSetupScreen> {
                 ),
               ],
               const SizedBox(height: 12),
-              if (step != null || _snapshot == null)
+              if (_canDefer && (step != null || _snapshot == null))
                 TextButton(
                   onPressed: _busy || _loading
                       ? null

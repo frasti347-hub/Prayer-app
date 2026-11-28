@@ -233,7 +233,7 @@ class _MyAppState extends State<MyApp> {
     } else if (event == SessionEvent.signedOut) {
       _recovering = false;
       _shownUser = null;
-      _replace(const IntroScreen());
+      _replace(const PermissionGate(child: IntroScreen()));
     } else if (!_recovering && _auth?.userId != _shownUser) {
       _shownUser = _auth?.userId;
       _replace(const PermissionGate(child: PostLoginScreen()));

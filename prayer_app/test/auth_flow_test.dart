@@ -16,6 +16,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'support/app_lifecycle.dart';
 import 'support/fake_auth_service.dart';
 import 'support/social_blocker_platform.dart';
 
@@ -60,11 +61,11 @@ void main() {
   Future<void> finish(WidgetTester tester) async =>
       tester.pumpWidget(const SizedBox.shrink());
 
-  Future<void> deferMissingPermissions(WidgetTester tester) async {
+  Future<void> grantStartupPermissions(WidgetTester tester) async {
     expect(find.text('Set up Praymate'), findsOneWidget);
     expect(find.text('Location access'), findsOneWidget);
-    await tester.ensureVisible(find.text('Set up later'));
-    await tester.tap(find.text('Set up later'));
+    allGranted = true;
+    leaveAndReturn(tester);
     await tester.pumpAndSettle();
   }
 
@@ -74,9 +75,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
     }
-    await tester.ensureVisible(find.text('Set up later'));
-    await tester.tap(find.text('Set up later'));
-    await tester.pumpAndSettle();
+    await grantStartupPermissions(tester);
   }
 
   testWidgets(
@@ -94,7 +93,6 @@ void main() {
       auth.pickedGoogleAccount = true;
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
-      await deferMissingPermissions(tester);
       expect(auth.userId, 'account-a');
       expect(find.byType(PostLoginScreen), findsOneWidget);
       await finish(tester);
@@ -108,14 +106,7 @@ void main() {
       addTearDown(() => SupabaseConfig.emailSignIn = false);
       await tester.pumpWidget(MyApp(auth: auth));
       await tester.pumpAndSettle();
-      for (var page = 0; page < 3; page++) {
-        await tester.ensureVisible(find.text('Next'));
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-      }
-      await tester.ensureVisible(find.text('Set up later'));
-      await tester.tap(find.text('Set up later'));
-      await tester.pumpAndSettle();
+      await passOnboarding(tester);
       await tester.ensureVisible(find.text('Log in'));
       await tester.tap(find.text('Log in'));
       await tester.pumpAndSettle();
@@ -146,7 +137,6 @@ void main() {
       await tester.ensureVisible(find.text('Sign in'));
       await tester.tap(find.text('Sign in'));
       await tester.pumpAndSettle();
-      await deferMissingPermissions(tester);
       expect(find.byType(PostLoginScreen), findsOneWidget);
       expect(find.byType(LoginScreen), findsNothing);
       await tester.tap(find.bySemanticsLabel('Settings'));
@@ -249,7 +239,7 @@ void main() {
       auth.userId = 'account-a';
       await tester.pumpWidget(MyApp(auth: auth));
       await tester.pumpAndSettle();
-      await deferMissingPermissions(tester);
+      await grantStartupPermissions(tester);
       expect(find.byType(PostLoginScreen), findsOneWidget);
       await auth.signOut();
       await tester.pumpAndSettle();
@@ -286,7 +276,7 @@ void main() {
       await tester.tap(find.text('Save password'));
       await tester.pumpAndSettle();
       expect(auth.password, 'updated-password123');
-      await deferMissingPermissions(tester);
+      await grantStartupPermissions(tester);
       expect(find.byType(PostLoginScreen), findsOneWidget);
       expect(find.byType(PasswordRecoveryScreen), findsNothing);
       await finish(tester);
