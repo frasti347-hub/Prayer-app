@@ -59,11 +59,18 @@ be separate migration files.
 - The Android manifest handles that callback for account confirmation and
   password recovery. Password recovery opens the new-password form.
 - Google sign-in uses Android's native account picker, so it needs no
-  callback. In Google Cloud, create two OAuth clients:
+  callback. In Google Cloud, create these OAuth clients:
   - A Web application client. Add the Supabase callback URL shown in the
     Google provider settings as an authorized redirect URI.
-  - An Android client with package name `app.praymate` and the SHA-1 of each
-    signing key (`keytool -list -v -keystore <keystore>`).
+  - An Android client with package name `app.praymate` for each signing key's
+    SHA-1: the debug key and the upload key (`keytool -list -v -keystore
+    <keystore>`), and the Play app signing key from Play Console under
+    Test and release > App integrity > App signing. Play re-signs every
+    download with that key. Without its client, the account picker closes
+    after a tap and sign-in silently does nothing. To confirm which key Play
+    used, install the app from Play on an emulator with the Play Store, pull
+    it with `adb shell pm path app.praymate` and `adb pull`, and run
+    `apksigner verify --print-certs base.apk`.
 - In Supabase, enable the Google provider with the Web client ID and secret.
   The secret belongs in Supabase, never in the app's `.env`.
 - Put the Web client ID in `.env` as `GOOGLE_WEB_CLIENT_ID`. It is public. The
