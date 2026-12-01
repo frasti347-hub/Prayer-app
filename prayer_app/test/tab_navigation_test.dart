@@ -438,4 +438,90 @@ void main() {
     );
     debugDefaultTargetPlatformOverride = null;
   });
+
+  // A scrolled Home has its artwork part way up the screen, so it cannot line
+  // up with the other page's. It fades out with Home's text instead of showing
+  // as a second Kaaba under the arriving page, and Home is back at the top,
+  // like every other tab, the next time it shows.
+  for (final tab in [PrayerTab.grid, PrayerTab.alarms]) {
+    testWidgets('a scrolled Home switches cleanly to ${tab.name} and back', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      tester.view.physicalSize = const Size(393, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final home = HomeFixture();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        home.dispose();
+        debugDefaultTargetPlatformOverride = null;
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: PrayerTheme.dark.copyWith(platform: TargetPlatform.android),
+          navigatorObservers: [appRouteObserver],
+          home: PostLoginScreen(controller: home),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _precacheArtwork(tester);
+      final homeHeader = _titleOn(PrayerTab.home);
+      final restingTop = tester.getRect(homeHeader).top;
+      ScrollPosition homeScroll() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(PostLoginScreen, skipOffstage: false),
+                  matching: find.byType(Scrollable, skipOffstage: false),
+                  skipOffstage: false,
+                )
+                .first,
+          )
+          .position;
+      Finder artOn(Type page) => find.descendant(
+        of: find.byType(page),
+        matching: find.byType(ArtworkImage),
+      );
+
+      for (var round = 0; round < 2; round++) {
+        await tester.drag(
+          find.byKey(const Key('home-today-heading')),
+          const Offset(0, -250),
+        );
+        await tester.pumpAndSettle();
+        expect(homeScroll().pixels, greaterThan(100), reason: 'round $round');
+
+        await _select(tester, tab);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        final arrivingPage = tab == PrayerTab.grid
+            ? HeatmapScreen
+            : AlarmsScreen;
+        expect(
+          _opacity(tester, artOn(PostLoginScreen)),
+          lessThan(.01),
+          reason: 'round $round: scrolled Home art must not ghost',
+        );
+        final midArt = tester.getRect(artOn(arrivingPage));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(artOn(arrivingPage)),
+          midArt,
+          reason: 'round $round: art must not resize from a scrolled page',
+        );
+        expect(homeScroll().pixels, 0, reason: 'round $round');
+
+        await _select(tester, PrayerTab.home);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        final homeArt = tester.getRect(artOn(PostLoginScreen));
+        final leavingArt = tester.getRect(artOn(arrivingPage));
+        expect(homeArt, leavingArt, reason: 'round $round: one picture');
+        await tester.pumpAndSettle();
+        expect(tester.getRect(homeHeader).top, restingTop);
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 }

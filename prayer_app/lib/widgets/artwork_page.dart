@@ -93,6 +93,7 @@ class SharedArtwork extends StatelessWidget {
       final own = constraints.maxHeight;
       if (route == null) return ArtworkImage(asset: asset);
       PageArtwork.setHeight(route, own);
+      PageArtwork.setScroll(route, Scrollable.maybeOf(context)?.position);
       return AnimatedBuilder(
         animation: Listenable.merge([
           route.animation,
@@ -141,11 +142,8 @@ class PageMotion extends StatelessWidget {
         var opacity = 1.0;
         if (change != null) {
           final t = change.progress;
-          final shown = change.arriving
-              ? TabMotion.enter.transform(t)
-              : 1 - TabMotion.leave.transform(t);
           // The tab route on top fades as a whole, artwork included.
-          if (!change.onTop) opacity = shown;
+          if (!change.onTop) opacity = PageArtwork.shown(change);
           if (!still) {
             offset =
                 TabMotion.drop *
@@ -160,6 +158,29 @@ class PageMotion extends StatelessWidget {
           child: Transform.translate(offset: Offset(0, offset), child: child),
         );
       },
+      child: child,
+    );
+  }
+}
+
+/// The artwork and its shade on a page under a tab switch. They stay whole
+/// while both pages draw the artwork in one place, and fade with the page's
+/// text when this page is scrolled and its artwork sits elsewhere.
+class ArtworkFade extends StatelessWidget {
+  const ArtworkFade({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route == null) return child;
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        route.animation,
+        PageArtwork.leavingOf(route),
+      ]),
+      builder: (context, child) =>
+          Opacity(opacity: PageArtwork.artworkOpacity(route), child: child),
       child: child,
     );
   }
@@ -304,13 +325,15 @@ class ArtworkPage extends StatelessWidget {
                   SizedBox(
                     height: band,
                     width: double.infinity,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: [
-                        SharedArtwork(asset: asset),
-                        const ArtworkShade(),
-                      ],
+                    child: ArtworkFade(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        clipBehavior: Clip.none,
+                        children: [
+                          SharedArtwork(asset: asset),
+                          const ArtworkShade(),
+                        ],
+                      ),
                     ),
                   ),
                   Positioned(

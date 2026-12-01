@@ -42,6 +42,21 @@ abstract final class PageArtwork {
   static double? heightOf(Route<dynamic>? route) =>
       route == null ? null : _heights[route];
 
+  // The scroll view each page's artwork sits in, if it scrolls with the page.
+  static final _scrolls = Expando<ScrollPosition>();
+
+  static void setScroll(Route<dynamic> route, ScrollPosition? position) =>
+      _scrolls[route] = position;
+
+  /// Whether the page in [route] shows its artwork where it rests, at the top
+  /// of the screen. A scrolled page has it part way up, where it cannot line
+  /// up with the other page's artwork during a switch.
+  static bool atRest(Route<dynamic> route) {
+    final position = _scrolls[route];
+    if (position == null || !position.hasContentDimensions) return true;
+    return (position.pixels - position.minScrollExtent).abs() < .5;
+  }
+
   static final _leaving = Expando<ProxyAnimation>();
 
   /// Runs from 0 to 1 while a tab route opens over [route], and back while
@@ -113,10 +128,25 @@ abstract final class PageArtwork {
     final change = switchOf(route);
     final other = change == null ? null : heightOf(change.other);
     if (change == null || other == null) return own;
+    if (!atRest(route) || !atRest(change.other)) return own;
     final from = change.arriving ? other : own;
     final to = change.arriving ? own : other;
     if (reduceMotion) return to;
     return lerpDouble(from, to, TabMotion.artwork.transform(change.progress))!;
+  }
+
+  /// How much of a page's text shows at this point of [change].
+  static double shown(TabSwitch change) => change.arriving
+      ? TabMotion.enter.transform(change.progress)
+      : 1 - TabMotion.leave.transform(change.progress);
+
+  /// The opacity of the artwork for the page in [route]. It stays whole when
+  /// both pages draw it in one place. A scrolled page under the tab route has
+  /// it elsewhere, so there it fades with the page's text.
+  static double artworkOpacity(ModalRoute<dynamic> route) {
+    final change = switchOf(route);
+    if (change == null || change.onTop || atRest(route)) return 1;
+    return shown(change);
   }
 }
 
