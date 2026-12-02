@@ -60,6 +60,16 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
   Timer? _clockTimer;
   ModalRoute<dynamic>? _route;
   bool _tracedTimes = false;
+  final ScrollController _scroll = ScrollController();
+
+  /// Once another tab fully covers Home, Home goes back to the top, so it
+  /// returns the way every other tab opens and its artwork lines up with the
+  /// tab it comes back from.
+  void _scrollToTopWhenCovered(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _scroll.hasClients) {
+      _scroll.jumpTo(0);
+    }
+  }
 
   void _openGrid() {
     final openGrid = widget.onOpenGrid;
@@ -123,8 +133,16 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
     final route = ModalRoute.of(context);
     if (route == _route) return;
     appRouteObserver.unsubscribe(this);
+    final previous = _route;
+    if (previous != null) {
+      PageArtwork.leavingOf(previous)
+          .removeStatusListener(_scrollToTopWhenCovered);
+    }
     _route = route;
-    if (route != null) appRouteObserver.subscribe(this, route);
+    if (route != null) {
+      appRouteObserver.subscribe(this, route);
+      PageArtwork.leavingOf(route).addStatusListener(_scrollToTopWhenCovered);
+    }
   }
 
   @override
@@ -155,6 +173,12 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
     _clockTimer?.cancel();
     _lifecycle.dispose();
     appRouteObserver.unsubscribe(this);
+    final route = _route;
+    if (route != null) {
+      PageArtwork.leavingOf(route)
+          .removeStatusListener(_scrollToTopWhenCovered);
+    }
+    _scroll.dispose();
     if (widget.controller == null) _controller.dispose();
     super.dispose();
   }
@@ -192,6 +216,7 @@ class _PostLoginScreenState extends State<PostLoginScreen> with RouteAware {
             top: false,
             bottom: false,
             child: SingleChildScrollView(
+              controller: _scroll,
               child: _HomeLayout(
                 hero: PrayerSkyHero(
                   now: _controller.now,

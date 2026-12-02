@@ -1,6 +1,6 @@
 ---
 name: verify-prayer
-description: Verify Prayer app's Android UI with isolated emulator journeys and host checks for schedules, alarms, permissions, saved data, authentication, and history. Use after changing a user flow or investigating device behavior.
+description: Verify Prayer app's Android UI with isolated emulator journeys and host checks for schedules, alarms, permissions, saved data, authentication, history, and tab navigation. Use after changing a user flow or investigating device behavior.
 ---
 
 # Verify Prayer
@@ -9,7 +9,7 @@ Read [the feature map](features/README.md) before choosing checks. Run commands 
 
 ## Launch
 
-Use Flutter compatible with Dart `^3.13.1`, Python 3.10+, Java, Android SDK platform tools on PATH, and Node. This machine has Flutter 3.47.7, Dart 3.13.5, and `Pixel_API_36`. Resolve missing packages with `flutter pub get` and `npm ci --ignore-scripts` in `supabase/tests/`.
+Use Flutter compatible with Dart `^3.13.1`, Python 3.10+, Java, Android SDK platform tools on PATH, and Node. This machine has Flutter 3.47.7, Dart 3.13.5, `Pixel_API_36`, and `PrayerVerify_API_36`. Set the variables in the block below first, then resolve missing packages with `flutter pub get` and `npm ci --ignore-scripts` in `supabase/tests/`. Without `FLUTTER_WINDOWS=false`, `pub get` in a fresh worktree stops at a Windows symlink error after writing `.dart_tool/package_config.json` but before generating `android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java`. Tests still pass, but every APK built with `--no-pub` then loads no plugins and shows `Unable to open the app. Tap to retry.` `pub get` also rewrites the tracked `macos/Flutter/GeneratedPluginRegistrant.swift`; restore it with `git checkout` before committing.
 
 ```powershell
 $env:FLUTTER_WINDOWS = 'false'
@@ -28,6 +28,8 @@ $verifyEmulator.Id | Set-Content "$verifySession/emulator.pid"
 ```
 
 Wait in bounded intervals for `adb devices -l` to show `emulator-5554 device` and `adb -s emulator-5554 shell getprop sys.boot_completed` to return `1`. Use the actual assigned serial consistently if different. Never double-launch an AVD still booting.
+
+`Pixel_API_36` is the development emulator. Its `app.praymate` may be a release build signed with the upload key, and then the runner's debug APK fails to install with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Uninstalling it deletes that user's signed-in data, so run the runner on `PrayerVerify_API_36` instead: the same `google_apis` API 36 userdebug image, kept only for these journeys. Start it with the command above, replacing the AVD name. Check `pm path app.praymate` and `apksigner verify --print-certs` on the backup before replacing anything.
 
 Use an idle development emulator exclusively. Two journeys cannot share its active user, installed APK, screen, or audio. Separate AVDs with distinct serials work with `verify.py` and `verify_doctor.py`; the older interactive helpers are fixed to `emulator-5554`. Never drive a phone with these helpers.
 
@@ -50,7 +52,7 @@ Stop if an existing installation uses split APKs or cannot be backed up. Then ru
 python tool/verify.py --android emulator-5554
 ```
 
-This runs analysis, Flutter tests, local PostgreSQL checks, both APK builds, native instrumentation, and the UI journey. It creates an empty disposable Android user; normal app initialization creates SQLite and preferences. No `.env`, hosted credentials, signed-in account, GPS fix, or seed rows are needed for the test-alarm path. Ready means three `Next` actions and `Set up later` on permission setup reach `Log in`, the doctor matches the installed APK, and `Alarm test tools` unlocks. Boot readiness alone is insufficient.
+This runs analysis, Flutter tests, local PostgreSQL checks, both APK builds, native instrumentation, and the UI journey. It creates an empty disposable Android user; normal app initialization creates SQLite and preferences. No `.env`, hosted credentials, signed-in account, GPS fix, or seed rows are needed for the test-alarm path. Startup setup (`Set up Praymate`) asks for every prayer permission on every launch and has no skip, so the runner grants notifications, location, exact alarms, full-screen alerts, and overlay access, and turns on location services for its user. It declines Google's `Location Accuracy` prompt whenever that covers the app. Ready means three `Next` actions, setup stopping on `Notifications` while notifications are revoked, then `Continue with Google` once they are granted, the doctor matching the installed APK, and `Alarm test tools` unlocking. Boot readiness alone is insufficient.
 
 Cleanup below is required after success or failure. Host-only checks use `python tool/verify.py`. To prove the device feature independently after a host failure, preserve that failure, build current APKs, and run the full device journey:
 
@@ -73,7 +75,7 @@ $verifyUser = [int](adb -s emulator-5554 shell am get-current-user)
 python tool/verify_doctor.py --android emulator-5554 --user $verifyUser
 ```
 
-Require exit 0 and JSON `status: PASS`. Reading the current user grants no drive ownership. For an interrupted journey, use its recorded `android.test_user` as the expected user instead. The runner calls this doctor after reaching `Log in` and saves its result in `results.json`. A hash mismatch identifies a stale or differently configured build. For a restored development APK, pass `--apk "$verifySession/original-app.apk"`.
+Require exit 0 and JSON `status: PASS`. Reading the current user grants no drive ownership. For an interrupted journey, use its recorded `android.test_user` as the expected user instead. The runner calls this doctor after reaching `Continue with Google` and saves its result in `results.json`. A hash mismatch identifies a stale or differently configured build. For a restored development APK, pass `--apk "$verifySession/original-app.apk"`.
 
 Run the doctor first whenever the instance looks wrong. Inspect `results.json`, `native.log`, and failure captures. Instrumentation must contain `native alarm integration checks passed.` without crash/failure markers. A zero shell exit alone is insufficient.
 
@@ -81,7 +83,7 @@ Run the doctor first whenever the instance looks wrong. Inspect `results.json`, 
 
 The runner matches enabled, unambiguous Android accessibility `text` or `content-desc`, then taps bounds from the fresh accessibility tree. It drives the real debug APK, not a screenshot fixture.
 
-The [alarm recipe](features/alarms.md) follows `Next` three times, `Alarm test tools`, `Unlock`, and `Ring test alarm in 10 seconds`. It checks denied notifications, restores access, rings while locked, cancels `Delay` without silencing, accepts `1 min`, waits for another ring, confirms `I'm praying`, and opens `View test history`. The debug-tools password defaults to `prayer-test-2026` and can be overridden through `PRAYER_TEST_PASSWORD`. It is not an account password.
+The [alarm recipe](features/alarms.md) follows `Next` three times, checks that startup setup holds on `Notifications` while they are denied, grants them, then follows `Alarm test tools`, `Unlock`, and `Ring test alarm in 10 seconds`. It rings while locked, cancels `Delay` without silencing, accepts `1 min`, waits for another ring, confirms `I'm praying`, and opens `View test history`. Revoking a runtime permission kills the app, and the shell cannot block one notification channel, so the test tools' own denial message cannot be reached on a device, and no test covers it. The debug-tools password defaults to `prayer-test-2026`. The app reads it at build time (`--dart-define=PRAYER_TEST_PASSWORD=...`), and the runner types the `PRAYER_TEST_PASSWORD` shell variable, so set both or neither. It is not an account password.
 
 The runner checks started, unmuted alarm-stream playback during both rings and stopped playback after confirmation. It copies SQLite after stopping its own user's app and requires one `Fajr / green_yellow` test response and zero real prayer instances.
 

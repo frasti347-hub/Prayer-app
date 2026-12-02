@@ -7,6 +7,7 @@ Run `python tool/verify.py` from `prayer_app/` for host checks. Add `--android e
 - Follow the parent skill's launch, APK backup, doctor, and cleanup instructions.
 - Use an API 33+ development emulator exclusively. The runner creates an empty Android user and records ownership before switching to it.
 - Normal app initialization creates local storage. No account, location, schedule, or cloud history is seeded by the device runner.
+- Startup setup requires every prayer permission on every launch, with no skip. The runner grants them through the shell for its user.
 - The test-alarm journey is usable from signed-out onboarding. A journey requiring a real schedule or account must report the missing precondition, rather than replace it with test history.
 - Separate host fixtures from device proof. Widget tests replace existing external-service boundaries; native instrumentation seeds disposable prayer rows.
 
@@ -18,6 +19,7 @@ Run `python tool/verify.py` from `prayer_app/` for host checks. Add `--android e
 - [Saved data](saved-data.md) covers durable state, rollback, and account ownership.
 - [Authentication](authentication.md) covers sign-in, sessions, recovery, and sign-out.
 - [Prayer history](history.md) covers both Today entry points, labelled outcomes, pagination, missed totals, and separate test history.
+- [Tab navigation](navigation.md) covers bottom-bar switching, its timeline, and switching from a scrolled page.
 
 ## Driving and proof conventions
 

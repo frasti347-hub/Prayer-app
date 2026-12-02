@@ -145,20 +145,27 @@ class PrayerSkyHero extends StatelessWidget {
             color: palette.background,
             child: Stack(
               children: [
-                Positioned.fill(child: SharedArtwork(asset: asset)),
                 Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          const Color(0xFF0A1428).withValues(alpha: .30),
-                          const Color(0xFF0A1428).withValues(alpha: .10),
-                          Colors.transparent,
-                        ],
-                        stops: const [0, .30, .45],
-                      ),
+                  child: ArtworkFade(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        SharedArtwork(asset: asset),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                const Color(0xFF0A1428).withValues(alpha: .30),
+                                const Color(0xFF0A1428).withValues(alpha: .10),
+                                Colors.transparent,
+                              ],
+                              stops: const [0, .30, .45],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
