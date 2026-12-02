@@ -66,14 +66,30 @@ class Device:
         clickable = [n for n in matches if n.get('clickable') == 'true']
         return clickable or matches
 
+    def dismiss_location_accuracy(self, root):
+        """Declines Google's Location Accuracy prompt, which can cover the app
+        whenever location services are on. Returns whether it was showing."""
+        if not any('Location Accuracy' in (n.get('text') or '') for n in root.iter('node')):
+            return False
+        declines = self.matches(root, 'No thanks')
+        if len(declines) != 1:
+            return False
+        self.tap_node(declines[0])
+        self.event('Declined the Location Accuracy prompt')
+        return True
+
     def wait(self, label, timeout=25):
         deadline = time.monotonic() + timeout
         last = ''
         while time.monotonic() < deadline:
             try:
-                nodes = self.matches(self.nodes(), label)
+                root = self.nodes()
+                nodes = self.matches(root, label)
                 if len(nodes) == 1:
                     return nodes[0]
+                if self.dismiss_location_accuracy(root):
+                    time.sleep(.8)
+                    continue
                 last = f'{len(nodes)} matching controls'
             except (AssertionError, RuntimeError) as error:
                 last = str(error)
@@ -176,10 +192,14 @@ def device_journey(serial, directory, record, checkpoint):
         device.shell('input', 'keyevent', 224)
         device.shell('wm', 'dismiss-keyguard')
         device.shell('input', 'swipe', 540, 1800, 540, 400, 300)
-        for permission in ['POST_NOTIFICATIONS']:
+        # Startup setup asks for every prayer permission, location included, and
+        # has no skip, so the test user gets them all here. Battery access is
+        # already allowed on a new user.
+        for permission in ['POST_NOTIFICATIONS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION']:
             device.shell('pm', 'grant', '--user', created, PACKAGE, f'android.permission.{permission}')
         for operation in ['SCHEDULE_EXACT_ALARM', 'USE_FULL_SCREEN_INTENT', 'SYSTEM_ALERT_WINDOW']:
             device.shell('appops', 'set', '--user', created, PACKAGE, operation, 'allow')
+        device.shell('cmd', 'location', 'set-location-enabled', 'true', '--user', created)
         output = device.adb('shell', 'am', 'instrument', '--user', created, '-w',
                             PACKAGE + '.test/' + PACKAGE + '.alarm.AlarmInstrumentation', timeout=180)
         (directory / 'native.log').write_text(output, encoding='utf-8')
@@ -208,21 +228,24 @@ def device_journey(serial, directory, record, checkpoint):
             device.wait(f'{page} / 3')
             time.sleep(.8)
             device.tap('Next')
-        device.tap('Set up later')
+        # Without notifications, startup setup stops on that step and has no
+        # skip. Revoking kills the app, so denial is only reachable here.
+        device.wait('Set up Praymate')
+        device.wait('Notifications')
+        require(not device.matches(device.nodes(), 'Continue with Google'),
+                'Startup setup let the app continue without notifications.')
+        require(not device.playing(), 'Alarm playback started while notifications were denied.')
+        device.capture(directory, 'notification-denied')
+        device.shell('pm', 'grant', '--user', created, PACKAGE, 'android.permission.POST_NOTIFICATIONS')
+        event('Granted notifications')
+        # Setup rechecks access when the app returns to the foreground.
+        device.shell('input', 'keyevent', 3)
+        time.sleep(1)
+        device.shell('am', 'start', '--user', created, '-n', PACKAGE + '/.MainActivity')
         device.wait('Continue with Google')
         record['doctor'] = doctor(serial, created, apk)
         checkpoint()
         device.capture(directory, 'onboarding-complete')
-        device.tap('Alarm test tools')
-        device.unlock_tools()
-        device.tap('Ring test alarm in 10 seconds')
-        device.scroll_to('Could not complete this test. Check alarm permissions and try again.')
-        time.sleep(12)
-        require(not device.playing(), 'A denied test request started alarm playback.')
-        require(not device.matches(device.nodes(), "I'm praying"), 'A denied test request opened an alarm.')
-        device.capture(directory, 'notification-denied')
-        device.shell('pm', 'grant', '--user', created, PACKAGE, 'android.permission.POST_NOTIFICATIONS')
-        device.shell('input', 'keyevent', 4)
         device.tap('Alarm test tools')
         device.unlock_tools()
         device.tap('Ring test alarm in 10 seconds')
