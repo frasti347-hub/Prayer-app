@@ -71,10 +71,11 @@ sealed interface WidgetState {
         private fun mark(prayer: SavedPrayer, account: String, now: Long): Mark {
             val owned = prayer.owner == account
             return when {
+                // A changed calculation can move an answered prayer later. Home hides its outcome too.
+                prayer.time > now -> Mark.UPCOMING
                 owned && prayer.status == "confirmed" -> Mark.PRAYED
                 // The alarm was off, so nobody knows whether it was prayed.
                 owned && prayer.status == "missed" && prayer.bucket != "alarm_off" -> Mark.MISSED
-                prayer.time > now -> Mark.UPCOMING
                 else -> Mark.UNANSWERED
             }
         }

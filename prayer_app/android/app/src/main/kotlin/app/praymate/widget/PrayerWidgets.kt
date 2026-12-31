@@ -31,7 +31,8 @@ object PrayerWidgets {
     const val OPEN_TODAY = "app.praymate.OPEN_TODAY"
     const val TICK = "app.praymate.WIDGET_TICK"
     private const val TAG = "PrayerWidgets"
-    private const val RETRY = 15 * 60_000L
+    private const val RETRY = 60_000L
+    private const val INEXACT_WINDOW = 10 * 60_000L
     private const val RENEW_BEFORE = 3 * 86_400_000L
     private const val RENEW_EVERY = 12 * 3_600_000L
     private const val MAX_WIDTH_PX = 1400
@@ -66,7 +67,15 @@ object PrayerWidgets {
             val saved = saved(context, now)
             val state = WidgetState.at(now, saved, AlarmAccount.user(context))
             val art = PrayerWidgetArt(context)
-            placed.forEach { (size, ids) -> ids.forEach { manager.updateAppWidget(it, views(context, manager, it, art, state, size)) } }
+            placed.forEach { (size, ids) -> ids.forEach { id ->
+                try {
+                    manager.updateAppWidget(id, views(context, manager, id, art, state, size))
+                } catch (error: Throwable) {
+                    // Running out of memory here must not end the process, which
+                    // can be ringing an alarm. The other widgets still update.
+                    Log.w(TAG, "Could not draw a widget", error)
+                }
+            } }
             waitUntil(context, (state as? WidgetState.Times)?.changesAt)
             if (saved.isNotEmpty() && saved.maxOf { it.time } < now + RENEW_BEFORE) renew(context, now)
         } catch (error: Exception) {
@@ -142,7 +151,9 @@ object PrayerWidgets {
     }
 
     private fun openToday(context: Context): PendingIntent = PendingIntent.getActivity(context, 0,
-        Intent(context, MainActivity::class.java).setAction(OPEN_TODAY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(context, MainActivity::class.java).setAction(OPEN_TODAY)
+            // Reuses the open app even when a settings page covers it.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     /**
@@ -159,7 +170,7 @@ object PrayerWidgets {
         } catch (_: SecurityException) {
             // Exact alarm access was turned off between the check and the call.
         }
-        manager.set(AlarmManager.RTC, at, tick)
+        manager.setWindow(AlarmManager.RTC, at, INEXACT_WINDOW, tick)
     }
 
     /**

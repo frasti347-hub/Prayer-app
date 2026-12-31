@@ -8,6 +8,7 @@ import 'package:prayer_app/screens/intro_screen.dart';
 import 'package:prayer_app/screens/login_screen.dart';
 import 'package:prayer_app/screens/password_recovery_screen.dart';
 import 'package:prayer_app/screens/post_login_screen.dart';
+import 'package:prayer_app/screens/settings_screen.dart';
 import 'package:prayer_app/services/auth_service.dart';
 import 'package:prayer_app/services/backend_services.dart';
 import 'package:prayer_app/state/auth_controller.dart';
@@ -252,6 +253,52 @@ void main() {
       await finish(tester);
     },
   );
+
+  Future<void> tapHomeScreenWidget(WidgetTester tester) async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'prayer_app/widgets',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('openToday'),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a home screen widget tap returns to Today', (tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({
+          'onboarding_completed': true,
+          'permission_setup_completed': true,
+        });
+    auth.userId = 'account-a';
+    await tester.pumpWidget(MyApp(auth: auth));
+    await tester.pumpAndSettle();
+    await grantStartupPermissions(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tapHomeScreenWidget(tester);
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(find.byType(PostLoginScreen), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('a home screen widget tap keeps a half-filled login form', (
+    tester,
+  ) async {
+    SupabaseConfig.emailSignIn = true;
+    addTearDown(() => SupabaseConfig.emailSignIn = false);
+    await tester.pumpWidget(MyApp(auth: auth));
+    await tester.pumpAndSettle();
+    await passOnboarding(tester);
+    await tester.ensureVisible(find.text('Log in'));
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    await tapHomeScreenWidget(tester);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await finish(tester);
+  });
 
   testWidgets(
     'recovery callback takes precedence over a sign-in event and updates password',

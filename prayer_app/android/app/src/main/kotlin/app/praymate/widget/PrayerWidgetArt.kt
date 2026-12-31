@@ -71,7 +71,7 @@ class PrayerWidgetArt(private val context: Context) {
         canvas.scale(scale, scale)
         canvas.translate(-view.left, -view.top)
         when (state) {
-            is WidgetState.NoTimes -> drawMessage(canvas, state, size)
+            is WidgetState.NoTimes -> drawMessage(canvas, state, size, view)
             is WidgetState.Times -> if (size == WidgetSize.WIDE) drawWide(canvas, state, view) else drawSmall(canvas, state, view)
         }
         canvas.restore()
@@ -183,9 +183,10 @@ class PrayerWidgetArt(private val context: Context) {
         canvas.drawText(value, x, baseline, paint)
     }
 
-    private fun drawMessage(canvas: Canvas, state: WidgetState.NoTimes, size: WidgetSize) {
+    private fun drawMessage(canvas: Canvas, state: WidgetState.NoTimes, size: WidgetSize, view: RectF) {
         canvas.drawColor(0xFF353B56.toInt())
         val x = size.width / 2
+        canvas.translate(0f, view.top / 2)
         val width = size.width - 24f
         text(canvas, context.getString(if (state.expired) R.string.prayer_widget_out_of_date else R.string.prayer_widget_no_times), x, 78f, 18f, semiBold, CREAM, width)
         val lines = context.getString(if (state.expired) R.string.prayer_widget_expired else R.string.prayer_widget_no_location).split('\n')

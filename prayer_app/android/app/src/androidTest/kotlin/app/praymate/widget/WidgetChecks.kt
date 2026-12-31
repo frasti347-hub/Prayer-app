@@ -57,7 +57,9 @@ object WidgetChecks {
         val outcomes = with(
             "Fajr" to { copy(status = "confirmed", bucket = "bright_green", owner = ME) },
             "Dhuhr" to { copy(status = "missed", bucket = "red", owner = ME) },
-            "Asr" to { copy(status = "missed", bucket = "alarm_off", owner = ME) })
+            "Asr" to { copy(status = "missed", bucket = "alarm_off", owner = ME) },
+            // Answered, then moved later by another calculation method.
+            "Isha" to { copy(status = "confirmed", bucket = "bright_green", owner = ME) })
         same(state("18:10", outcomes).today.map { it.mark },
             listOf(Mark.PRAYED, Mark.MISSED, Mark.UNANSWERED, Mark.UNANSWERED, Mark.UPCOMING), "Marks")
         same(state("18:10", outcomes, "someone-else").today.map { it.mark },
