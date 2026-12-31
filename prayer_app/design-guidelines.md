@@ -41,6 +41,12 @@ Use a 4/8 spacing rhythm, 24-pixel page gutters, and 16 to 24 pixels inside card
 - Pages other than Home use `ArtworkPage` (`lib/widgets/artwork_page.dart`): a shorter band of the same artwork with the title and actions on the sky, sized so the Kaaba sits below the title. Setup, the alarm editor, the ringtone list and the app blocker use it too.
 - Switching tabs takes 420 ms (`PrayerTabRoute`). The new page fades in over the old one. Both draw the artwork at the same height on every frame, so the picture seems to resize in place. The old page's text fades out first, then the new page's text rises 10 pixels into place. The tab bar's highlight slides to the new tab. With reduced motion the switch is instant.
 
+## Home screen widgets
+
+Both Android widgets lead with the next prayer's time in El Messiri, which is used nowhere else, and set the rest in Outfit. The small one shows the prayer's name and time above a centered Kaaba, with nothing overlapping. The wide one tucks the time behind the Kaaba's roof. Its arc has one point above each prayer's column and passes behind the palms and mountains, with a sun (a crescent at night) on the next prayer. The line is bright up to that point and faint after it.
+
+The background follows the current time, not the prayer shown. Widgets have no countdown, AM/PM or buttons. Marks differ in shape as well as color, and the full text is available to screen readers.
+
 ## Accessibility and interaction
 
 Keep content scrollable under large text, landscape orientation, safe areas, and an open keyboard. Use native Material interaction feedback and focus handling. Hide decorative imagery and icons from screen readers. Give every icon control a name. Keep labels and status text alongside color indicators.
