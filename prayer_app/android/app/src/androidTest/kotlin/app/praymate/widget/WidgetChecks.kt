@@ -52,6 +52,16 @@ object WidgetChecks {
         // Each drawing waits for the next prayer, sunrise or midnight.
         for ((clock, change) in listOf("5:12" to at(19, "6:30"), "6:30" to at(19, "12:48"), "19:24" to at(20, "0:00"), "0:00" to at(19, "5:12")))
             same(state(clock).changesAt, change, "Next change after $clock")
+        // Cuba's clocks go back from 1:00 to 0:00, so 1 November 2026 starts at 4:00 UTC.
+        val havana = TimeZone.getTimeZone("America/Havana")
+        val start = 1_793_505_600_000L
+        same((WidgetState.at(start - 60_000, listOf(SavedPrayer("2026-11-01", "Fajr", start + 6 * 3_600_000L)), ME, havana)
+            as WidgetState.Times).changesAt, start, "Midnight when summer time ends")
+        count++
+
+        // Without today's times the sky uses the same fixed hours as Home.
+        for ((clock, sky) in listOf("2:00" to Sky.NIGHT, "6:00" to Sky.DAY, "16:00" to Sky.EVENING, "20:00" to Sky.NIGHT))
+            same(state(clock, day(20)).sky, sky, "Sky without today's times at $clock")
         count++
 
         val outcomes = with(

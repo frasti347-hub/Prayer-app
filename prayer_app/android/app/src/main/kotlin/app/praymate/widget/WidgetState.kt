@@ -50,7 +50,8 @@ sealed interface WidgetState {
             val changes = saved.map { it.time } + listOfNotNull(sunrise) + midnightAfter(now, zone)
             return Times(
                 next = next,
-                sky = sky(now, today["Fajr"]?.time, sunrise, today["Asr"]?.time, today["Isha"]?.time),
+                sky = sky(now, today["Fajr"]?.time ?: clock(now, zone, 6), sunrise,
+                    today["Asr"]?.time ?: clock(now, zone, 16), today["Isha"]?.time ?: clock(now, zone, 20)),
                 today = AlarmRules.prayers.map { name ->
                     val prayer = today[name]
                     WidgetPrayer(name, prayer?.time, if (account == null || prayer == null) null else mark(prayer, account, now))
@@ -60,10 +61,10 @@ sealed interface WidgetState {
         }
 
         /** The same boundaries as artworkForTime in lib/data/home_artwork.dart. */
-        private fun sky(now: Long, fajr: Long?, sunrise: Long?, asr: Long?, isha: Long?): Sky = when {
-            fajr != null && now < fajr || isha != null && now >= isha -> Sky.NIGHT
+        private fun sky(now: Long, fajr: Long, sunrise: Long?, asr: Long, isha: Long): Sky = when {
+            now < fajr || now >= isha -> Sky.NIGHT
             sunrise != null && now < sunrise -> Sky.DAWN
-            asr != null && now >= asr -> Sky.EVENING
+            now >= asr -> Sky.EVENING
             else -> Sky.DAY
         }
 
@@ -83,10 +84,17 @@ sealed interface WidgetState {
         private fun dateKey(now: Long, zone: TimeZone) =
             SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }.format(Date(now))
 
-        private fun midnightAfter(now: Long, zone: TimeZone) = Calendar.getInstance(zone, Locale.US).apply {
+        private fun clock(now: Long, zone: TimeZone, hour: Int, days: Int = 0) = Calendar.getInstance(zone, Locale.US).apply {
             timeInMillis = now
-            add(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, days)
+            set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
+
+        private fun midnightAfter(now: Long, zone: TimeZone): Long {
+            val midnight = clock(now, zone, 0, days = 1)
+            // Where summer time ends at midnight, the new day starts at the first of two midnights.
+            val earlier = midnight - 3_600_000L
+            return if (dateKey(earlier, zone) == dateKey(midnight, zone)) earlier else midnight
+        }
     }
 }

@@ -2,7 +2,6 @@ package app.praymate.widget
 
 import android.app.AlarmManager
 import android.app.PendingIntent
-import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -22,9 +21,9 @@ import app.praymate.alarm.AlarmStore
 import app.praymate.alarm.RenewalJob
 import java.util.Date
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Draws every placed widget from the saved prayers, then waits for the next change. */
 object PrayerWidgets {
@@ -38,21 +37,26 @@ object PrayerWidgets {
     private const val MAX_WIDTH_PX = 1400
 
     private val executor = Executors.newSingleThreadExecutor()
-    private val queued = AtomicBoolean(false)
+    private val waiting = mutableListOf<() -> Unit>()
     private val providers = mapOf(
         WidgetSize.SMALL to NextPrayerWidget::class.java,
         WidgetSize.WIDE to TodayPrayersWidget::class.java,
     )
 
-    /** Returns at once, so an alarm never waits for a drawing. Bursts draw once. */
-    fun refresh(context: Context) {
-        if (!queued.compareAndSet(false, true)) return
-        executor.execute { queued.set(false); update(context) }
-    }
+    /**
+     * Returns at once, so an alarm never waits for a drawing. The broadcast keeps
+     * the process alive until the drawing ends, even after the caller finishes.
+     */
+    fun refresh(context: Context) =
+        context.sendBroadcast(Intent(context, NextPrayerWidget::class.java).setAction(TICK))
 
-    /** Runs [done] after drawing, so a broadcast can keep the process alive. */
-    fun refresh(context: Context, done: () -> Unit) {
-        executor.execute { try { update(context) } finally { done() } }
+    /** Runs [done] after drawing. Requests that arrive before a drawing starts share it. */
+    internal fun draw(context: Context, done: () -> Unit) {
+        synchronized(waiting) { waiting += done; if (waiting.size > 1) return }
+        executor.execute {
+            val finished = synchronized(waiting) { waiting.toList().also { waiting.clear() } }
+            try { update(context) } finally { finished.forEach { it() } }
+        }
     }
 
     private fun update(context: Context) {
@@ -78,10 +82,10 @@ object PrayerWidgets {
             } }
             waitUntil(context, (state as? WidgetState.Times)?.changesAt)
             if (saved.isNotEmpty() && saved.maxOf { it.time } < now + RENEW_BEFORE) renew(context, now)
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             // The widget keeps its last picture, for example while the app upgrades the database.
             Log.w(TAG, "Could not update the widgets", error)
-            waitUntil(context, System.currentTimeMillis() + RETRY)
+            runCatching { waitUntil(context, System.currentTimeMillis() + RETRY) }
         }
     }
 
@@ -111,7 +115,11 @@ object PrayerWidgets {
         fun dp(key: String, fallback: Float) = options.getInt(key).takeIf { it > 0 }?.toFloat() ?: fallback
         val description = describe(context, state, size)
         fun views(width: Float, height: Float): RemoteViews {
-            val density = min(context.resources.displayMetrics.density, MAX_WIDTH_PX / width)
+            val screen = context.resources.displayMetrics
+            // Android rejects widgets holding more than 1.5 screens of pixels.
+            // The two orientations share that, so each gets at most 0.7.
+            val density = min(min(screen.density, MAX_WIDTH_PX / width),
+                sqrt(.7f * screen.widthPixels * screen.heightPixels / (width * height)))
             val corner = if (Build.VERSION.SDK_INT >= 31)
                 context.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / context.resources.displayMetrics.density
                 else 28f
@@ -180,11 +188,9 @@ object PrayerWidgets {
     private fun renew(context: Context, now: Long) {
         val preferences = context.getSharedPreferences("prayer_widgets", Context.MODE_PRIVATE)
         if (now - preferences.getLong("renewed_at", 0) in 0 until RENEW_EVERY) return
-        // A waiting job also carries outcomes to upload. Scheduling again would replace them.
-        val jobs = context.getSystemService(JobScheduler::class.java)
-        if (jobs.allPendingJobs.any { it.service.className == RenewalJob::class.java.name }) return
         preferences.edit().putLong("renewed_at", now).apply()
-        RenewalJob.schedule(context)
+        // Its own job, because the alarms' job can carry outcomes to upload.
+        RenewalJob.schedule(context, id = RenewalJob.WIDGETS)
     }
 }
 
@@ -198,7 +204,7 @@ abstract class PrayerWidgetProvider : AppWidgetProvider() {
 
     private fun refresh(context: Context) {
         val pending = goAsync()
-        PrayerWidgets.refresh(context) { pending.finish() }
+        PrayerWidgets.draw(context) { pending.finish() }
     }
 }
 

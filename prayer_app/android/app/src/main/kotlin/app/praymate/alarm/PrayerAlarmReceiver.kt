@@ -66,8 +66,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 /** Renews locally calculated schedules. It never retries failed history uploads. */
 class RenewalJob : JobService() {
     companion object {
-        fun schedule(context: Context, uploads: List<Long> = emptyList()) {
-            context.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(4102, ComponentName(context, RenewalJob::class.java))
+        private const val ALARMS = 4102
+        const val WIDGETS = 4103
+        fun schedule(context: Context, uploads: List<Long> = emptyList(), id: Int = ALARMS) {
+            context.getSystemService(JobScheduler::class.java).schedule(JobInfo.Builder(id, ComponentName(context, RenewalJob::class.java))
                 .setExtras(android.os.PersistableBundle().apply { putLongArray("uploads", uploads.toLongArray()) })
                 .setMinimumLatency(1_000).setOverrideDeadline(60_000).build())
         }
