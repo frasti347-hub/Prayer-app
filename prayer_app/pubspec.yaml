@@ -84,6 +84,7 @@ flutter:
     - Images/homepage-night.png
     - assets/fonts/OFL-Outfit.txt
     - assets/fonts/OFL-Fraunces.txt
+    - assets/fonts/OFL-ElMessiri.txt
   fonts:
     - family: Outfit
       fonts:
