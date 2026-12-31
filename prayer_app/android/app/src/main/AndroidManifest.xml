@@ -53,6 +53,16 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".widget.NextPrayerWidget" android:exported="false"
+            android:label="@string/prayer_widget_small_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/next_prayer_widget" />
+        </receiver>
+        <receiver android:name=".widget.TodayPrayersWidget" android:exported="false"
+            android:label="@string/prayer_widget_wide_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/today_prayers_widget" />
+        </receiver>
         <activity
             android:name=".MainActivity"
             android:exported="true"

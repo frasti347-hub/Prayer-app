@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prayer_widget_small_name">Next prayer</string>
+    <string name="prayer_widget_small_description">The next prayer and its time.</string>
+    <string name="prayer_widget_wide_name">Today\'s prayers</string>
+    <string name="prayer_widget_wide_description">The next prayer, all five times and what you have prayed today.</string>
+    <string name="prayer_widget_no_times">No prayer times yet</string>
+    <string name="prayer_widget_out_of_date">Times out of date</string>
+    <string name="prayer_widget_no_location">Open Praymate to\nset your location</string>
+    <string name="prayer_widget_expired">Open Praymate to\nupdate your times</string>
+    <string name="prayer_widget_next">Next prayer: %1$s at %2$s.</string>
+    <string name="prayer_widget_prayed">prayed</string>
+    <string name="prayer_widget_missed">missed</string>
+    <string name="prayer_widget_unanswered">not recorded</string>
+</resources>

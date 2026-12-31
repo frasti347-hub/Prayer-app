@@ -98,6 +98,7 @@ object AlarmBridge {
                             } else emptyList<Long>()
                         }
                         "currentUser" -> AlarmAccount.user(context)
+                        "refreshWidgets" -> { app.praymate.widget.PrayerWidgets.refresh(context); null }
                         "reconcile" -> AlarmRuntime.reconcile(context)
                         "overview" -> AlarmRuntime.overview(context)
                         "prayerAlarmPreferences" -> AlarmRules.prayers.map {
