@@ -40,7 +40,7 @@ Future<void> main() async {
       'https://opendatacommons.org/licenses/odbl/1-0/\n'
       'https://github.com/evansiroky/timezone-boundary-builder',
     );
-    for (final font in ['Outfit', 'Fraunces']) {
+    for (final font in ['Outfit', 'Fraunces', 'ElMessiri']) {
       yield LicenseEntryWithLineBreaks([
         '$font font',
       ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
@@ -181,11 +181,22 @@ class _MyAppState extends State<MyApp> {
   bool _recovering = false;
   String? _shownUser;
 
+  /// Android calls this when a home screen widget is tapped.
+  static const _widgets = MethodChannel('prayer_app/widgets');
+
   @override
   void initState() {
     super.initState();
     _auth = widget.auth ?? BackendServices.auth;
     _shownUser = _auth?.userId;
+    _widgets.setMethodCallHandler((call) async {
+      // Today is at the bottom only once signed in. Signed out, the pages above
+      // it can hold a half-filled form.
+      if (call.method != 'openToday' || _shownUser == null || _recovering) {
+        return;
+      }
+      _navigator.currentState?.popUntil((route) => route.isFirst);
+    });
     _subscription = _auth?.sessionEvents.listen(
       _onSession,
       onError: (Object error) {
@@ -242,6 +253,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    _widgets.setMethodCallHandler(null);
     _subscription?.cancel();
     widget.home?.dispose();
     super.dispose();

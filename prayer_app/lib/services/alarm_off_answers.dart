@@ -47,5 +47,6 @@ class AlarmOffAnswers {
       confirmedAt: null,
     );
     await database.answerAlarmOff(historyDateKey(date), prayer, prayed: prayed);
+    await PrayerAlarmService.instance.refreshWidgets();
   }
 }

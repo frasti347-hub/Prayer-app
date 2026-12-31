@@ -28,6 +28,7 @@ object AlarmRuntime {
     }
     fun changed(context: Context) {
         context.sendBroadcast(Intent(CHANGED).setPackage(context.packageName))
+        app.praymate.widget.PrayerWidgets.refresh(context)
     }
 
     private fun fireIntent(context: Context, key: String, due: Long) =

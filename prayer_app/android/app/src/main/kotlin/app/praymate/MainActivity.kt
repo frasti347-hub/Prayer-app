@@ -18,6 +18,14 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
+    private var widgetChannel: MethodChannel? = null
+
+    /** A widget tap while the app is already open. A fresh start opens Today anyway. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == app.praymate.widget.PrayerWidgets.OPEN_TODAY) widgetChannel?.invokeMethod("openToday", null)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         app.praymate.alarm.AlarmBridge.notificationPermissionResult(this, requestCode)
@@ -31,6 +39,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         app.praymate.alarm.AlarmBridge.install(this, flutterEngine, this)
         app.praymate.social.SocialBlockerBridge.install(this, flutterEngine)
+        widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "prayer_app/widgets")
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "prayer_app/device_settings")
             .setMethodCallHandler { call, result ->
                 try {

@@ -92,12 +92,16 @@ object AlarmBridge {
                         "syncUser" -> {
                             // Signing in or out schedules or cancels every prayer alarm and
                             // starts or ends app blocking, even if the alarm store cannot open.
-                            if (AlarmAccount.sync(context, call.argument<String>("user"))) {
+                            val changed = AlarmAccount.sync(context, call.argument<String>("user"))
+                            // Another account can replace this one without a sign-out between.
+                            app.praymate.widget.PrayerWidgets.refresh(context)
+                            if (changed) {
                                 app.praymate.social.SocialBlockerRuntime.reconcile(context)
                                 AlarmRuntime.reconcile(context)
                             } else emptyList<Long>()
                         }
                         "currentUser" -> AlarmAccount.user(context)
+                        "refreshWidgets" -> { app.praymate.widget.PrayerWidgets.refresh(context); null }
                         "reconcile" -> AlarmRuntime.reconcile(context)
                         "overview" -> AlarmRuntime.overview(context)
                         "prayerAlarmPreferences" -> AlarmRules.prayers.map {

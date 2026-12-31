@@ -10,4 +10,6 @@ The `timezone_finder` dependency embeds this data for offline coordinate lookup.
 
 # Fonts
 
-Outfit, Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts). Fraunces, Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Both are licensed under the SIL Open Font License 1.1, included in `assets/fonts/OFL-Outfit.txt` and `assets/fonts/OFL-Fraunces.txt`. The bundled files are static instances cut from the variable fonts (Fraunces at SOFT 100, opsz 72, WONK 0). Attribution is also available in Settings > About > Licenses.
+Outfit, Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts). Fraunces, Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces). Both are licensed under the SIL Open Font License 1.1, included in `assets/fonts/OFL-Outfit.txt` and `assets/fonts/OFL-Fraunces.txt`. The bundled files are static instances cut from the variable fonts (Fraunces at SOFT 100, opsz 72, WONK 0).
+
+El Messiri, Copyright 2015 The El Messiri Project Authors (https://github.com/Gue3bara/El-Messiri), is licensed under the same license, included in `assets/fonts/OFL-ElMessiri.txt`. The Android widgets bundle a static instance at weight 600 holding only the digits and the colon, `assets/fonts/ElMessiri-Digits.ttf`. Attribution is also available in Settings > About > Licenses.

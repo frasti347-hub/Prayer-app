@@ -20,6 +20,7 @@ Run `python tool/verify.py` from `prayer_app/` for host checks. Add `--android e
 - [Authentication](authentication.md) covers sign-in, sessions, recovery, and sign-out.
 - [Prayer history](history.md) covers both Today entry points, labelled outcomes, pagination, missed totals, and separate test history.
 - [Tab navigation](navigation.md) covers bottom-bar switching, its timeline, and switching from a scrolled page.
+- [Home screen widgets](widgets.md) covers the two Android widgets, their marks, and updates while the app is closed.
 
 ## Driving and proof conventions
 

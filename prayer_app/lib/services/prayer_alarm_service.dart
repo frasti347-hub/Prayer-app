@@ -73,6 +73,16 @@ class PrayerAlarmService {
     await OutcomeUploader.instance.upload(ids);
   }
 
+  /// Redraws the home screen widgets after Dart alone changed a saved outcome.
+  Future<void> refreshWidgets() async {
+    if (!supported) return;
+    try {
+      await channel.invokeMethod<void>('refreshWidgets');
+    } catch (_) {
+      // The outcome is saved. The widgets catch up at their next update.
+    }
+  }
+
   Future<List<int>> reconcile() async {
     if (!supported) return [];
     final ids = await channel.invokeListMethod<int>('reconcile') ?? [];
