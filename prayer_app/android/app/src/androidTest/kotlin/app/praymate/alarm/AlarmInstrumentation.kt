@@ -14,14 +14,26 @@ import java.io.File
 /** Runs against a disposable database and preferences, never the account database. */
 class AlarmInstrumentation : Instrumentation() {
     private var socialOnly = false
+    private var widgetsOnly = false
     private var previewAfterChecks = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         previewAfterChecks = arguments?.getString("previewAfterChecks") == "true"
         socialOnly = arguments?.getString("socialOnly") == "true"
+        widgetsOnly = arguments?.getString("widgetsOnly") == "true"
         start()
     }
+    private fun widgetChecks() =
+        app.praymate.widget.WidgetChecks.run(targetContext, File(targetContext.cacheDir, "widget-pictures"))
+
     override fun onStart() {
+        if (widgetsOnly) {
+            val result = Bundle()
+            val passed = runCatching { widgetChecks() }
+            result.putString("stream", passed.fold({ "Widget checks passed: $it" }, { android.util.Log.getStackTraceString(it) }))
+            finish(if (passed.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED, result)
+            return
+        }
         if (socialOnly) {
             val result = Bundle()
             try {
@@ -481,6 +493,7 @@ class AlarmInstrumentation : Instrumentation() {
             Thread.sleep(2_500)
             check(!playback.isPlaying) { "A queued recovery callback restarted a stopped alarm" }
             count++
+            count += widgetChecks()
             results.putString("stream", "\n$count native alarm integration checks passed.\n")
             resultCode = Activity.RESULT_OK
         } catch (error: Throwable) {
